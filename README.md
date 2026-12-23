@@ -76,7 +76,7 @@ Look for **Bunny & Bear** on your Android home screen. The new adaptive icon sit
 
 | Feature | What It Brings to Your Relationship |
 | :--- | :--- |
-| **🍜 Date & Food Matcher** (planned) | End the *"what should we eat?"* loop with cozy swipe-to-match food & date-night decks and playful tiebreakers. |
+| **🍜 Date & Food Matcher** | End the *"what should we eat?"* loop with cozy swipe-to-match food & date-night decks, match celebrations, and a pastel Spin-the-Wheel tiebreaker. |
 | **🎲 Daily Question & Mini-Games** (planned) | Spark meaningful conversations with synchronized daily prompts (answers unlock once you both reply) and lightweight couples mini-games. |
 | **🫙 Digital Memory Jar** (planned) | Tuck away private photos, sweet voice/text notes, and favorite milestones inside a cloud-synced jar only you two can open. |
 | **🎯 Bucket List & Date Fund** (planned) | Dream together with shared couple goals, weekend checklists, and a dedicated date-fund tracker for trips and treats. |
@@ -179,8 +179,8 @@ flowchart LR
   Delete-safe Supabase Auth + password recovery, 4 handcrafted pastel themes, relationship vibe wizard, atomic 6-character invite code & QR pairing with Realtime sync, and Postgres RLS isolation.
 - [x] **Phase 2 (`v0.3.0`) — Cozy "Us" Dashboard** · Shipped
   Live mood and status updates, smart countdowns, sticky love notes with heart reactions, a shared quick-list, and the Bunny & Bear Android icon.
-- [ ] **Phase 3 — Date & Food Matcher (`/decide`)**
-  Swipe-to-match restaurant & date-night cards, cozy tiebreaker wheel, and shared saved spots.
+- [x] **Phase 3 (`v0.4.0`) — Date & Food Matcher (`/decide`)** · Shipped
+  Tactile swipe-to-match food, movie & date-night deck, Bunny & Bear match celebration overlay, pastel Spin-the-Wheel tiebreaker across all 4 themes, and shared saved spots.
 - [ ] **Phase 4 — Daily Question & Mini-Games (`/play`)**
   Synchronized daily prompts (reveal partner's answer after both reply), Would You Rather, and light two-player games.
 - [ ] **Phase 5 — Digital Memory Jar (`/memories`)**

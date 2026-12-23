@@ -6,7 +6,7 @@ import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
-import '../../features/decide/decide_placeholder_screen.dart';
+import '../../features/decide/decide_screen.dart';
 import '../../features/goals/goals_placeholder_screen.dart';
 import '../../features/home/home_shell_screen.dart';
 import '../../features/home/home_tab_screen.dart';
@@ -127,7 +127,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/decide',
-                builder: (context, state) => const DecidePlaceholderScreen(),
+                builder: (context, state) => const DecideScreen(),
               ),
             ],
           ),
