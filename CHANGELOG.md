@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.3.1...v0.4.0) (2026-12-23)
+
+
+### Added
+
+* add Date & Food Matcher swipe deck, match celebration, and spin wheel ([fa642a4](https://github.com/YuriRinkashime/peachytwo-dearly/commit/fa642a45b52a5b6ee6ac795f8f5a6d8922eee141))
+
 ## [0.3.1](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.3.0...v0.3.1) (2026-12-23)
 
 
