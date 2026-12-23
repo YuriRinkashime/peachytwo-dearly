@@ -24,7 +24,7 @@ val signingKeys = when {
 
 android {
     namespace = "com.yuri.dearly"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
