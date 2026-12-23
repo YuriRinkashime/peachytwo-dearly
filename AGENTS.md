@@ -7,6 +7,7 @@
 
 ## Tech Stack
 - **Client**: Flutter (Android only, `package:material_ui/material_ui.dart`) + `go_router` + `google_fonts` + `flutter_animate`
+- **Flutter 3.50+**: Import Material widgets with `import 'package:material_ui/material_ui.dart';` in all UI files.
 - **State**: Riverpod (`flutter_riverpod`)
 - **Backend**: Supabase (Auth, Postgres with RLS, Storage, Realtime)
 - **Distribution & Updates**: GitHub Releases signed APKs + in-app updater (`dio`, `package_info_plus`, `path_provider`, `open_filex`)
