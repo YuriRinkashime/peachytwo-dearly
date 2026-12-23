@@ -1,0 +1,277 @@
+import 'package:dearly/core/theme/dearly_theme.dart';
+import 'package:dearly/features/auth/presentation/auth_screen.dart';
+import 'package:dearly/features/home/home_shell_screen.dart';
+import 'package:dearly/features/onboarding/data/couple_repository.dart';
+import 'package:dearly/features/onboarding/domain/couple_models.dart';
+import 'package:dearly/features/onboarding/presentation/couple_state_provider.dart';
+import 'package:dearly/features/onboarding/presentation/couple_type_picker.dart';
+import 'package:dearly/features/onboarding/presentation/onboarding_wizard_screen.dart';
+import 'package:dearly/features/onboarding/presentation/pairing_screen.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+class _Session extends CoupleSessionController {
+  _Session({this.invite});
+  final CoupleSpace? invite;
+  String? submitted;
+
+  @override
+  Future<CoupleSessionState> build() async => CoupleSessionState(
+    profile: const UserProfile(id: 'me', onboardingCompleted: true),
+    couple: invite,
+  );
+
+  void emitCouple(CoupleSpace space) {
+    state = AsyncData(
+      CoupleSessionState(
+        profile: UserProfile(
+          id: 'me',
+          coupleId: space.id,
+          onboardingCompleted: true,
+        ),
+        couple: space,
+      ),
+    );
+  }
+
+  @override
+  Future<CoupleSpace> pairWithInviteCode(String code) async {
+    submitted = code;
+    emitCouple(_paired);
+    return _paired;
+  }
+}
+
+const _paired = CoupleSpace(
+  id: 'us',
+  partnerAId: 'me',
+  partnerBId: 'you',
+  coupleType: CoupleType.dating,
+);
+
+CoupleSpace _invite(int hours) => CoupleSpace(
+  id: 'us',
+  partnerAId: 'me',
+  coupleType: CoupleType.dating,
+  inviteCode: 'K7M9PQ',
+  inviteExpiresAt: DateTime.now().toUtc().add(Duration(hours: hours)),
+);
+
+void _compact(WidgetTester tester) {
+  tester.view.physicalSize = const Size(320, 680);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
+Future<void> _open(
+  WidgetTester tester,
+  Widget child, {
+  _Session? session,
+}) async {
+  _compact(tester);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        if (session != null) coupleSessionProvider.overrideWith(() => session),
+      ],
+      child: Consumer(
+        builder: (context, ref, _) => MaterialApp(
+          theme: ref.watch(themeControllerProvider).toThemeData(),
+          home: child,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, String label) async {
+  final target = find.text(label).first;
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('auth modes retain the email and change the password fields', (
+    tester,
+  ) async {
+    await _open(tester, const AuthScreen());
+    await tester.enterText(find.byType(TextField).first, 'a@example.com');
+    await _tap(tester, 'Sign Up');
+    expect(find.byType(TextField), findsNWidgets(3));
+    await _tap(tester, 'Sign In');
+    expect(find.byType(TextField), findsNWidgets(2));
+    expect(find.text('a@example.com'), findsOneWidget);
+  });
+
+  testWidgets('all themes preview and the selected story survives Back', (
+    tester,
+  ) async {
+    await _open(tester, const OnboardingWizardScreen());
+    await tester.enterText(find.byType(TextField), 'Berry');
+    await _tap(tester, 'Continue');
+    for (final theme in DearlyThemeId.values) {
+      await _tap(tester, theme.label);
+      expect(
+        tester.element(find.text('Continue')).dearlyPalette.primary,
+        theme.palette.primary,
+      );
+    }
+    await _tap(tester, 'Continue');
+    for (final type in CoupleType.values) {
+      await _tap(tester, type.label);
+      expect(
+        tester.widget<CoupleTypePicker>(find.byType(CoupleTypePicker)).value,
+        type,
+      );
+    }
+    await _tap(tester, 'Back');
+    await _tap(tester, 'Continue');
+    expect(
+      tester.widget<CoupleTypePicker>(find.byType(CoupleTypePicker)).value,
+      CoupleType.engagedMarried,
+    );
+  });
+
+  testWidgets('manual code edits, invalid characters, paste and pairing', (
+    tester,
+  ) async {
+    final session = _Session();
+    await _open(tester, const PairingScreen(), session: session);
+    await _tap(tester, 'Join Partner');
+    final field = find.byType(TextField);
+    final controller = tester.widget<TextField>(field).controller!;
+    await tester.enterText(field, '01abcd');
+    await _tap(tester, 'Pair With Partner');
+    expect(session.submitted, isNull);
+    expect(find.textContaining('0, O, 1, or I'), findsOneWidget);
+    await tester.enterText(field, '234567');
+    expect(controller.text, '234567');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.pump();
+    expect(controller.text, '23456');
+    await tester.enterText(field, ' abc-234 ');
+    expect(controller.text, 'ABC234');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.getData') return {'text': ' k7m-9pq '};
+        return null;
+      },
+    );
+    await _tap(tester, 'Paste code');
+    expect(controller.text, 'K7M9PQ');
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getCenter(find.text('M')));
+    await tester.pump();
+    expect(
+      controller.selection,
+      const TextSelection(baseOffset: 2, extentOffset: 3),
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(session.submitted, 'K7M9PQ');
+    expect(find.text('You’re paired!'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('You’re paired!'), findsNothing);
+  });
+
+  testWidgets('reduced motion keeps the confirmation without flying hearts', (
+    tester,
+  ) async {
+    final session = _Session();
+    await _open(
+      tester,
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true, size: Size(320, 680)),
+        child: PairingScreen(),
+      ),
+      session: session,
+    );
+    session.emitCouple(_paired);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('You’re paired!'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_rounded), findsNWidgets(2));
+    await tester.pumpAndSettle();
+    expect(find.text('You’re paired!'), findsNothing);
+  });
+
+  testWidgets(
+    'owner sees the current QR only and celebrates once on partner arrival',
+    (tester) async {
+      final session = _Session(invite: _invite(2));
+      await _open(tester, const PairingScreen(), session: session);
+      expect(find.text('K7M9PQ'), findsOneWidget);
+      expect(
+        tester.widget<QrImageView>(find.byType(QrImageView)).semanticsLabel,
+        contains('K7M9PQ'),
+      );
+      expect(find.text('Share Invite Card'), findsOneWidget);
+      expect(find.text('Copy Invite Code'), findsOneWidget);
+      session.emitCouple(_invite(-1));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text('Generate Fresh Code'), findsOneWidget);
+      session.emitCouple(_paired);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('You’re paired!'), findsOneWidget);
+      await tester.pumpAndSettle();
+      session.emitCouple(_paired);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('You’re paired!'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'floating navigation selects all five branches on a small phone',
+    (tester) async {
+      _compact(tester);
+      const labels = ['Home', 'Decide', 'Play', 'Memories', 'Goals'];
+      final router = GoRouter(
+        initialLocation: '/Home',
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (context, state, shell) =>
+                HomeShellScreen(navigationShell: shell),
+            branches: [
+              for (final label in labels)
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/$label',
+                      builder: (_, _) => Center(child: Text('$label body')),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          theme: DearlyThemeId.midnightLavender.toThemeData(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in labels) {
+        await _tap(tester, label);
+        expect(find.text('$label body'), findsOneWidget);
+      }
+    },
+  );
+}

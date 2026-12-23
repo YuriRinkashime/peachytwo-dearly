@@ -1,0 +1,89 @@
+name: Bug Report
+description: Report a crash, visual glitch, pairing issue, or auto-updater bug in Peachytwo Dearly.
+title: "fix: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please share as much detail as you can so we can reproduce and fix it quickly.
+        **Privacy reminder:** Never paste your `.env`, Supabase keys, passwords, or private partner info.
+
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version
+      description: Which `vX.Y.Z` release or commit are you running?
+      placeholder: "e.g. v0.2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: android_device
+    attributes:
+      label: Android Device & OS Version
+      description: Phone model and Android version.
+      placeholder: "e.g. Pixel 8 / Android 15"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: active_theme
+    attributes:
+      label: Active Theme
+      description: Which theme was selected when this happened?
+      options:
+        - Strawberry Milk (strawberry_milk)
+        - Matcha Cream (matcha_cream)
+        - Midnight Lavender (midnight_lavender)
+        - Warm Peach (warm_peach)
+        - Not applicable / Before onboarding
+    validations:
+      required: true
+
+  - type: dropdown
+    id: feature_area
+    attributes:
+      label: Feature Area
+      options:
+        - Auth / Account Sign-In
+        - Onboarding Wizard & Themes
+        - 1-Partner Pairing (Code / QR / Realtime)
+        - Cozy "Us" Dashboard
+        - Date & Food Matcher (Decide)
+        - Daily Question & Mini-Games (Play)
+        - Digital Memory Jar (Memories)
+        - Bucket List & Date Fund (Goals)
+        - In-App APK Auto-Updater
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and what you expected to happen instead.
+      placeholder: "When I tap..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro_steps
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal step-by-step instructions to trigger the bug.
+      value: |
+        1. Open the app and go to '...'
+        2. Tap '...'
+        3. Observe '...'
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs_or_screenshots
+    attributes:
+      label: Screenshots or Logs (Optional)
+      description: Drag and drop screenshots or paste redacted error messages.
+    validations:
+      required: false

@@ -84,6 +84,23 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
   final Color onPrimary;
   final List<Color> gradientColors;
 
+  // Tonal shadows keep dark surfaces grounded without a bright halo.
+  Color get shadow => brightness == Brightness.dark
+      ? background.withValues(alpha: 0.62)
+      : primaryDeep.withValues(alpha: 0.11);
+  Color get selectionGlow =>
+      primary.withValues(alpha: brightness == Brightness.dark ? 0.16 : 0.25);
+  Color get emphasis => Color.lerp(
+    primaryDeep,
+    textPrimary,
+    brightness == Brightness.dark ? 0.12 : 0.52,
+  )!;
+
+  List<BoxShadow> get shadows => [
+    BoxShadow(color: shadow, blurRadius: 24, offset: const Offset(0, 9)),
+    BoxShadow(color: shadow, blurRadius: 6, offset: const Offset(0, 2)),
+  ];
+
   static const strawberryMilk = DearlyPalette(
     brightness: Brightness.light,
     background: StrawberryMilkColors.blushBackground,
@@ -95,7 +112,7 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
     accentGlow: StrawberryMilkColors.peachGlow,
     textPrimary: StrawberryMilkColors.warmCocoa,
     textSecondary: StrawberryMilkColors.mutedRose,
-    onPrimary: Colors.white,
+    onPrimary: Color(0xFF41232E),
     gradientColors: [
       StrawberryMilkColors.blushBackground,
       Color(0xFFFFEEF2),
@@ -105,59 +122,47 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
 
   static const matchaCream = DearlyPalette(
     brightness: Brightness.light,
-    background: Color(0xFFF5FAF4),
-    surfaceSoft: Color(0xFFE4F2E2),
-    cardSurface: Color(0xFFFCFFFB),
+    background: Color(0xFFF5F9EF),
+    surfaceSoft: Color(0xFFE5EFDB),
+    cardSurface: Color(0xFFFFFEF6),
     cardBorder: Color(0xFFCEE5CA),
-    primary: Color(0xFF77B28C),
+    primary: Color(0xFF91C39B),
     primaryDeep: Color(0xFF558E6A),
     accentGlow: Color(0xFFF4DFC8),
     textPrimary: Color(0xFF2A3D31),
-    textSecondary: Color(0xFF5F7868),
-    onPrimary: Colors.white,
-    gradientColors: [
-      Color(0xFFF5FAF4),
-      Color(0xFFEDF7EB),
-      Color(0xFFFBF7EE),
-    ],
+    textSecondary: Color(0xFF536E5B),
+    onPrimary: Color(0xFF183524),
+    gradientColors: [Color(0xFFF5F9EF), Color(0xFFEDF7EB), Color(0xFFFBF7EE)],
   );
 
   static const midnightLavender = DearlyPalette(
     brightness: Brightness.dark,
-    background: Color(0xFF1A1626),
-    surfaceSoft: Color(0xFF2B2440),
-    cardSurface: Color(0xFF231D35),
-    cardBorder: Color(0xFF3E3459),
-    primary: Color(0xFFB89BFF),
+    background: Color(0xFF201B2C),
+    surfaceSoft: Color(0xFF3D334F),
+    cardSurface: Color(0xFF2D263D),
+    cardBorder: Color(0xFF554967),
+    primary: Color(0xFFC3A9F5),
     primaryDeep: Color(0xFFD4C2FF),
-    accentGlow: Color(0xFF4E3D75),
+    accentGlow: Color(0xFF634561),
     textPrimary: Color(0xFFF4EEFF),
-    textSecondary: Color(0xFFB8ACCF),
+    textSecondary: Color(0xFFCEC1E1),
     onPrimary: Color(0xFF1D1530),
-    gradientColors: [
-      Color(0xFF1A1626),
-      Color(0xFF231C38),
-      Color(0xFF1D182D),
-    ],
+    gradientColors: [Color(0xFF201B2C), Color(0xFF29223B), Color(0xFF312438)],
   );
 
   static const warmPeach = DearlyPalette(
     brightness: Brightness.light,
     background: Color(0xFFFFF7F2),
     surfaceSoft: Color(0xFFFFE9DC),
-    cardSurface: Color(0xFFFFFDFB),
+    cardSurface: Color(0xFFFFFCF5),
     cardBorder: Color(0xFFFBD7C2),
-    primary: Color(0xFFF2956E),
+    primary: Color(0xFFFFAA80),
     primaryDeep: Color(0xFFD6714B),
     accentGlow: Color(0xFFFFE2B8),
     textPrimary: Color(0xFF4B3025),
-    textSecondary: Color(0xFF8F685A),
-    onPrimary: Colors.white,
-    gradientColors: [
-      Color(0xFFFFF7F2),
-      Color(0xFFFFF0E6),
-      Color(0xFFFFF6E8),
-    ],
+    textSecondary: Color(0xFF805C50),
+    onPrimary: Color(0xFF47271C),
+    gradientColors: [Color(0xFFFFF7F2), Color(0xFFFFEDE0), Color(0xFFFFF6E8)],
   );
 
   @override
@@ -245,36 +250,34 @@ abstract final class DearlyTheme {
       surface: p.cardSurface,
       onSurface: p.textPrimary,
       surfaceContainerHighest: p.surfaceSoft,
+      surfaceContainerLow: p.cardSurface,
+      surfaceContainer: p.cardSurface,
+      surfaceContainerHigh: p.surfaceSoft,
+      onSurfaceVariant: p.textSecondary,
+      outlineVariant: p.cardBorder,
       outline: p.cardBorder,
+      shadow: p.shadow,
     );
 
     final baseTheme = isDark ? ThemeData.dark() : ThemeData.light();
     final baseTextTheme = GoogleFonts.nunitoTextTheme(baseTheme.textTheme)
         .apply(bodyColor: p.textPrimary, displayColor: p.textPrimary);
 
+    TextStyle heading(double size) => GoogleFonts.quicksand(
+      color: p.textPrimary,
+      fontSize: size,
+      fontWeight: FontWeight.w700,
+      height: 1.24,
+      letterSpacing: -0.2,
+    );
+
     final textTheme = baseTextTheme.copyWith(
-      headlineMedium: GoogleFonts.quicksand(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        color: p.textPrimary,
-        letterSpacing: -0.3,
-      ),
-      headlineSmall: GoogleFonts.quicksand(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        color: p.textPrimary,
-        letterSpacing: -0.2,
-      ),
-      titleLarge: GoogleFonts.quicksand(
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
-        color: p.textPrimary,
-      ),
-      titleMedium: GoogleFonts.quicksand(
-        fontSize: 16,
-        fontWeight: FontWeight.w700,
-        color: p.textPrimary,
-      ),
+      headlineLarge: heading(32),
+      headlineMedium: heading(28),
+      headlineSmall: heading(23),
+      titleLarge: heading(20),
+      titleMedium: heading(16),
+      titleSmall: heading(14),
       bodyLarge: baseTextTheme.bodyLarge?.copyWith(
         fontSize: 16,
         height: 1.5,
@@ -303,6 +306,12 @@ abstract final class DearlyTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor: p.background,
       textTheme: textTheme,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.cardSurface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
       extensions: [p],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
@@ -333,6 +342,7 @@ abstract final class DearlyTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          backgroundColor: p.surfaceSoft,
           foregroundColor: p.textPrimary,
           side: BorderSide(color: p.cardBorder, width: 1.4),
           minimumSize: const Size(0, 50),
@@ -343,16 +353,18 @@ abstract final class DearlyTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: p.primaryDeep,
+          foregroundColor: p.emphasis,
+          minimumSize: const Size(48, 48),
           textStyle: textTheme.labelLarge,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
+        prefixIconColor: p.emphasis,
+        suffixIconColor: p.emphasis,
+        floatingLabelStyle: textTheme.bodyMedium?.copyWith(color: p.emphasis),
         fillColor: p.surfaceSoft.withValues(alpha: isDark ? 0.65 : 0.55),
-        hintStyle: textTheme.bodyMedium?.copyWith(
-          color: p.textSecondary.withValues(alpha: 0.75),
-        ),
+        hintStyle: textTheme.bodyMedium?.copyWith(color: p.textSecondary),
         labelStyle: textTheme.bodyMedium?.copyWith(color: p.textSecondary),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
@@ -378,26 +390,6 @@ abstract final class DearlyTheme {
           borderRadius: BorderRadius.circular(20),
           borderSide: BorderSide(color: colorScheme.error, width: 1.8),
         ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: p.cardSurface,
-        indicatorColor: p.surfaceSoft,
-        elevation: 0,
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.nunito(
-            fontSize: 12,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? p.primaryDeep : p.textSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? p.primaryDeep : p.textSecondary,
-            size: 24,
-          );
-        }),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

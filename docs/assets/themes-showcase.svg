@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-labelledby="themes-title themes-desc">
+  <title id="themes-title">Peachytwo Dearly — 4 Cozy Themes Showcase</title>
+  <desc id="themes-desc">Four side-by-side mini previews of Strawberry Milk, Matcha Cream, Midnight Lavender, and Warm Peach themes with exact color swatches.</desc>
+  <defs>
+    <linearGradient id="ts-bg-strawberry" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5F7" />
+      <stop offset="50%" stop-color="#FFEEF2" />
+      <stop offset="100%" stop-color="#FFF4EE" />
+    </linearGradient>
+    <linearGradient id="ts-bg-matcha" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5F9EF" />
+      <stop offset="50%" stop-color="#EDF7EB" />
+      <stop offset="100%" stop-color="#FBF7EE" />
+    </linearGradient>
+    <linearGradient id="ts-bg-midnight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#201B2C" />
+      <stop offset="50%" stop-color="#29223B" />
+      <stop offset="100%" stop-color="#312438" />
+    </linearGradient>
+    <linearGradient id="ts-bg-peach" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF7F2" />
+      <stop offset="50%" stop-color="#FFEDE0" />
+      <stop offset="100%" stop-color="#FFF6E8" />
+    </linearGradient>
+    <filter id="ts-card-shadow" x="-8%" y="-8%" width="116%" height="124%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#4A2E35" flood-opacity="0.09" />
+    </filter>
+    <filter id="ts-dark-shadow" x="-8%" y="-8%" width="116%" height="124%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#140F20" flood-opacity="0.34" />
+    </filter>
+  </defs>
+
+  <!-- 1. STRAWBERRY MILK (strawberry_milk) -->
+  <g transform="translate(16, 12)" filter="url(#ts-card-shadow)">
+    <rect x="0" y="0" width="276" height="236" rx="28" fill="url(#ts-bg-strawberry)" stroke="#F9D8E2" stroke-width="1.6" />
+    <!-- Top mode pill -->
+    <rect x="206" y="16" width="54" height="22" rx="11" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1" />
+    <text x="233" y="31" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D96484">LIGHT</text>
+
+    <!-- Title & Tagline -->
+    <text x="20" y="33" font-family="'Quicksand', 'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="800" fill="#4A2E35">Strawberry Milk</text>
+    <text x="20" y="52" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#8C6670">Soft blush &amp; cozy cream</text>
+
+    <!-- Mini App Card Preview -->
+    <rect x="18" y="66" width="240" height="106" rx="20" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.3" />
+    <circle cx="42" cy="92" r="11" fill="#FFE8EE" />
+    <path d="M42 96 C39.3 94 37 92 37 90 A2.5 2.5 0 0 1 42 89 A2.5 2.5 0 0 1 47 90 C47 92 44.7 94 42 96 Z" fill="#D96484" />
+    <rect x="62" y="83" width="84" height="8" rx="4" fill="#4A2E35" opacity="0.85" />
+    <rect x="62" y="96" width="58" height="6" rx="3" fill="#8C6670" opacity="0.55" />
+    <rect x="196" y="82" width="48" height="20" rx="10" fill="#FFD3C4" />
+    <text x="220" y="95.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#4A2E35">US</text>
+    <!-- Mini pill CTA & soft chip -->
+    <rect x="30" y="124" width="130" height="32" rx="16" fill="#F0809D" />
+    <text x="95" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#41232E">Send Love Note</text>
+    <rect x="168" y="124" width="76" height="32" rx="16" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1" />
+    <text x="206" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="700" fill="#4A2E35">Prompt</text>
+
+    <!-- Color Swatches Row -->
+    <g transform="translate(20, 192)">
+      <circle cx="10" cy="12" r="10" fill="#FFF5F7" stroke="#F9D8E2" stroke-width="1.3" />
+      <circle cx="36" cy="12" r="10" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1.3" />
+      <circle cx="62" cy="12" r="10" fill="#F0809D" />
+      <circle cx="88" cy="12" r="10" fill="#D96484" />
+      <circle cx="114" cy="12" r="10" fill="#FFD3C4" />
+      <text x="236" y="16" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace" font-size="11" font-weight="700" fill="#8C6670">#F0809D</text>
+    </g>
+  </g>
+
+  <!-- 2. MATCHA CREAM (matcha_cream) -->
+  <g transform="translate(314, 12)" filter="url(#ts-card-shadow)">
+    <rect x="0" y="0" width="276" height="236" rx="28" fill="url(#ts-bg-matcha)" stroke="#CEE5CA" stroke-width="1.6" />
+    <!-- Top mode pill -->
+    <rect x="206" y="16" width="54" height="22" rx="11" fill="#E5EFDB" stroke="#CEE5CA" stroke-width="1" />
+    <text x="233" y="31" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#558E6A">LIGHT</text>
+
+    <!-- Title & Tagline -->
+    <text x="20" y="33" font-family="'Quicksand', 'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="800" fill="#2A3D31">Matcha Cream</text>
+    <text x="20" y="52" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#536E5B">Calm sage &amp; oat milk</text>
+
+    <!-- Mini App Card Preview -->
+    <rect x="18" y="66" width="240" height="106" rx="20" fill="#FFFEF6" stroke="#CEE5CA" stroke-width="1.3" />
+    <circle cx="42" cy="92" r="11" fill="#E5EFDB" />
+    <path d="M42 96 C39.3 94 37 92 37 90 A2.5 2.5 0 0 1 42 89 A2.5 2.5 0 0 1 47 90 C47 92 44.7 94 42 96 Z" fill="#558E6A" />
+    <rect x="62" y="83" width="84" height="8" rx="4" fill="#2A3D31" opacity="0.85" />
+    <rect x="62" y="96" width="58" height="6" rx="3" fill="#536E5B" opacity="0.55" />
+    <rect x="196" y="82" width="48" height="20" rx="10" fill="#F4DFC8" />
+    <text x="220" y="95.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#2A3D31">US</text>
+    <!-- Mini pill CTA & soft chip -->
+    <rect x="30" y="124" width="130" height="32" rx="16" fill="#91C39B" />
+    <text x="95" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#183524">Send Love Note</text>
+    <rect x="168" y="124" width="76" height="32" rx="16" fill="#E5EFDB" stroke="#CEE5CA" stroke-width="1" />
+    <text x="206" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="700" fill="#2A3D31">Prompt</text>
+
+    <!-- Color Swatches Row -->
+    <g transform="translate(20, 192)">
+      <circle cx="10" cy="12" r="10" fill="#F5F9EF" stroke="#CEE5CA" stroke-width="1.3" />
+      <circle cx="36" cy="12" r="10" fill="#E5EFDB" stroke="#CEE5CA" stroke-width="1.3" />
+      <circle cx="62" cy="12" r="10" fill="#91C39B" />
+      <circle cx="88" cy="12" r="10" fill="#558E6A" />
+      <circle cx="114" cy="12" r="10" fill="#F4DFC8" />
+      <text x="236" y="16" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace" font-size="11" font-weight="700" fill="#536E5B">#91C39B</text>
+    </g>
+  </g>
+
+  <!-- 3. MIDNIGHT LAVENDER (midnight_lavender) -->
+  <g transform="translate(612, 12)" filter="url(#ts-dark-shadow)">
+    <rect x="0" y="0" width="276" height="236" rx="28" fill="url(#ts-bg-midnight)" stroke="#554967" stroke-width="1.6" />
+    <!-- Top mode pill -->
+    <rect x="206" y="16" width="54" height="22" rx="11" fill="#3D334F" stroke="#554967" stroke-width="1" />
+    <text x="233" y="31" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D4C2FF">DARK</text>
+
+    <!-- Title & Tagline -->
+    <text x="20" y="33" font-family="'Quicksand', 'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="800" fill="#F4EEFF">Midnight Lavender</text>
+    <text x="20" y="52" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#CEC1E1">Dreamy twilight lilac</text>
+
+    <!-- Mini App Card Preview -->
+    <rect x="18" y="66" width="240" height="106" rx="20" fill="#2D263D" stroke="#554967" stroke-width="1.3" />
+    <circle cx="42" cy="92" r="11" fill="#3D334F" />
+    <path d="M42 96 C39.3 94 37 92 37 90 A2.5 2.5 0 0 1 42 89 A2.5 2.5 0 0 1 47 90 C47 92 44.7 94 42 96 Z" fill="#D4C2FF" />
+    <rect x="62" y="83" width="84" height="8" rx="4" fill="#F4EEFF" opacity="0.88" />
+    <rect x="62" y="96" width="58" height="6" rx="3" fill="#CEC1E1" opacity="0.6" />
+    <rect x="196" y="82" width="48" height="20" rx="10" fill="#634561" />
+    <text x="220" y="95.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#F4EEFF">US</text>
+    <!-- Mini pill CTA & soft chip -->
+    <rect x="30" y="124" width="130" height="32" rx="16" fill="#C3A9F5" />
+    <text x="95" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#1D1530">Send Love Note</text>
+    <rect x="168" y="124" width="76" height="32" rx="16" fill="#3D334F" stroke="#554967" stroke-width="1" />
+    <text x="206" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="700" fill="#F4EEFF">Prompt</text>
+
+    <!-- Color Swatches Row -->
+    <g transform="translate(20, 192)">
+      <circle cx="10" cy="12" r="10" fill="#201B2C" stroke="#554967" stroke-width="1.3" />
+      <circle cx="36" cy="12" r="10" fill="#3D334F" stroke="#554967" stroke-width="1.3" />
+      <circle cx="62" cy="12" r="10" fill="#C3A9F5" />
+      <circle cx="88" cy="12" r="10" fill="#D4C2FF" />
+      <circle cx="114" cy="12" r="10" fill="#634561" />
+      <text x="236" y="16" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace" font-size="11" font-weight="700" fill="#CEC1E1">#C3A9F5</text>
+    </g>
+  </g>
+
+  <!-- 4. WARM PEACH (warm_peach) -->
+  <g transform="translate(910, 12)" filter="url(#ts-card-shadow)">
+    <rect x="0" y="0" width="276" height="236" rx="28" fill="url(#ts-bg-peach)" stroke="#FBD7C2" stroke-width="1.6" />
+    <!-- Top mode pill -->
+    <rect x="206" y="16" width="54" height="22" rx="11" fill="#FFE9DC" stroke="#FBD7C2" stroke-width="1" />
+    <text x="233" y="31" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D6714B">LIGHT</text>
+
+    <!-- Title & Tagline -->
+    <text x="20" y="33" font-family="'Quicksand', 'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="17" font-weight="800" fill="#4B3025">Warm Peach</text>
+    <text x="20" y="52" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="600" fill="#805C50">Golden apricot &amp; honey</text>
+
+    <!-- Mini App Card Preview -->
+    <rect x="18" y="66" width="240" height="106" rx="20" fill="#FFFCF5" stroke="#FBD7C2" stroke-width="1.3" />
+    <circle cx="42" cy="92" r="11" fill="#FFE9DC" />
+    <path d="M42 96 C39.3 94 37 92 37 90 A2.5 2.5 0 0 1 42 89 A2.5 2.5 0 0 1 47 90 C47 92 44.7 94 42 96 Z" fill="#D6714B" />
+    <rect x="62" y="83" width="84" height="8" rx="4" fill="#4B3025" opacity="0.85" />
+    <rect x="62" y="96" width="58" height="6" rx="3" fill="#805C50" opacity="0.55" />
+    <rect x="196" y="82" width="48" height="20" rx="10" fill="#FFE2B8" />
+    <text x="220" y="95.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="9.5" font-weight="800" fill="#4B3025">US</text>
+    <!-- Mini pill CTA & soft chip -->
+    <rect x="30" y="124" width="130" height="32" rx="16" fill="#FFAA80" />
+    <text x="95" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11.5" font-weight="800" fill="#47271C">Send Love Note</text>
+    <rect x="168" y="124" width="76" height="32" rx="16" fill="#FFE9DC" stroke="#FBD7C2" stroke-width="1" />
+    <text x="206" y="144" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="700" fill="#4B3025">Prompt</text>
+
+    <!-- Color Swatches Row -->
+    <g transform="translate(20, 192)">
+      <circle cx="10" cy="12" r="10" fill="#FFF7F2" stroke="#FBD7C2" stroke-width="1.3" />
+      <circle cx="36" cy="12" r="10" fill="#FFE9DC" stroke="#FBD7C2" stroke-width="1.3" />
+      <circle cx="62" cy="12" r="10" fill="#FFAA80" />
+      <circle cx="88" cy="12" r="10" fill="#D6714B" />
+      <circle cx="114" cy="12" r="10" fill="#FFE2B8" />
+      <text x="236" y="16" text-anchor="end" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace" font-size="11" font-weight="700" fill="#805C50">#FFAA80</text>
+    </g>
+  </g>
+</svg>

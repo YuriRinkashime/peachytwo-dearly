@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="sp-title sp-desc">
+  <title id="sp-title">Peachytwo Dearly — GitHub Social Preview</title>
+  <desc id="sp-desc">Open Graph social card for Peachytwo Dearly, a cozy private Android couples app built with Flutter and Supabase RLS.</desc>
+  <defs>
+    <linearGradient id="sp-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5F7" />
+      <stop offset="50%" stop-color="#FFEEF2" />
+      <stop offset="100%" stop-color="#FFF4EE" />
+    </linearGradient>
+    <radialGradient id="sp-orb-peach" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFD3C4" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#FFD3C4" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sp-orb-blush" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F9D8E2" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#F9D8E2" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sp-orb-lilac" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C3A9F5" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#C3A9F5" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="sp-orb-sage" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#CEE5CA" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#CEE5CA" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="sp-peach-body" x1="18%" y1="12%" x2="86%" y2="92%">
+      <stop offset="0%" stop-color="#FFE1CC" />
+      <stop offset="48%" stop-color="#FFAA80" />
+      <stop offset="100%" stop-color="#F0809D" />
+    </linearGradient>
+    <linearGradient id="sp-heart-a" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F79BB3" />
+      <stop offset="100%" stop-color="#D96484" />
+    </linearGradient>
+    <linearGradient id="sp-heart-b" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFC29E" />
+      <stop offset="100%" stop-color="#EB8460" />
+    </linearGradient>
+    <linearGradient id="sp-glass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFCFD" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#FFF5F7" stop-opacity="0.86" />
+    </linearGradient>
+    <linearGradient id="sp-phone-screen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5F7" />
+      <stop offset="55%" stop-color="#FFEEF2" />
+      <stop offset="100%" stop-color="#FFF4EE" />
+    </linearGradient>
+    <linearGradient id="sp-dark-mini" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#201B2C" />
+      <stop offset="100%" stop-color="#312438" />
+    </linearGradient>
+    <filter id="sp-shadow-lg" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#4A2E35" flood-opacity="0.14" />
+    </filter>
+    <filter id="sp-shadow-sm" x="-12%" y="-18%" width="124%" height="145%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#D96484" flood-opacity="0.11" />
+    </filter>
+  </defs>
+
+  <!-- Full-bleed pastel background -->
+  <rect x="0" y="0" width="1280" height="640" fill="url(#sp-bg)" />
+
+  <!-- Ambient pastel orbs -->
+  <circle cx="160" cy="110" r="260" fill="url(#sp-orb-peach)" />
+  <circle cx="1110" cy="530" r="300" fill="url(#sp-orb-blush)" />
+  <circle cx="920" cy="110" r="240" fill="url(#sp-orb-lilac)" />
+  <circle cx="520" cy="610" r="230" fill="url(#sp-orb-sage)" />
+
+  <!-- Subtle inner editorial frame -->
+  <rect x="28" y="28" width="1224" height="584" rx="36" fill="none" stroke="#F9D8E2" stroke-width="1.6" />
+
+  <!-- Decorative 4-point sparkles -->
+  <g>
+    <path d="M748 92 Q751 106 765 109 Q751 112 748 126 Q745 112 731 109 Q745 106 748 92 Z" fill="#F0809D" opacity="0.78" />
+    <path d="M1200 132 Q1202 143 1213 145 Q1202 147 1200 158 Q1198 147 1187 145 Q1198 143 1200 132 Z" fill="#FFAA80" opacity="0.88" />
+    <path d="M760 518 Q762 528 772 530 Q762 532 760 542 Q758 532 748 530 Q758 528 760 518 Z" fill="#C3A9F5" opacity="0.85" />
+    <path d="M68 548 Q69.5 556 78 557.5 Q69.5 559 68 567 Q66.5 559 58 557.5 Q66.5 556 68 548 Z" fill="#FFAA80" opacity="0.75" />
+    <circle cx="716" cy="210" r="5" fill="#FFD3C4" />
+    <circle cx="1192" cy="496" r="5.5" fill="#F9D8E2" />
+  </g>
+
+  <!-- LEFT COLUMN: Brand Emblem, Title, Tagline, Feature Pills -->
+  <g transform="translate(80, 74)">
+    <!-- Eyebrow + Emblem Row -->
+    <g>
+      <!-- Mini Peach Emblem -->
+      <g filter="url(#sp-shadow-sm)">
+        <rect x="0" y="0" width="84" height="84" rx="26" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.5" />
+        <circle cx="42" cy="44" r="28" fill="#FFE8EE" opacity="0.7" />
+        <path d="M42 23 C42 18 45 14 49 12" fill="none" stroke="#8C6670" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M42 20 C34 17 30 11 33 8 C38 8 42 13 42 20 Z" fill="#558E6A" />
+        <path d="M43 20 C50 14 58 14 59 18 C55 22 49 23 43 20 Z" fill="#91C39B" />
+        <path d="M42 24 C32 21 20 29 21 44 C22 57 34 66 42 70 C50 66 62 57 63 44 C64 29 52 21 42 24 Z" fill="url(#sp-peach-body)" />
+        <path d="M35 47 C35 42 28 41 26 46 C24 51 29 55 35 59 C41 55 46 51 44 46 C42 41 35 42 35 47 Z" fill="url(#sp-heart-b)" stroke="#FFFCFD" stroke-width="1.6" />
+        <path d="M49 45 C49 40 42 39 40 44 C38 49 43 53 49 57 C55 53 60 49 58 44 C56 39 49 40 49 45 Z" fill="url(#sp-heart-a)" stroke="#FFFCFD" stroke-width="1.6" />
+      </g>
+
+      <!-- Eyebrow pill next to emblem -->
+      <g transform="translate(104, 23)">
+        <rect x="0" y="0" width="292" height="36" rx="18" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1.3" />
+        <circle cx="20" cy="18" r="5" fill="#F0809D" />
+        <text x="36" y="23" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="1.4" fill="#D96484">OPEN SOURCE · ANDROID ONLY</text>
+      </g>
+    </g>
+
+    <!-- Display Brand Title -->
+    <text x="0" y="176" font-family="'Quicksand', 'Nunito', 'SF Pro Rounded', 'Segoe UI', ui-rounded, system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.6" fill="#4A2E35">Peachytwo</text>
+    <text x="0" y="246" font-family="'Quicksand', 'Nunito', 'SF Pro Rounded', 'Segoe UI', ui-rounded, system-ui, -apple-system, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.6" fill="#D96484">Dearly</text>
+
+    <!-- Tagline -->
+    <text x="2" y="298" font-family="'Nunito', 'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="25" font-weight="600" fill="#8C6670">A cozy, private space for just the two of you.</text>
+
+    <!-- 2x2 Feature Pill Grid -->
+    <g transform="translate(0, 332)" filter="url(#sp-shadow-sm)">
+      <!-- Row 1 Left -->
+      <rect x="0" y="0" width="276" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="26" cy="25" r="12" fill="#FFE8EE" />
+      <path d="M22 25 V22.4 A4 4 0 0 1 30 22.4 V25 M21 25 H31 V31 H21 Z" fill="none" stroke="#D96484" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="48" y="30.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Strict 1-Partner RLS Lock</text>
+
+      <!-- Row 1 Right -->
+      <rect x="292" y="0" width="252" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="314" cy="25" r="5.5" fill="#F0809D" />
+      <circle cx="326" cy="25" r="5.5" fill="#91C39B" />
+      <circle cx="338" cy="25" r="5.5" fill="#C3A9F5" />
+      <circle cx="350" cy="25" r="5.5" fill="#FFAA80" />
+      <text x="366" y="30.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">4 Cozy Pastel Themes</text>
+
+      <!-- Row 2 Left -->
+      <rect x="0" y="64" width="276" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="26" cy="89" r="12" fill="#E5EFDB" />
+      <path d="M26 94 C22.5 91.5 20 89 20 86.7 A3.1 3.1 0 0 1 26 85.5 A3.1 3.1 0 0 1 32 86.7 C32 89 29.5 91.5 26 94 Z" fill="#558E6A" />
+      <text x="48" y="94.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Us · Decide · Play · Goals</text>
+
+      <!-- Row 2 Right -->
+      <rect x="292" y="64" width="252" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="318" cy="89" r="12" fill="#FFE9DC" />
+      <path d="M318 82.5 V93.5 M314 89.5 L318 93.5 L322 89.5" fill="none" stroke="#D6714B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="340" y="94.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Signed APK Auto-Updates</text>
+    </g>
+
+    <!-- Bottom Repo Signature -->
+    <g transform="translate(2, 480)">
+      <text x="0" y="18" font-family="ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace" font-size="15" font-weight="700" fill="#8C6670">github.com/YuriRinkashime/peachytwo-dearly</text>
+    </g>
+  </g>
+
+  <!-- RIGHT COLUMN: Floating Midnight Lavender Mini Card + Android Phone Mockup -->
+  <g transform="translate(768, 66)">
+    <!-- Peeking Midnight Lavender Dark Theme Card (top-right behind phone) -->
+    <g transform="translate(242, 40) rotate(7)" filter="url(#sp-shadow-lg)">
+      <rect x="0" y="0" width="196" height="222" rx="26" fill="url(#sp-dark-mini)" stroke="#554967" stroke-width="1.6" />
+      <rect x="18" y="18" width="98" height="22" rx="11" fill="#3D334F" />
+      <text x="67" y="33" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D4C2FF">MIDNIGHT</text>
+      <rect x="18" y="54" width="160" height="84" rx="18" fill="#2D263D" stroke="#554967" stroke-width="1.2" />
+      <text x="32" y="82" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4EEFF">Dreamy Dark</text>
+      <text x="32" y="102" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" fill="#CEC1E1">Twilight lilac mode</text>
+      <rect x="32" y="114" width="84" height="10" rx="5" fill="#C3A9F5" opacity="0.8" />
+      <rect x="24" y="160" width="148" height="36" rx="18" fill="#C3A9F5" />
+      <text x="98" y="183" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="800" fill="#1D1530">Switch Theme</text>
+    </g>
+
+    <!-- Stylized Android Phone Frame -->
+    <g transform="translate(20, 0)" filter="url(#sp-shadow-lg)">
+      <!-- Outer Cocoa Bezel -->
+      <rect x="0" y="0" width="290" height="508" rx="44" fill="#4A2E35" />
+      <!-- Inner Screen -->
+      <rect x="10" y="10" width="270" height="488" rx="36" fill="url(#sp-phone-screen)" />
+      <!-- Camera punch-hole -->
+      <circle cx="145" cy="26" r="5" fill="#4A2E35" opacity="0.8" />
+
+      <!-- App Header inside phone -->
+      <text x="30" y="64" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="18" font-weight="800" fill="#4A2E35">Our Space</text>
+      <rect x="190" y="47" width="70" height="24" rx="12" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1" />
+      <text x="225" y="63" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#D96484">v0.2.0</text>
+
+      <!-- Hero Couple Card inside phone -->
+      <rect x="24" y="84" width="242" height="150" rx="24" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.3" />
+      <g transform="translate(80, 102)">
+        <circle cx="34" cy="24" r="22" fill="#FFE8EE" stroke="#FFFCFD" stroke-width="3" />
+        <circle cx="34" cy="20" r="6.5" fill="#F0809D" />
+        <path d="M24 36 C26 29 42 29 44 36" fill="#F0809D" />
+
+        <circle cx="96" cy="24" r="22" fill="#FFE9DC" stroke="#FFFCFD" stroke-width="3" />
+        <circle cx="96" cy="20" r="6.5" fill="#FFAA80" />
+        <path d="M86 36 C88 29 104 29 106 36" fill="#FFAA80" />
+
+        <circle cx="65" cy="24" r="10" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.3" />
+        <path d="M65 28 C62.4 26 60.4 24 60.4 22.2 A2.3 2.3 0 0 1 65 21.3 A2.3 2.3 0 0 1 69.6 22.2 C69.6 24 67.6 26 65 28 Z" fill="#D96484" />
+      </g>
+      <text x="145" y="176" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="800" fill="#4A2E35">Paired · Just Us Two</text>
+      <rect x="46" y="190" width="198" height="30" rx="15" fill="#F0809D" />
+      <text x="145" y="209.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="800" fill="#41232E">Check In Together</text>
+
+      <!-- 2x2 Module Mini Tiles -->
+      <g transform="translate(24, 248)">
+        <!-- Decide -->
+        <rect x="0" y="0" width="115" height="74" rx="20" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.2" />
+        <circle cx="24" cy="24" r="10" fill="#FFE9DC" />
+        <circle cx="24" cy="24" r="4" fill="#D6714B" />
+        <text x="16" y="54" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#4A2E35">Decide</text>
+
+        <!-- Play -->
+        <rect x="127" y="0" width="115" height="74" rx="20" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.2" />
+        <circle cx="151" cy="24" r="10" fill="#FFE8EE" />
+        <circle cx="151" cy="24" r="4" fill="#D96484" />
+        <text x="143" y="54" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#4A2E35">Play</text>
+
+        <!-- Memories -->
+        <rect x="0" y="86" width="115" height="74" rx="20" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.2" />
+        <circle cx="24" cy="110" r="10" fill="#E5EFDB" />
+        <circle cx="24" cy="110" r="4" fill="#558E6A" />
+        <text x="16" y="140" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#4A2E35">Memories</text>
+
+        <!-- Goals -->
+        <rect x="127" y="86" width="115" height="74" rx="20" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.2" />
+        <circle cx="151" cy="110" r="10" fill="#F0E8FF" />
+        <circle cx="151" cy="110" r="4" fill="#7D5FC2" />
+        <text x="143" y="140" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#4A2E35">Goals</text>
+      </g>
+
+      <!-- Bottom Floating Pill Navigation Bar -->
+      <rect x="24" y="432" width="242" height="46" rx="23" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.3" />
+      <rect x="34" y="440" width="52" height="30" rx="15" fill="#FFE8EE" />
+      <circle cx="60" cy="455" r="5" fill="#D96484" />
+      <circle cx="110" cy="455" r="4.5" fill="#8C6670" opacity="0.45" />
+      <circle cx="145" cy="455" r="4.5" fill="#8C6670" opacity="0.45" />
+      <circle cx="180" cy="455" r="4.5" fill="#8C6670" opacity="0.45" />
+      <circle cx="218" cy="455" r="4.5" fill="#8C6670" opacity="0.45" />
+    </g>
+  </g>
+</svg>

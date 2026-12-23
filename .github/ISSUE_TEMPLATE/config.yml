@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Download Latest Android APK
+    url: https://github.com/YuriRinkashime/peachytwo-dearly/releases/latest
+    about: Grab the newest signed Peachytwo Dearly APK directly from GitHub Releases.
+  - name: Contributing & Local Dev Guide
+    url: https://github.com/YuriRinkashime/peachytwo-dearly/blob/main/CONTRIBUTING.md
+    about: Learn about Conventional Commits, flutter analyze, and strict 1-partner RLS privacy rules.

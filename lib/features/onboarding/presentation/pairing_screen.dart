@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,12 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/dearly_duo.dart';
 import '../../../core/widgets/pastel_card.dart';
+import '../../../core/widgets/pastel_selector.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/couple_repository.dart';
 import '../domain/couple_models.dart';
 import '../domain/invite_code_validator.dart';
 import 'couple_state_provider.dart';
+import 'couple_type_picker.dart';
+import 'invite_card.dart';
+import 'invite_code_field.dart';
+import 'pairing_celebration.dart';
 
 class PairingScreen extends ConsumerStatefulWidget {
   const PairingScreen({super.key});
@@ -29,14 +37,9 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   String? _createError;
   String? _joinError;
 
-  final List<TextEditingController> _codeControllers = List.generate(
-    InviteCodeValidator.codeLength,
-    (_) => TextEditingController(),
-  );
-  final List<FocusNode> _codeFocusNodes = List.generate(
-    InviteCodeValidator.codeLength,
-    (_) => FocusNode(),
-  );
+  final _codeController = TextEditingController();
+  Timer? _expiryTimer;
+  CoupleRepository? _subscriptionOwner;
 
   RealtimeChannel? _coupleChannel;
   String? _subscribedCoupleId;
@@ -49,25 +52,31 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     _coupleType = existingCouple?.coupleType ?? draft.coupleType;
     _anniversaryDate = existingCouple?.anniversaryDate ?? draft.anniversaryDate;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncRealtimeSubscription();
-    });
+    _watchInvite(existingCouple);
+  }
+
+  void _watchInvite(CoupleSpace? couple) {
+    _expiryTimer?.cancel();
+    if (couple != null && !couple.isPaired && !couple.isInviteExpired) {
+      _expiryTimer = Timer(
+        couple.inviteExpiresAt!.difference(DateTime.now()),
+        () {
+          if (mounted) setState(() {});
+        },
+      );
+    }
+    _syncRealtimeSubscription(couple);
   }
 
   @override
   void dispose() {
     _unsubscribeRealtime();
-    for (final c in _codeControllers) {
-      c.dispose();
-    }
-    for (final f in _codeFocusNodes) {
-      f.dispose();
-    }
+    _expiryTimer?.cancel();
+    _codeController.dispose();
     super.dispose();
   }
 
-  void _syncRealtimeSubscription() {
-    final couple = ref.read(coupleSessionProvider).asData?.value.couple;
+  void _syncRealtimeSubscription(CoupleSpace? couple) {
     final targetId = (couple != null && !couple.isPaired) ? couple.id : null;
 
     if (targetId == _subscribedCoupleId) return;
@@ -77,6 +86,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final repo = ref.read(coupleRepositoryProvider);
     if (repo == null) return;
 
+    _subscriptionOwner = repo;
     _subscribedCoupleId = targetId;
     _coupleChannel = repo.subscribeToCouple(
       coupleId: targetId,
@@ -94,23 +104,25 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     _coupleChannel = null;
     _subscribedCoupleId = null;
     if (channel != null) {
-      ref.read(coupleRepositoryProvider)?.unsubscribeChannel(channel);
+      _subscriptionOwner?.unsubscribeChannel(channel);
+      _subscriptionOwner = null;
     }
   }
 
   Future<void> _createOrRefreshSpace() async {
     if (_creatingSpace) return;
+    HapticFeedback.lightImpact();
     setState(() {
       _creatingSpace = true;
       _createError = null;
     });
     try {
-      await ref.read(coupleSessionProvider.notifier).createCoupleSpace(
+      await ref
+          .read(coupleSessionProvider.notifier)
+          .createCoupleSpace(
             coupleType: _coupleType,
             anniversaryDate: _anniversaryDate,
           );
-      if (!mounted) return;
-      _syncRealtimeSubscription();
     } catch (error) {
       if (!mounted) return;
       setState(() => _createError = friendlyPairingError(error));
@@ -119,61 +131,32 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     }
   }
 
-  Future<void> _copyInviteCode(String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text('Invite code $code copied! Share it with your partner.')),
-      );
-  }
-
-  String get _enteredCode =>
-      _codeControllers.map((c) => c.text.trim()).join().toUpperCase();
-
-  void _onBoxChanged(int index, String value) {
-    final cleaned = InviteCodeValidator.normalize(value);
-    if (cleaned.length > 1) {
-      // Handle full code paste into any box.
-      for (var i = 0; i < InviteCodeValidator.codeLength; i++) {
-        _codeControllers[i].text = i < cleaned.length ? cleaned[i] : '';
-      }
-      final nextFocus = cleaned.length < InviteCodeValidator.codeLength
-          ? cleaned.length
-          : InviteCodeValidator.codeLength - 1;
-      _codeFocusNodes[nextFocus].requestFocus();
-      setState(() => _joinError = null);
-      return;
-    }
-
-    if (cleaned.isNotEmpty) {
-      _codeControllers[index].text = cleaned;
-      _codeControllers[index].selection = const TextSelection.collapsed(
-        offset: 1,
-      );
-      if (index < InviteCodeValidator.codeLength - 1) {
-        _codeFocusNodes[index + 1].requestFocus();
-      } else {
-        _codeFocusNodes[index].unfocus();
-      }
-    } else if (index > 0) {
-      _codeFocusNodes[index - 1].requestFocus();
-    }
-    setState(() => _joinError = null);
+  Future<void> _pasteCode() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted || _joiningSpace || _tabIndex != 1) return;
+    final code = InviteCodeValidator.normalize(data?.text ?? '');
+    final error = InviteCodeValidator.validate(code);
+    setState(() => _joinError = error);
+    if (error != null) return;
+    HapticFeedback.selectionClick();
+    _codeController.value = TextEditingValue(
+      text: code,
+      selection: TextSelection.collapsed(offset: code.length),
+    );
   }
 
   Future<void> _joinPartner() async {
     if (_joiningSpace) return;
     FocusScope.of(context).unfocus();
 
-    final code = _enteredCode;
+    final code = _codeController.text;
     final validationError = InviteCodeValidator.validate(code);
     if (validationError != null) {
       setState(() => _joinError = validationError);
       return;
     }
 
+    HapticFeedback.lightImpact();
     setState(() {
       _joiningSpace = true;
       _joinError = null;
@@ -207,9 +190,13 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final session = ref.watch(coupleSessionProvider).asData?.value;
     final couple = session?.couple;
 
-    // Ensure Realtime subscription stays synced with the latest unpaired couple.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncRealtimeSubscription();
+    ref.listen(coupleSessionProvider, (previous, next) {
+      final before = previous?.asData?.value;
+      final after = next.asData?.value;
+      _watchInvite(after?.couple);
+      if (before?.isPaired == false && after?.isPaired == true) {
+        celebratePairing(context);
+      }
     });
 
     final palette = context.dearlyPalette;
@@ -217,12 +204,11 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pair With Your Partner'),
+        title: const Text('Pair up'),
         actions: [
           IconButton(
             tooltip: 'Refresh pairing status',
-            onPressed: () =>
-                ref.read(coupleSessionProvider.notifier).refresh(),
+            onPressed: () => ref.read(coupleSessionProvider.notifier).refresh(),
             icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
@@ -244,33 +230,55 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _PairingTabs(
+                    PastelSelector(
+                      labels: const ['Create Our Space', 'Join Partner'],
                       selectedIndex: _tabIndex,
-                      onChanged: (i) => setState(() {
-                        _tabIndex = i;
-                        _createError = null;
-                        _joinError = null;
-                      }),
+                      onChanged: _joiningSpace || _creatingSpace
+                          ? null
+                          : (i) {
+                              if (i == _tabIndex) return;
+                              FocusScope.of(context).unfocus();
+                              setState(() {
+                                _tabIndex = i;
+                                _createError = null;
+                                _joinError = null;
+                              });
+                            },
                     ),
                     const SizedBox(height: 18),
                     PastelCard(
-                      padding: const EdgeInsets.all(24),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        child: _tabIndex == 0
-                            ? KeyedSubtree(
-                                key: const ValueKey('create'),
-                                child: _buildCreateTab(couple, palette, text),
-                              )
-                            : KeyedSubtree(
-                                key: const ValueKey('join'),
-                                child: _buildJoinTab(palette, text),
-                              ),
-                      ),
-                    )
-                        .animate()
+                          padding: const EdgeInsets.all(24),
+                          child: AnimatedSwitcher(
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : 280.ms,
+                            switchInCurve: Curves.easeOutCubic,
+                            child: _tabIndex == 0
+                                ? KeyedSubtree(
+                                    key: const ValueKey('create'),
+                                    child: _buildCreateTab(
+                                      couple,
+                                      palette,
+                                      text,
+                                    ),
+                                  )
+                                : KeyedSubtree(
+                                    key: const ValueKey('join'),
+                                    child: _buildJoinTab(palette, text),
+                                  ),
+                          ),
+                        )
+                        .animate(
+                          value: MediaQuery.disableAnimationsOf(context)
+                              ? 1
+                              : null,
+                        )
                         .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
-                        .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic),
+                        .slideY(
+                          begin: 0.04,
+                          end: 0,
+                          curve: Curves.easeOutCubic,
+                        ),
                   ],
                 ),
               ),
@@ -286,169 +294,63 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     DearlyPalette palette,
     TextTheme text,
   ) {
-    final hasCode = couple != null &&
-        couple.inviteCode != null &&
-        couple.inviteCode!.length == InviteCodeValidator.codeLength;
-    final expired = couple?.isInviteExpired ?? true;
+    final hasCode = couple?.inviteCode != null;
+    if (couple != null &&
+        !couple.isInviteExpired &&
+        InviteCodeValidator.isValid(couple.inviteCode!)) {
+      return InviteCard(couple: couple, key: ValueKey(couple.inviteCode));
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [palette.surfaceSoft, palette.accentGlow],
-              ),
-              shape: BoxShape.circle,
-              border: Border.all(color: palette.cardBorder, width: 1.5),
-            ),
-            child: Icon(
-              Icons.favorite_rounded,
-              size: 32,
-              color: palette.primaryDeep,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
         Text(
-          hasCode ? 'Your Private Invite Code' : 'Create Our Space',
+          'Create Our Space',
           textAlign: TextAlign.center,
           style: text.headlineSmall,
         ),
         const SizedBox(height: 6),
         Text(
           hasCode
-              ? 'Send this 6-character code to your partner. This screen will open your shared home automatically as soon as they join!'
-              : 'Create a private 1-partner space and get a 6-character code valid for 24 hours.',
+              ? 'This invite has expired. Make a fresh one for your partner.'
+              : 'Choose your couple style and make a private invite that lasts 24 hours.',
           textAlign: TextAlign.center,
           style: text.bodyMedium,
         ),
         const SizedBox(height: 20),
-        if (!hasCode || expired) ...[
-          Text('Couple style', style: text.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final type in CoupleType.values)
-                ChoiceChip(
-                  label: Text('${type.emoji} ${type.label}'),
-                  selected: _coupleType == type,
-                  onSelected: (_) => setState(() => _coupleType = type),
-                  selectedColor: palette.surfaceSoft,
-                  side: BorderSide(
-                    color: _coupleType == type
-                        ? palette.primary
-                        : palette.cardBorder,
-                  ),
-                  shape: const StadiumBorder(),
-                ),
-            ],
+        CoupleTypePicker(
+          value: _coupleType,
+          onChanged: (type) => setState(() => _coupleType = type),
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: _pickAnniversary,
+          icon: const Icon(Icons.calendar_today_rounded, size: 18),
+          label: Text(
+            _anniversaryDate != null
+                ? 'Anniversary: ${formatSqlDate(_anniversaryDate!)}'
+                : 'Add Anniversary Date (optional)',
           ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: _pickAnniversary,
-            icon: const Icon(Icons.calendar_today_rounded, size: 18),
-            label: Text(
-              _anniversaryDate != null
-                  ? 'Anniversary: ${formatSqlDate(_anniversaryDate!)}'
-                  : 'Add Anniversary Date (optional)',
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
-        if (hasCode) ...[
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            decoration: BoxDecoration(
-              color: palette.surfaceSoft,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: palette.cardBorder, width: 1.5),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  couple.inviteCode!.split('').join('  '),
-                  style: text.headlineMedium?.copyWith(
-                    fontSize: 32,
-                    letterSpacing: 4,
-                    color: expired
-                        ? palette.textSecondary
-                        : palette.primaryDeep,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  expired
-                      ? 'This invite code has expired.'
-                      : 'Expires in 24 hours • Strictly 1 partner only',
-                  style: text.bodySmall,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (!expired) ...[
-            FilledButton.icon(
-              onPressed: () => _copyInviteCode(couple.inviteCode!),
-              icon: const Icon(Icons.copy_rounded, size: 18),
-              label: const Text('Copy Invite Code'),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: palette.primaryDeep,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'Waiting for your partner to join…',
-                  style: text.bodySmall?.copyWith(
-                    color: palette.primaryDeep,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
+        ),
         if (_createError != null) ...[
           const SizedBox(height: 14),
           _ErrorBox(message: _createError!),
         ],
-        if (!hasCode || expired) ...[
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: _creatingSpace ? null : _createOrRefreshSpace,
-            icon: _creatingSpace
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.2,
-                      color: palette.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.auto_awesome_rounded, size: 18),
-            label: Text(
-              expired && hasCode
-                  ? 'Generate Fresh Code'
-                  : 'Generate Invite Code',
-            ),
-          ),
-        ],
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _creatingSpace ? null : _createOrRefreshSpace,
+          icon: _creatingSpace
+              ? SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: palette.onPrimary,
+                  ),
+                )
+              : const Icon(Icons.auto_awesome_rounded, size: 18),
+          label: Text(hasCode ? 'Generate Fresh Code' : 'Generate Invite Code'),
+        ),
       ],
     );
   }
@@ -457,22 +359,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: palette.surfaceSoft,
-              shape: BoxShape.circle,
-              border: Border.all(color: palette.cardBorder, width: 1.5),
-            ),
-            child: Icon(
-              Icons.link_rounded,
-              size: 32,
-              color: palette.primaryDeep,
-            ),
-          ),
-        ),
+        const Center(child: DearlyDuo(symbol: Icons.mark_email_unread_rounded)),
         const SizedBox(height: 14),
         Text(
           'Join Your Partner',
@@ -486,48 +373,19 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
           style: text.bodyMedium,
         ),
         const SizedBox(height: 22),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            for (var i = 0; i < InviteCodeValidator.codeLength; i++)
-              SizedBox(
-                width: 48,
-                child: TextField(
-                  controller: _codeControllers[i],
-                  focusNode: _codeFocusNodes[i],
-                  enabled: !_joiningSpace,
-                  textAlign: TextAlign.center,
-                  textCapitalization: TextCapitalization.characters,
-                  style: text.headlineSmall?.copyWith(
-                    color: palette.primaryDeep,
-                    fontWeight: FontWeight.w800,
-                  ),
-                  decoration: InputDecoration(
-                    counterText: '',
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: palette.cardBorder),
-                    ),
-                  ),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9\s-]')),
-                  ],
-                  onChanged: (value) => _onBoxChanged(i, value),
-                  onSubmitted: (_) {
-                    if (i == InviteCodeValidator.codeLength - 1) {
-                      _joinPartner();
-                    }
-                  },
-                ),
-              ),
-          ],
+        InviteCodeField(
+          controller: _codeController,
+          enabled: !_joiningSpace,
+          onChanged: () {
+            if (_joinError != null) setState(() => _joinError = null);
+          },
+          onSubmitted: _joinPartner,
         ),
         const SizedBox(height: 10),
-        Text(
-          'Tip: You can paste all 6 characters into the first box.',
-          textAlign: TextAlign.center,
-          style: text.bodySmall,
+        TextButton.icon(
+          onPressed: _joiningSpace ? null : _pasteCode,
+          icon: const Icon(Icons.content_paste_rounded, size: 17),
+          label: const Text('Paste code'),
         ),
         if (_joinError != null) ...[
           const SizedBox(height: 14),
@@ -548,95 +406,6 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               : const Text('Pair With Partner'),
         ),
       ],
-    );
-  }
-}
-
-class _PairingTabs extends StatelessWidget {
-  const _PairingTabs({
-    required this.selectedIndex,
-    required this.onChanged,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.dearlyPalette;
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: palette.surfaceSoft,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.cardBorder),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _TabPill(
-              label: 'Create Our Space',
-              selected: selectedIndex == 0,
-              onTap: () => onChanged(0),
-            ),
-          ),
-          Expanded(
-            child: _TabPill(
-              label: 'Join Partner',
-              selected: selectedIndex == 1,
-              onTap: () => onChanged(1),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TabPill extends StatelessWidget {
-  const _TabPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.dearlyPalette;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      decoration: BoxDecoration(
-        color: selected ? palette.cardSurface : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: selected
-            ? [
-                BoxShadow(
-                  color: palette.primary.withValues(alpha: 0.14),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ]
-            : null,
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: selected ? palette.primaryDeep : palette.textSecondary,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

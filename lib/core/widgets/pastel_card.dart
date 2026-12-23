@@ -19,17 +19,8 @@ class PastelCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.cardSurface,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: palette.cardBorder,
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: palette.primary.withValues(alpha: 0.10),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        border: Border.all(color: palette.cardBorder, width: 1.2),
+        boxShadow: palette.shadows,
       ),
       padding: padding,
       child: child,
@@ -55,10 +46,10 @@ class VersionPillBadge extends StatelessWidget {
       child: Text(
         versionLabel,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: palette.primaryDeep,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-            ),
+          color: palette.emphasis,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.4,
+        ),
       ),
     );
   }

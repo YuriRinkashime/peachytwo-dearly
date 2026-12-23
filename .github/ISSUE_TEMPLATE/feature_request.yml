@@ -1,0 +1,52 @@
+name: Feature Request
+description: Suggest a cozy new feature, mini-game, theme tweak, or quality-of-life improvement.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Got an idea to make **Peachytwo Dearly** even sweeter for couples? Tell us about it below!
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Target Module
+      options:
+        - Cozy "Us" Dashboard
+        - Date & Food Matcher (Decide)
+        - Daily Question & Mini-Games (Play)
+        - Digital Memory Jar (Memories)
+        - Bucket List & Date Fund (Goals)
+        - Themes & Cute UI System
+        - Pairing & Privacy / RLS
+        - In-App APK Auto-Updater
+        - New Module / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What couple moment or problem does this solve?
+      description: Share the context behind your idea.
+      placeholder: "My partner and I would love a way to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Experience
+      description: Describe how you envision this looking and feeling in the app.
+      placeholder: "A soft rounded card that lets both partners..."
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: guardrails
+    attributes:
+      label: Alignment Check
+      options:
+        - label: This feature stays private to a single 2-partner couple (no public social feeds).
+        - label: This feature is designed for Android mobile ergonomics.
