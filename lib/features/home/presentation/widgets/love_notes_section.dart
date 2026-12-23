@@ -179,13 +179,15 @@ class _StickyNoteCard extends StatelessWidget {
               bottomLeft: Radius.circular(12),
               bottomRight: Radius.circular(28),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: palette.shadow,
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            boxShadow: !context.dearlyGraphicsQuality.enableShadows
+                ? null
+                : [
+                    BoxShadow(
+                      color: palette.shadow,
+                      blurRadius: 6,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
             border: Border.all(color: border, width: 1.2),
           ),
           child: Column(
@@ -238,9 +240,7 @@ class _StickyNoteCard extends StatelessWidget {
                         foregroundColor: palette.emphasis,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
-                      icon:
-                          note.isHearted &&
-                              !MediaQuery.disableAnimationsOf(context)
+                      icon: note.isHearted && !context.reduceMotion
                           ? heart.animate().scaleXY(
                               begin: .35,
                               end: 1,

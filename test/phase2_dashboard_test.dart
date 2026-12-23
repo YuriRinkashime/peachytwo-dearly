@@ -391,19 +391,25 @@ void main() {
         );
         expect(find.text('Plan movie night'), findsOneWidget);
 
-        // Scroll back to top and open Cozy Settings sheet.
+        // Scroll back to top and open dedicated Settings screen.
         await tester.scrollUntilVisible(
-          find.byIcon(Icons.tune_rounded),
+          find.byIcon(Icons.settings_rounded),
           -300,
           scrollable: outerScroll,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.tune_rounded));
+        await tester.tap(find.byIcon(Icons.settings_rounded));
         await tester.pumpAndSettle();
 
-        expect(find.text('Cozy Settings'), findsOneWidget);
-        expect(find.text('Check for Updates'), findsOneWidget);
+        expect(find.text('Settings'), findsOneWidget);
         expect(find.text('Sign Out'), findsOneWidget);
+        final settingsScroll = find.byType(Scrollable).first;
+        await tester.scrollUntilVisible(
+          find.text('Check for Updates'),
+          250,
+          scrollable: settingsScroll,
+        );
+        expect(find.text('Check for Updates'), findsOneWidget);
       },
     );
 

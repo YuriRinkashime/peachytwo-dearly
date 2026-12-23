@@ -1,3 +1,5 @@
+> **External pull requests are not accepted.** Please [fork the repository](https://github.com/YuriRinkashime/peachytwo-dearly/fork) to make your own version. Bug reports and ideas are welcome in [Issues](https://github.com/YuriRinkashime/peachytwo-dearly/issues).
+
 ## Summary
 
 <!-- Briefly describe what this PR changes and why. -->

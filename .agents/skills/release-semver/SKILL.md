@@ -34,4 +34,8 @@ description: "Bump pubspec.yaml version, write Conventional Commits, tag vX.Y.Z 
   git tag -a vX.Y.Z -m "Release vX.Y.Z"
   git push origin main --follow-tags
   ```
-- Create the GitHub Release on `YuriRinkashime/peachytwo-dearly` attaching `dearly-vX.Y.Z.apk` and concise changelog notes grouped by Added / Fixed.
+- The release workflow attaches `dearly-vX.Y.Z.apk` and its `.sha256` file to the GitHub Release.
+
+## Release highlights
+- Optionally commit `docs/releases/vX.Y.Z.md` before tagging. Keep highlights short for the plain-text update sheet.
+- The workflow appends that version’s release-please changelog and Install & Verify details even without highlights.

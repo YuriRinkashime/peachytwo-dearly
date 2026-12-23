@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="620" viewBox="0 0 320 620" role="img" aria-labelledby="title desc">
+  <title id="title">Date &amp; Food Matcher · Warm Peach</title>
+  <desc id="desc">A bowl of ramen on a swipe card gets a YUM! stamp. Spin the Wheel can settle a tie.</desc>
+  <defs>
+    <linearGradient id="canvas" x2="0" y2="1">
+      <stop stop-color="#FFF7F2"/>
+      <stop offset="1" stop-color="#FFF6E8"/>
+    </linearGradient>
+    <style>
+      text { font: 600 13px Nunito, "Segoe UI", Arial, sans-serif; fill: #4B3025 }
+      .heading, .title, .number { font-family: Quicksand, "Segoe UI", Arial, sans-serif; font-weight: 700 }
+      .heading { font-size: 28px }
+      .title { font-size: 17px }
+      .number { font-size: 33px }
+      .small { font-size: 11px }
+      .muted { fill: #805C50 }
+      .label { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; fill: #805C50 }
+      .button { font-size: 16px; font-weight: 700; fill: #47271C }
+      .card { fill: #FFFCF5; stroke: #FBD7C2; stroke-width: 1.2 }
+    </style>
+  </defs>
+
+  <!-- Android frame and status bar -->
+  <rect x="4" y="2" width="312" height="616" rx="43" fill="#47271C"/>
+  <rect x="9" y="7" width="302" height="606" rx="38" fill="url(#canvas)"/>
+  <circle cx="160" cy="24" r="5" fill="#47271C"/>
+  <text class="small" x="35" y="29">9:41</text>
+  <g fill="#4B3025">
+    <path d="M237 29h10V19zM251 22q7-6 14 0l-7 8z"/>
+    <rect x="269" y="20" width="15" height="9" rx="2"/>
+    <rect x="285" y="23" width="1.5" height="3" rx=".75"/>
+  </g>
+
+  <text class="heading" x="32" y="77">Decide</text>
+  <text class="muted" x="33" y="100">Date &amp; Food Matcher</text>
+  <circle class="card" cx="267" cy="76" r="21"/>
+  <path d="M260 67h14v19l-7-5-7 5Z" fill="#FFE2B8" stroke="#805C50" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Swipe deck -->
+  <rect x="47" y="138" width="229" height="277" rx="28" fill="#FBD7C2" transform="rotate(7 160 270)"/>
+  <rect x="43" y="132" width="234" height="278" rx="28" fill="#FFE2B8" stroke="#FFAA80" transform="rotate(-6 160 270)"/>
+  <rect class="card" x="37" y="120" width="246" height="280" rx="28"/>
+  <rect x="46" y="129" width="228" height="192" rx="22" fill="#FFE9DC"/>
+  <circle cx="161" cy="224" r="82" fill="#FFE2B8"/>
+  <ellipse cx="161" cy="297" rx="69" ry="9" fill="#D6714B" opacity=".17"/>
+
+  <!-- Chopsticks, seaweed, noodles and a soft-boiled egg -->
+  <g stroke="#805C50" stroke-width="5" stroke-linecap="round">
+    <path d="M169 235l71-85m-57 87 71-72"/>
+  </g>
+  <g fill="none" stroke="#FFFCF5" stroke-linecap="round" stroke-width="4">
+    <path d="M144 198c9-11-11-14-1-26m17 29c12-13-12-18 1-34m16 32c10-8-8-13 2-22"/>
+  </g>
+  <g stroke="#4B3025" stroke-width="3" stroke-linejoin="round">
+    <rect x="133" y="282" width="56" height="15" rx="6" fill="#D6714B"/>
+    <ellipse cx="160" cy="228" rx="75" ry="24" fill="#FFFCF5"/>
+    <ellipse cx="160" cy="232" rx="68" ry="18" fill="#FFAA80" stroke="none"/>
+    <path d="m109 228-9-34 23-7 10 38m-4 0-2-34 22-1 4 35" fill="#536E5B"/>
+    <path d="M164 227c-10-20 23-41 39-25 15 16-15 39-39 25Z" fill="#FFFCF5"/>
+    <ellipse cx="185" cy="216" rx="11" ry="10" fill="#FFAA80" stroke="none"/>
+    <path d="M113 234q9-25 24-8t21 0t21 8m-63 8q9-25 24-8t21 0t21 8" stroke="#FFE2B8" stroke-width="5" fill="none"/>
+    <path d="M85 228Q95 292 160 292T235 228C216 258 104 258 85 228Z" fill="#D6714B"/>
+    <path d="M91 244Q108 288 160 288T229 244Q160 275 91 244Z" fill="#FFAA80" stroke="none"/>
+    <path d="M144 266v3m32-3v3m-21 3q5 7 10 0" stroke-linecap="round" fill="none"/>
+  </g>
+  <g fill="#91C39B" stroke="#558E6A" stroke-width="2">
+    <ellipse cx="203" cy="229" rx="6" ry="4"/><ellipse cx="193" cy="238" rx="5" ry="3"/>
+    <ellipse cx="154" cy="213" rx="5" ry="3"/><ellipse cx="109" cy="226" rx="5" ry="3"/>
+  </g>
+  <g transform="rotate(-13 99 164)">
+    <rect x="55" y="145" width="88" height="38" rx="10" fill="#FFFCF5" stroke="#D6714B" stroke-width="3"/>
+    <text x="99" y="172" text-anchor="middle" style="font-size:22px;font-weight:800;fill:#D6714B">YUM!</text>
+  </g>
+  <text class="title" x="160" y="353" text-anchor="middle">Ramen for two</text>
+  <text class="muted" x="160" y="377" text-anchor="middle">Dinner · Comfort food</text>
+
+  <circle class="card" cx="119" cy="464" r="26"/>
+  <path d="m112 457 14 14m0-14-14 14" stroke="#805C50" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="201" cy="464" r="28" fill="#FFAA80"/>
+  <path d="M201 458c-11-14-29 2 0 18 29-16 11-32 0-18Z" fill="#47271C"/>
+  <rect x="70" y="498" width="180" height="30" rx="15" fill="#FFE9DC" stroke="#FBD7C2"/>
+  <circle cx="92" cy="513" r="10" fill="#FFAA80"/>
+  <path d="M92 503a10 10 0 0 1 10 10H82a10 10 0 0 0 10 10Z" fill="#D6714B"/>
+  <circle cx="92" cy="513" r="3" fill="#FFFCF5"/>
+  <text x="116" y="518">Spin the Wheel</text>
+
+  <!-- Home, Decide, Play, Memories and Goals -->
+  <rect class="card" x="23" y="534" width="274" height="54" rx="27"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path transform="translate(48 561)" d="M-9 0 0-8 9 0V8H3V2H-3V8H-9Z" fill="none" stroke="#805C50" stroke-width="2"/>
+    <rect x="74" y="542" width="83" height="38" rx="19" fill="#FFAA80"/>
+    <text class="small" text-anchor="middle" x="129" y="565" style="fill:#47271C;font-weight:700">Decide</text>
+    <path transform="translate(91 561)" d="M0-10a10 10 0 1 0 0 20 10 10 0 0 0 0-20M5-5 2 2-5 5-2-2Z" fill="none" stroke="#47271C" stroke-width="2"/>
+    <path transform="translate(178 561)" d="M-6-6H6Q10-6 11 5Q11 10 5 5L3 3H-3L-5 5Q-11 10-11 5Q-10-6-6-6ZM-7-1h5m-2.5-2.5v5M4-2h.1M7 0h.1" fill="none" stroke="#805C50" stroke-width="2"/>
+    <path transform="translate(225 561)" d="M-9-6h16a2 2 0 0 1 2 2V8H-9ZM-9 5l6-6 4 4 3-3 5 5M-5-10h11" fill="none" stroke="#805C50" stroke-width="2"/>
+    <path transform="translate(272 561)" d="M-7 10V-8C-1-12 2-4 9-8V3C2 7-1-1-7 3" fill="none" stroke="#805C50" stroke-width="2"/>
+  </g>
+  <rect x="113" y="600" width="94" height="4" rx="2" fill="#4B3025" opacity=".76"/>
+</svg>

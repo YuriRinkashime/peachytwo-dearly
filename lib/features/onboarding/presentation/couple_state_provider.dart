@@ -133,6 +133,45 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     state = AsyncData(current.copyWith(profile: updatedProfile));
   }
 
+  Future<void> updateProfileDetails({
+    required String nickname,
+    required String avatarUrl,
+    DateTime? birthday,
+  }) async {
+    final user = ref.read(currentUserProvider);
+    final repo = ref.read(coupleRepositoryProvider);
+    if (user == null || repo == null) {
+      throw StateError('You must be signed in to update your profile.');
+    }
+
+    final updatedProfile = await repo.updateProfileDetails(
+      userId: user.id,
+      nickname: nickname,
+      avatarUrl: avatarUrl,
+      birthday: birthday,
+    );
+    final current = state.asData?.value ?? const CoupleSessionState();
+    state = AsyncData(current.copyWith(profile: updatedProfile));
+  }
+
+  Future<CoupleSpace> updateCoupleDetails({
+    required CoupleType coupleType,
+    DateTime? anniversaryDate,
+  }) async {
+    final repo = ref.read(coupleRepositoryProvider);
+    if (repo == null) {
+      throw StateError('Supabase is not configured.');
+    }
+
+    final updatedCouple = await repo.updateCoupleDetails(
+      coupleType: coupleType,
+      anniversaryDate: anniversaryDate,
+    );
+    final current = state.asData?.value ?? const CoupleSessionState();
+    state = AsyncData(current.copyWith(couple: updatedCouple));
+    return updatedCouple;
+  }
+
   Future<CoupleSpace> createCoupleSpace({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
@@ -166,6 +205,18 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     final couple = await repo.pairWithInviteCode(code);
     await refresh();
     return couple;
+  }
+
+  /// The confirmation RPC has already removed the space. Avoid a second
+  /// network round trip that could leave a closed space on screen offline.
+  void completeUnlink(String coupleId) {
+    final current = state.asData?.value;
+    if (current == null || current.couple?.id != coupleId) return;
+    state = AsyncData(
+      CoupleSessionState(
+        profile: current.profile?.copyWith(clearCoupleId: true),
+      ),
+    );
   }
 
   Future<void> handleRealtimeCoupleUpdate(CoupleSpace updated) async {

@@ -1,12 +1,13 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/updater/update_controller.dart';
 import '../../../core/widgets/dearly_duo.dart';
 import '../../../core/widgets/pastel_card.dart';
+import '../../../core/widgets/spring_tap.dart';
 
 const String kDearlyDuoHeroTag = 'dearly-duo-emblem';
 
@@ -49,36 +50,33 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     );
 
     // Phase 2 (0.35 -> 0.72): Emblem glides upward into its header slot via GPU transform.
-    _emblemSlide = Tween<Offset>(
-      begin: const Offset(0, 1.25),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.35, 0.72, curve: Curves.easeOutCubic),
-      ),
-    );
+    _emblemSlide = Tween<Offset>(begin: const Offset(0, 1.25), end: Offset.zero)
+        .animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.35, 0.72, curve: Curves.easeOutCubic),
+          ),
+        );
 
     // Phase 3 (0.55 -> 1.0): Prompt copy & tactile pill buttons fade and rise gently.
     _contentOpacity = CurvedAnimation(
       parent: _controller,
       curve: const Interval(0.55, 1.0, curve: Curves.easeOutCubic),
     );
-    _contentSlide = Tween<Offset>(
-      begin: const Offset(0, 0.08),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.55, 1.0, curve: Curves.easeOutCubic),
-      ),
-    );
+    _contentSlide =
+        Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _controller,
+            curve: const Interval(0.55, 1.0, curve: Curves.easeOutCubic),
+          ),
+        );
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final disableAnimations =
+        context.reduceMotion || ref.read(graphicsQualityProvider).reduceMotion;
     if (!_started) {
       _started = true;
       if (disableAnimations) {
@@ -98,7 +96,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
   }
 
   void _openAuth(String mode) {
-    HapticFeedback.lightImpact();
+    ref.read(devicePreferencesProvider.notifier).hapticLight();
     context.push('/auth?mode=$mode');
   }
 
@@ -117,6 +115,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
 
     return Scaffold(
       body: DearlyBackground(
+        ambient: ref.watch(graphicsQualityProvider).enableSparklesAndGlow,
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -185,33 +184,39 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                           ),
                                         ),
                                         const SizedBox(height: 36),
-                                        FilledButton(
-                                          style: FilledButton.styleFrom(
-                                            minimumSize: const Size.fromHeight(
-                                              54,
+                                        SpringTap(
+                                          child: FilledButton(
+                                            style: FilledButton.styleFrom(
+                                              minimumSize:
+                                                  const Size.fromHeight(54),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 28,
+                                                    vertical: 16,
+                                                  ),
                                             ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 28,
-                                              vertical: 16,
-                                            ),
+                                            onPressed: () =>
+                                                _openAuth('signup'),
+                                            child: const Text("Yes, I'm new"),
                                           ),
-                                          onPressed: () => _openAuth('signup'),
-                                          child: const Text("Yes, I'm new"),
                                         ),
                                         const SizedBox(height: 14),
-                                        OutlinedButton(
-                                          style: OutlinedButton.styleFrom(
-                                            minimumSize: const Size.fromHeight(
-                                              54,
+                                        SpringTap(
+                                          child: OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              minimumSize:
+                                                  const Size.fromHeight(54),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 24,
+                                                    vertical: 16,
+                                                  ),
                                             ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 24,
-                                              vertical: 16,
+                                            onPressed: () =>
+                                                _openAuth('signin'),
+                                            child: const Text(
+                                              'No, I have an account',
                                             ),
-                                          ),
-                                          onPressed: () => _openAuth('signin'),
-                                          child: const Text(
-                                            'No, I have an account',
                                           ),
                                         ),
                                       ],

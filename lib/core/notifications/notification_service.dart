@@ -1,0 +1,232 @@
+import 'dart:io' show Platform;
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:timezone/timezone.dart' as tz;
+
+import '../preferences/device_preferences.dart';
+import 'notification_models.dart';
+import 'sweet_nudge_scheduler.dart';
+
+/// Safe Android-first wrapper around `flutter_local_notifications`.
+///
+/// Gracefully no-ops in widget tests or unsupported environments so UI tests
+/// and non-Android hosts never crash on missing platform channels.
+class NotificationService {
+  NotificationService({FlutterLocalNotificationsPlugin? plugin})
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  static const _nudgesChannelId = 'dearly_sweet_nudges';
+  static const _nudgesChannelName = 'Sweet Nudges';
+  static const _nudgesChannelDesc =
+      'Warm, gentle couple reminders scheduled locally on your device.';
+
+  static const _partnerChannelId = 'dearly_partner_events';
+  static const _partnerChannelName = 'Partner Activity';
+  static const _partnerChannelDesc =
+      'Boops, mood check-ins, love notes, and important couple updates.';
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  bool _initialized = false;
+  bool _tzInitialized = false;
+
+  bool get _isAndroid => !kIsWeb && Platform.isAndroid;
+
+  Future<bool> initialize() async {
+    if (_initialized) return true;
+    await _ensureTimezoneInitialized();
+    if (!_isAndroid) {
+      _initialized = true;
+      return true;
+    }
+
+    try {
+      const androidSettings = AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      );
+      await _plugin.initialize(
+        settings: const InitializationSettings(android: androidSettings),
+      );
+      _initialized = true;
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _ensureTimezoneInitialized() async {
+    if (_tzInitialized) return;
+    try {
+      tz_data.initializeTimeZones();
+      if (_isAndroid) {
+        final tzInfo = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
+      } else {
+        tz.setLocalLocation(tz.UTC);
+      }
+    } catch (_) {
+      try {
+        tz.setLocalLocation(tz.UTC);
+      } catch (_) {
+        // Ignore if timezone database is unavailable.
+      }
+    }
+    _tzInitialized = true;
+  }
+
+  /// Requests Android 13+ notification permission politely when the user opts
+  /// in from Settings. Never call automatically on first launch.
+  Future<bool> requestPermission() async {
+    await initialize();
+    if (!_isAndroid) return true;
+    try {
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      final granted = await androidPlugin?.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> areNotificationsEnabled() async {
+    if (!_isAndroid) return false;
+    try {
+      final androidPlugin = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      return await androidPlugin?.areNotificationsEnabled() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> cancelAllNudges() async {
+    if (!_isAndroid) return;
+    await initialize();
+    for (
+      var i = 0;
+      i < SweetNudgeScheduler.maxScheduledNudges;
+      i++
+    ) {
+      try {
+        await _plugin.cancel(id: SweetNudgeScheduler.baseNotificationId + i);
+      } catch (_) {
+        // Ignore individual cancellation failures.
+      }
+    }
+  }
+
+  Future<List<ScheduledNudge>> scheduleSweetNudges({
+    required NudgeFrequency frequency,
+    required int quietStartHour,
+    required int quietEndHour,
+    bool enabled = true,
+  }) async {
+    await cancelAllNudges();
+    if (!enabled || frequency == NudgeFrequency.off) {
+      return const [];
+    }
+
+    final nudges = SweetNudgeScheduler.planUpcomingNudges(
+      now: DateTime.now(),
+      frequency: frequency,
+      quietStartHour: quietStartHour,
+      quietEndHour: quietEndHour,
+    );
+
+    if (!_isAndroid || nudges.isEmpty) {
+      return nudges;
+    }
+
+    await initialize();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _nudgesChannelId,
+        _nudgesChannelName,
+        channelDescription: _nudgesChannelDesc,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+
+    for (final nudge in nudges) {
+      try {
+        final scheduledTz = tz.TZDateTime.from(nudge.scheduledAt, tz.local);
+        await _plugin.zonedSchedule(
+          id: nudge.id,
+          title: nudge.title,
+          body: nudge.body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: 'sweet_nudge',
+        );
+      } catch (_) {
+        // Ignore scheduling error in unsupported/test environments.
+      }
+    }
+    return nudges;
+  }
+
+  Future<SweetNudgeMessage> showTestNudge() async {
+    final msg =
+        kSweetNudgeMessages[Random().nextInt(kSweetNudgeMessages.length)];
+    if (!_isAndroid) return msg;
+    await initialize();
+    try {
+      await _plugin.show(
+        id: 999,
+        title: msg.title,
+        body: msg.body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _nudgesChannelId,
+            _nudgesChannelName,
+            channelDescription: _nudgesChannelDesc,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        payload: 'test_nudge',
+      );
+    } catch (_) {
+      // Safe no-op in tests.
+    }
+    return msg;
+  }
+
+  Future<void> showPartnerEventNotification(
+    CoupleNotification notification, {
+    required bool enabled,
+  }) async {
+    if (!enabled || !_isAndroid) return;
+    await initialize();
+    try {
+      final numericId = 2000 + (notification.id.hashCode.abs() % 50000);
+      await _plugin.show(
+        id: numericId,
+        title: notification.title,
+        body: notification.body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _partnerChannelId,
+            _partnerChannelName,
+            channelDescription: _partnerChannelDesc,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+        payload: notification.type.dbValue,
+      );
+    } catch (_) {
+      // Safe no-op in tests.
+    }
+  }
+}

@@ -12,7 +12,8 @@ import '../../../core/widgets/pastel_card.dart';
 void celebratePairing(BuildContext context) {
   HapticFeedback.lightImpact();
   final overlay = Overlay.of(context, rootOverlay: true);
-  final reduced = MediaQuery.disableAnimationsOf(context);
+  final reduced = context.reduceMotion;
+  final count = context.dearlyGraphicsQuality.enableSparklesAndGlow ? 14 : 6;
   final p = context.dearlyPalette;
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -28,7 +29,7 @@ void celebratePairing(BuildContext context) {
                       alignment: Alignment.center,
                       children: [
                         if (!reduced)
-                          for (var i = 0; i < 24; i++) _particle(i, p),
+                          for (var i = 0; i < count; i++) _particle(i, p),
                         Semantics(
                           liveRegion: true,
                           child: PastelCard(
@@ -66,7 +67,7 @@ void celebratePairing(BuildContext context) {
                   .scaleXY(
                     begin: reduced ? 1 : .8,
                     end: 1,
-                    duration: 420.ms,
+                    duration: reduced ? 0.ms : 420.ms,
                     curve: Curves.easeOutBack,
                   )
                   .then(delay: 960.ms)
@@ -79,7 +80,7 @@ void celebratePairing(BuildContext context) {
 }
 
 Widget _particle(int i, DearlyPalette p) {
-  final angle = i * math.pi / 12;
+  final angle = i * 2.4;
   final radius = 110.0 + (i % 5) * 20;
   return Icon(
         i.isEven ? Icons.favorite_rounded : Icons.auto_awesome_rounded,

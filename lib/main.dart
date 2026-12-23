@@ -1,18 +1,31 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config/app_config.dart';
 import 'core/config/supabase_provider.dart';
+import 'core/notifications/notification_providers.dart';
+import 'core/preferences/device_preferences_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/dearly_theme.dart';
 import 'core/updater/update_controller.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/onboarding/presentation/couple_state_provider.dart';
+import 'features/settings/presentation/widgets/pin_lock_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final config = await AppConfig.load();
+  SharedPreferences? prefs;
+  try {
+    prefs = await SharedPreferences.getInstance();
+  } catch (_) {
+    prefs = null;
+  }
+
   var supabaseReady = false;
   if (config.isConfigured) {
     try {
@@ -27,6 +40,7 @@ Future<void> main() async {
       overrides: [
         appConfigProvider.overrideWithValue(config),
         supabaseInitializedProvider.overrideWithValue(supabaseReady),
+        if (prefs != null) sharedPreferencesProvider.overrideWithValue(prefs),
       ],
       child: const DearlyApp(),
     ),
@@ -40,7 +54,8 @@ class DearlyApp extends ConsumerStatefulWidget {
   ConsumerState<DearlyApp> createState() => _DearlyAppState();
 }
 
-class _DearlyAppState extends ConsumerState<DearlyApp> {
+class _DearlyAppState extends ConsumerState<DearlyApp>
+    with WidgetsBindingObserver {
   Listenable? _routerListenable;
 
   BuildContext? _resolveRootOverlayContext() =>
@@ -76,6 +91,7 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final routerDelegate = ref.read(appRouterProvider).routerDelegate;
     _routerListenable = routerDelegate;
     routerDelegate.addListener(_onRouteChanged);
@@ -86,11 +102,35 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
         _resolveRootOverlayContext,
         isTransientRoute: _isTransientRoute,
       );
+      unawaited(_bootstrapNotifications());
     });
+  }
+
+  Future<void> _bootstrapNotifications() async {
+    final service = ref.read(notificationServiceProvider);
+    await service.initialize();
+    if (!mounted) return;
+    final prefs = ref.read(devicePreferencesProvider);
+    if (prefs.notificationsEnabled) {
+      await service.scheduleSweetNudges(
+        frequency: prefs.nudgeFrequency,
+        quietStartHour: prefs.quietStartHour,
+        quietEndHour: prefs.quietEndHour,
+        enabled: true,
+      );
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      ref.read(pinLockControllerProvider.notifier).lockIfEnabled();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _routerListenable?.removeListener(_onRouteChanged);
     super.dispose();
   }
@@ -98,13 +138,16 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
   @override
   Widget build(BuildContext context) {
     final activeTheme = ref.watch(themeControllerProvider);
+    final quality = ref.watch(graphicsQualityProvider);
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
       title: 'Peachytwo Dearly',
       debugShowCheckedModeBanner: false,
-      theme: activeTheme.toThemeData(),
+      theme: activeTheme.toThemeData(graphicsQuality: quality),
       routerConfig: router,
+      builder: (context, child) =>
+          PinLockGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }

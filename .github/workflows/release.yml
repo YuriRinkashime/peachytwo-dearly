@@ -15,6 +15,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag_name }}
+      changelog: ${{ steps.release.outputs.body }}
     steps:
       - uses: googleapis/release-please-action@v4
         id: release
@@ -72,7 +73,42 @@ jobs:
             --dart-define="SUPABASE_URL=$SUPABASE_URL" \
             --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
           mv build/app/outputs/flutter-apk/app-release.apk "dearly-v$VERSION.apk"
-      - name: Attach APK to release
+      - name: Attach APK and checksum
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "dearly-v$VERSION.apk" --clobber
+        run: |
+          set -euo pipefail
+          apk="dearly-$TAG.apk"
+          sha256sum "$apk" > "$apk.sha256"
+          gh release upload "$TAG" "$apk" "$apk.sha256" --clobber
+      - name: Publish highlights, changelog and install details
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGELOG: ${{ needs.release.outputs.changelog }}
+        run: |
+          set -euo pipefail
+          apk="dearly-$TAG.apk"
+          highlights="docs/releases/$TAG.md"
+          notes="$RUNNER_TEMP/release-notes.md"
+          bytes=$(stat -c %s "$apk")
+          size_mb=$(awk -v bytes="$bytes" 'BEGIN {printf "%.6f", bytes / 1000000}')
+          read -r digest _ < "$apk.sha256"
+
+          # Use only this tag's release-please notes, even when highlights are absent.
+          if [[ -z "$CHANGELOG" ]]; then
+            CHANGELOG=$(gh release view "$TAG" --json body --jq .body)
+          fi
+          : "${CHANGELOG:?Missing release-please changelog}"
+          {
+            if [[ -s "$highlights" ]]; then
+              printf '%s\n\n' "$(<"$highlights")"
+            fi
+            printf '## Changelog · %s\n\n' "$TAG"
+            # UpdateSheet displays raw text. Keep link labels without long GitHub URLs.
+            printf '%s\n' "$CHANGELOG" | sed -E 's|\[([^]]+)\]\(https://github\.com/[^)]+\)|\1|g'
+            printf '\n## Install & Verify\n\n'
+            printf 'Download %s (%s MB) from Assets.\n\n' "$apk" "$size_mb"
+            printf 'SHA-256: %s\n\n' "$digest"
+            printf 'Dearly checks for updates automatically. Tap Update Now to verify the APK and open the Android installer.\n'
+          } > "$notes"
+          gh release edit "$TAG" --notes-file "$notes"

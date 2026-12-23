@@ -251,7 +251,7 @@ class _CountdownHero extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (MediaQuery.disableAnimationsOf(context))
+                if (context.reduceMotion)
                   number
                 else
                   number

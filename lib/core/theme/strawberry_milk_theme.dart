@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'dearly_theme.dart';
 
 abstract final class StrawberryMilkColors {
+  static const Color lavenderMist = Color(0xFFE8E2FA);
+  static const Color warmDawn = Color(0xFFFFE6CE);
   static const Color blushBackground = Color(0xFFFFF5F7);
   static const Color blushSurface = Color(0xFFFFE8EE);
   static const Color creamyWhite = Color(0xFFFFFCFD);

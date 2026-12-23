@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="620" viewBox="0 0 320 620" role="img" aria-labelledby="title desc">
+  <title id="title">Us · Strawberry Milk</title>
+  <desc id="desc">Bunny and Bear share their moods, count down to a visit and leave a love note. A Boop is one tap away.</desc>
+  <defs>
+    <linearGradient id="canvas" x2="0" y2="1">
+      <stop stop-color="#FFF5F7"/>
+      <stop offset="1" stop-color="#FFF4EE"/>
+    </linearGradient>
+    <style>
+      text { font: 600 13px Nunito, "Segoe UI", Arial, sans-serif; fill: #4A2E35 }
+      .heading, .title, .number { font-family: Quicksand, "Segoe UI", Arial, sans-serif; font-weight: 700 }
+      .heading { font-size: 28px }
+      .title { font-size: 17px }
+      .number { font-size: 33px }
+      .small { font-size: 11px }
+      .muted { fill: #8C6670 }
+      .label { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; fill: #8C6670 }
+      .button { font-size: 16px; font-weight: 700; fill: #41232E }
+      .card { fill: #FFFCFD; stroke: #F9D8E2; stroke-width: 1.2 }
+    </style>
+  </defs>
+
+  <!-- Android frame and status bar -->
+  <rect x="4" y="2" width="312" height="616" rx="43" fill="#41232E"/>
+  <rect x="9" y="7" width="302" height="606" rx="38" fill="url(#canvas)"/>
+  <circle cx="160" cy="24" r="5" fill="#41232E"/>
+  <text class="small" x="35" y="29">9:41</text>
+  <g fill="#4A2E35">
+    <path d="M237 29h10V19zM251 22q7-6 14 0l-7 8z"/>
+    <rect x="269" y="20" width="15" height="9" rx="2"/>
+    <rect x="285" y="23" width="1.5" height="3" rx=".75"/>
+  </g>
+
+  <text class="heading" x="32" y="77">Us</text>
+  <path fill="#F0809D" d="M77 61c-6-10-18 0 1 10 15-15 2-20-1-10"/>
+  <text class="muted" x="33" y="100">Bunny &amp; Bear</text>
+  <circle class="card" cx="267" cy="76" r="21"/>
+  <path d="M258 82q3-4 3-10a6 6 0 0 1 12 0q0 6 3 10ZM265 86q2 2 4 0" fill="none" stroke="#4A2E35" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="275" cy="68" r="5" fill="#D96484" stroke="#FFFCFD" stroke-width="2"/>
+
+  <!-- Live moods -->
+  <rect class="card" x="27" y="121" width="128" height="48" rx="24"/>
+  <rect class="card" x="165" y="121" width="128" height="48" rx="24"/>
+  <g stroke="#4A2E35" stroke-width="1.6" stroke-linecap="round">
+    <path fill="#FFF5F7" d="M44 143c-10-20 1-21 6-5h5c3-17 16-17 7 5 15 22-34 22-18 0Z"/>
+    <path d="M46 149q2 3 4 0m6 0q2 3 4 0" fill="none"/>
+    <path fill="#FFD3C4" d="M179 143c-8-9 4-15 8-7q5-2 10 0c5-8 16 0 8 7 10 22-37 22-26 0Z"/>
+    <path d="M186 145v2m12-2v2m-9 4q3 4 6 0" fill="none"/>
+  </g>
+  <text x="78" y="150">Sleepy</text>
+  <text x="215" y="150">Hungry</text>
+  <g fill="#558E6A"><circle cx="137" cy="145" r="3.5"/><circle cx="276" cy="145" r="3.5"/></g>
+
+  <!-- A flight across the hills -->
+  <rect x="27" y="190" width="266" height="133" rx="28" fill="#D96484" opacity=".10"/>
+  <rect x="27" y="185" width="266" height="133" rx="28" fill="#FFE8EE" stroke="#F9D8E2"/>
+  <circle cx="250" cy="266" r="25" fill="#FFD3C4"/>
+  <path fill="#FFFCFD" d="M210 267q0-9 9-8c2-15 24-13 24 0q9-1 9 8Z"/>
+  <path d="M27 284Q80 261 154 287T293 268V290Q293 318 265 318H55Q27 318 27 290Z" fill="#FFD3C4"/>
+  <path d="M30 303Q75 313 159 286T293 288Q293 318 265 318H55Q37 318 30 303Z" fill="#F0809D" opacity=".72"/>
+  <path d="M38 299C139 321 215 236 175 239S182 299 233 222" stroke="#D96484" stroke-width="1.7" fill="none" stroke-dasharray="4 5" stroke-linecap="round"/>
+  <path d="m214 213 51-12-25 36-6-16Z" fill="#FFFCFD" stroke="#D96484" stroke-width="2" stroke-linejoin="round"/>
+  <path d="m234 221 31-20-37 28 1-10" fill="#D96484"/>
+  <text class="label" x="47" y="220">NEXT VISIT</text>
+  <text class="number" x="46" y="260">6 days</text>
+
+  <!-- Taped love note -->
+  <g transform="rotate(-3 160 393)">
+    <rect x="39" y="348" width="242" height="98" rx="10" fill="#D96484" opacity=".10"/>
+    <rect x="39" y="344" width="242" height="98" rx="10" fill="#FFFCFD" stroke="#F9D8E2"/>
+    <path d="M58 388H262M58 414H262" stroke="#F9D8E2"/>
+    <path d="M122 334h76l-3 5 3 5-3 5 3 5h-76l3-5-3-5 3-5Z" fill="#FFD3C4" opacity=".86"/>
+    <text class="title" x="58" y="382">Saved you the last</text>
+    <text class="title" x="58" y="408">strawberry.</text>
+    <path d="M243 403c-11-15-28 2 0 18 27-18 8-33 0-18Z" fill="#F0809D"/>
+  </g>
+  <rect x="32" y="466" width="256" height="50" rx="25" fill="#F0809D"/>
+  <path d="M130 487c-7-12-23 0 0 14 22-14 7-26 0-14Z" fill="#FFFCFD"/>
+  <path d="m112 483-4-3m4 11h-6m12-14-2-5" fill="none" stroke="#FFFCFD" stroke-width="2" stroke-linecap="round"/>
+  <text class="button" x="150" y="497">Boop</text>
+
+  <!-- Home, Decide, Play, Memories and Goals -->
+  <rect class="card" x="23" y="534" width="274" height="54" rx="27"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <rect x="27" y="542" width="83" height="38" rx="19" fill="#F0809D"/>
+    <text class="small" text-anchor="middle" x="82" y="565" style="fill:#41232E;font-weight:700">Home</text>
+    <path transform="translate(44 561)" d="M-9 0 0-8 9 0V8H3V2H-3V8H-9Z" fill="none" stroke="#41232E" stroke-width="2"/>
+    <path transform="translate(131 561)" d="M0-10a10 10 0 1 0 0 20 10 10 0 0 0 0-20M5-5 2 2-5 5-2-2Z" fill="none" stroke="#8C6670" stroke-width="2"/>
+    <path transform="translate(178 561)" d="M-6-6H6Q10-6 11 5Q11 10 5 5L3 3H-3L-5 5Q-11 10-11 5Q-10-6-6-6ZM-7-1h5m-2.5-2.5v5M4-2h.1M7 0h.1" fill="none" stroke="#8C6670" stroke-width="2"/>
+    <path transform="translate(225 561)" d="M-9-6h16a2 2 0 0 1 2 2V8H-9ZM-9 5l6-6 4 4 3-3 5 5M-5-10h11" fill="none" stroke="#8C6670" stroke-width="2"/>
+    <path transform="translate(272 561)" d="M-7 10V-8C-1-12 2-4 9-8V3C2 7-1-1-7 3" fill="none" stroke="#8C6670" stroke-width="2"/>
+  </g>
+  <rect x="113" y="600" width="94" height="4" rx="2" fill="#4A2E35" opacity=".76"/>
+</svg>

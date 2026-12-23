@@ -1,0 +1,238 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'device_preferences.dart';
+
+/// Optional preloaded `SharedPreferences` instance injected from `main()`.
+///
+/// When null (e.g., in standalone widget tests), [DevicePreferencesController]
+/// starts with sensible defaults and hydrates lazily if preferences are
+/// available.
+final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
+
+abstract final class DevicePreferenceKeys {
+  static const graphicsQuality = 'dearly.graphics_quality';
+  static const nudgeFrequency = 'dearly.nudge_frequency';
+  static const quietStartHour = 'dearly.quiet_start_hour';
+  static const quietEndHour = 'dearly.quiet_end_hour';
+  static const hapticsEnabled = 'dearly.haptics_enabled';
+  static const notificationsEnabled = 'dearly.notifications_enabled';
+  static const privacyPinHash = 'dearly.privacy_pin_hash';
+}
+
+class DevicePreferencesController extends Notifier<DevicePreferences> {
+  SharedPreferences? _prefs;
+  bool _hydrating = false;
+
+  @override
+  DevicePreferences build() {
+    _prefs = ref.watch(sharedPreferencesProvider);
+    if (_prefs != null) {
+      return _readFromPrefs(_prefs!);
+    }
+    if (!_hydrating) {
+      _hydrating = true;
+      unawaited(_hydrateAsync());
+    }
+    return const DevicePreferences();
+  }
+
+  Future<SharedPreferences?> _ensurePrefs() async {
+    if (_prefs != null) return _prefs;
+    try {
+      _prefs = await SharedPreferences.getInstance();
+      return _prefs;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _hydrateAsync() async {
+    final prefs = await _ensurePrefs();
+    _hydrating = false;
+    if (prefs == null) return;
+    if (!ref.mounted) return;
+    state = _readFromPrefs(prefs);
+  }
+
+  DevicePreferences _readFromPrefs(SharedPreferences prefs) {
+    return DevicePreferences(
+      graphicsQuality: GraphicsQuality.fromStorage(
+        prefs.getString(DevicePreferenceKeys.graphicsQuality),
+      ),
+      nudgeFrequency: NudgeFrequency.fromStorage(
+        prefs.getString(DevicePreferenceKeys.nudgeFrequency),
+      ),
+      quietStartHour: (prefs.getInt(DevicePreferenceKeys.quietStartHour) ?? 22)
+          .clamp(0, 23),
+      quietEndHour: (prefs.getInt(DevicePreferenceKeys.quietEndHour) ?? 8)
+          .clamp(0, 23),
+      hapticsEnabled: prefs.getBool(DevicePreferenceKeys.hapticsEnabled) ?? true,
+      notificationsEnabled:
+          prefs.getBool(DevicePreferenceKeys.notificationsEnabled) ?? false,
+      pinHash: prefs.getString(DevicePreferenceKeys.privacyPinHash),
+    );
+  }
+
+  Future<void> setGraphicsQuality(GraphicsQuality quality) async {
+    state = state.copyWith(graphicsQuality: quality);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(
+      DevicePreferenceKeys.graphicsQuality,
+      quality.storageValue,
+    );
+  }
+
+  Future<void> setNudgeFrequency(NudgeFrequency frequency) async {
+    state = state.copyWith(nudgeFrequency: frequency);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(
+      DevicePreferenceKeys.nudgeFrequency,
+      frequency.storageValue,
+    );
+  }
+
+  Future<void> setQuietHours({
+    required int startHour,
+    required int endHour,
+  }) async {
+    final safeStart = startHour.clamp(0, 23);
+    final safeEnd = endHour.clamp(0, 23);
+    state = state.copyWith(quietStartHour: safeStart, quietEndHour: safeEnd);
+    final prefs = await _ensurePrefs();
+    await prefs?.setInt(DevicePreferenceKeys.quietStartHour, safeStart);
+    await prefs?.setInt(DevicePreferenceKeys.quietEndHour, safeEnd);
+  }
+
+  Future<void> setHapticsEnabled(bool enabled) async {
+    state = state.copyWith(hapticsEnabled: enabled);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.hapticsEnabled, enabled);
+  }
+
+  Future<void> setNotificationsEnabled(bool enabled) async {
+    state = state.copyWith(notificationsEnabled: enabled);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.notificationsEnabled, enabled);
+  }
+
+  Future<void> setPin(String rawPin) async {
+    final hash = PinHasher.hashPin(rawPin);
+    state = state.copyWith(pinHash: hash);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(DevicePreferenceKeys.privacyPinHash, hash);
+  }
+
+  Future<void> clearPin() async {
+    state = state.copyWith(clearPinHash: true);
+    final prefs = await _ensurePrefs();
+    await prefs?.remove(DevicePreferenceKeys.privacyPinHash);
+  }
+
+  void hapticSelection() {
+    if (state.hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void hapticLight() {
+    if (state.hapticsEnabled) {
+      HapticFeedback.lightImpact();
+    }
+  }
+}
+
+final devicePreferencesProvider =
+    NotifierProvider<DevicePreferencesController, DevicePreferences>(
+      DevicePreferencesController.new,
+    );
+
+final graphicsQualityProvider = Provider<GraphicsQuality>(
+  (ref) => ref.watch(devicePreferencesProvider.select((p) => p.graphicsQuality)),
+);
+
+@immutable
+class PinLockState {
+  const PinLockState({
+    required this.hasPin,
+    required this.isLocked,
+    this.failedAttempts = 0,
+  });
+
+  final bool hasPin;
+  final bool isLocked;
+  final int failedAttempts;
+
+  PinLockState copyWith({
+    bool? hasPin,
+    bool? isLocked,
+    int? failedAttempts,
+  }) {
+    return PinLockState(
+      hasPin: hasPin ?? this.hasPin,
+      isLocked: isLocked ?? this.isLocked,
+      failedAttempts: failedAttempts ?? this.failedAttempts,
+    );
+  }
+}
+
+class PinLockController extends Notifier<PinLockState> {
+  bool _hasUnlockedThisSession = false;
+
+  @override
+  PinLockState build() {
+    final hasPin = ref.watch(
+      devicePreferencesProvider.select((p) => p.hasPin),
+    );
+    if (!hasPin) {
+      _hasUnlockedThisSession = false;
+      return const PinLockState(hasPin: false, isLocked: false);
+    }
+    return PinLockState(
+      hasPin: true,
+      isLocked: !_hasUnlockedThisSession,
+    );
+  }
+
+  Future<void> enablePin(String pin) async {
+    _hasUnlockedThisSession = true;
+    await ref.read(devicePreferencesProvider.notifier).setPin(pin);
+    state = const PinLockState(hasPin: true, isLocked: false);
+  }
+
+  Future<void> removePin() async {
+    _hasUnlockedThisSession = false;
+    await ref.read(devicePreferencesProvider.notifier).clearPin();
+    state = const PinLockState(hasPin: false, isLocked: false);
+  }
+
+  void lockIfEnabled() {
+    final hasPin = ref.read(devicePreferencesProvider).hasPin;
+    if (!hasPin) return;
+    _hasUnlockedThisSession = false;
+    state = PinLockState(
+      hasPin: true,
+      isLocked: true,
+      failedAttempts: state.failedAttempts,
+    );
+  }
+
+  bool unlock(String pin) {
+    final storedHash = ref.read(devicePreferencesProvider).pinHash;
+    final ok = PinHasher.verifyPin(pin, storedHash);
+    if (ok) {
+      _hasUnlockedThisSession = true;
+      state = const PinLockState(hasPin: true, isLocked: false);
+      return true;
+    }
+    state = state.copyWith(failedAttempts: state.failedAttempts + 1);
+    return false;
+  }
+}
+
+final pinLockControllerProvider =
+    NotifierProvider<PinLockController, PinLockState>(PinLockController.new);

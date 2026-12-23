@@ -8,6 +8,9 @@
     <a href="https://github.com/YuriRinkashime/peachytwo-dearly/releases/latest">
       <img src="https://img.shields.io/github/v/release/YuriRinkashime/peachytwo-dearly?style=for-the-badge&color=F0809D&labelColor=4A2E35&label=Release" alt="Latest Release" />
     </a>
+    <a href="https://github.com/YuriRinkashime/peachytwo-dearly/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/YuriRinkashime/peachytwo-dearly/ci.yml?branch=main&style=for-the-badge&color=91C39B&labelColor=4A2E35&label=CI" alt="CI on main" />
+    </a>
     <a href="https://github.com/YuriRinkashime/peachytwo-dearly/releases">
       <img src="https://img.shields.io/github/downloads/YuriRinkashime/peachytwo-dearly/total?style=for-the-badge&color=FFAA80&labelColor=4A2E35&label=Downloads" alt="Total Downloads" />
     </a>
@@ -26,61 +29,66 @@
   </p>
 
   <p>
-    <strong>A private, pastel-crafted Android sanctuary built exclusively for two partners.</strong><br />
-    Zero ads. Zero public feeds. Database-enforced 1-partner privacy.
+    <strong>A private Android space for two.</strong><br />
+    Leave a note, pick dinner together, or open today’s question over coffee.
   </p>
 
   <p>
+    <a href="#app-preview">App Preview</a> ·
     <a href="#install-peachytwo-dearly-android">Download APK</a> ·
     <a href="#why-peachytwo-dearly">Features</a> ·
     <a href="#4-cozy-themes">Themes</a> ·
     <a href="#architecture--privacy">Privacy &amp; Architecture</a> ·
-    <a href="#roadmap-v010--v100">Roadmap</a>
+    <a href="#roadmap">Roadmap</a>
   </p>
 </div>
 
 ---
 
+## App Preview
+
+<p align="center">
+  <a href="docs/assets/preview-home.svg"><img width="24%" src="docs/assets/preview-home.svg" alt="Strawberry Milk home with live moods, a visit countdown, a taped love note and Boop" /></a>
+  <a href="docs/assets/preview-decide.svg"><img width="24%" src="docs/assets/preview-decide.svg" alt="Warm Peach date and food matcher with a swipe deck and Spin the Wheel" /></a>
+  <a href="docs/assets/preview-play.svg"><img width="24%" src="docs/assets/preview-play.svg" alt="Midnight Lavender Play with a daily streak, sealed answers and Know Me Trivia" /></a>
+  <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
+</p>
+
+Tap any illustration for a closer look. [Read the v0.6.0 highlights](docs/releases/v0.6.0.md).
+
 ## Install Peachytwo Dearly (Android)
 
-> [!TIP]
-> **Ready for your phone!** Grab the latest signed release APK directly from GitHub — no Play Store account required.
->
-> **👉 [Download Latest Signed APK (`releases/latest`)](https://github.com/YuriRinkashime/peachytwo-dearly/releases/latest)**
+1. **Install the signed APK** on both phones. Open the [latest release](https://github.com/YuriRinkashime/peachytwo-dearly/releases/latest), download `dearly-vX.Y.Z.apk` from Assets and follow the Android installer prompts.
+2. **Set up your profile.** Sign up with your email, pick a nickname and choose your relationship vibe, theme and graphics quality.
+3. **Pair your accounts.** One partner creates a space. The other scans the QR card or enters the six-character invite code within 24 hours.
 
-### 3-Step Couple Quickstart
-
-1. **Install the APK** — Download `dearly-vX.Y.Z.apk` from the [Latest Release](https://github.com/YuriRinkashime/peachytwo-dearly/releases/latest) on both partners' Android phones and tap to install (allow *"Install unknown apps"* once if prompted).
-2. **Pick your couple vibe & theme** — Sign up with your email, personalize your nickname, choose your relationship vibe (`Long Distance`, `Dating`, `Living Together`, or `Engaged / Married`), and pick one of 4 cozy pastel themes.
-3. **Pair via 6-char code or QR** — One partner creates your space to generate a 24-hour **6-character invite code & QR card**; the other scans or types it in to lock in your private 2-person room in real time.
-
-> **✨ Seamless In-App `vX.Y.Z` Auto-Updates**
-> Once installed, you never need to hunt GitHub Releases manually again. Peachytwo Dearly checks `releases/latest`, compares Semantic Versions (`vX.Y.Z`), verifies the downloaded APK's size and **SHA-256 digest**, and hands it straight to Android's package installer with one tap.
+Dearly checks for updates automatically. Tap **Update Now** to download the APK, verify its size and SHA-256 digest, and open the Android installer.
 
 ---
 
 ## Why Peachytwo Dearly?
 
-### New in `v0.3.0` · Cozy "Us" Dashboard
+### Everyday moments
 
-Look for **Bunny & Bear** on your Android home screen. The new adaptive icon sits on a blush-peach gradient, and the app opens on a Strawberry Milk splash.
-
-| On Home | What you can do together |
+| In Dearly | What you can do together |
 | :--- | :--- |
 | **Us Right Now** | Pick a mood and add a short status. Both partners see live updates and when each mood was shared. |
 | **Smart Countdowns** | Count the days together, see your next anniversary, or pin a visit for a long-distance countdown. |
 | **Sticky Love Notes** | Choose pastel paper, leave a note, and tap the heart on your partner’s message. |
 | **Shared Quick-List** | Share errands, groceries, and date ideas. Tap to check an item off or swipe left to delete it. |
+| **Date & Food Matcher** | Swipe on meals, movies and dates. Celebrate a match with Bunny & Bear, save favorite spots or Spin the Wheel to break a tie. |
+| **Daily Question** | Answer privately, then open both replies together and build a streak. |
+| **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
+| **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### More about Dearly
+### New in v0.6.0
 
-| Feature | What It Brings to Your Relationship |
-| :--- | :--- |
-| **🍜 Date & Food Matcher** | End the *"what should we eat?"* loop with cozy swipe-to-match food & date-night decks, match celebrations, and a pastel Spin-the-Wheel tiebreaker. |
-| **🎲 Daily Question & Mini-Games** (planned) | Spark meaningful conversations with synchronized daily prompts (answers unlock once you both reply) and lightweight couples mini-games. |
-| **🫙 Digital Memory Jar** (planned) | Tuck away private photos, sweet voice/text notes, and favorite milestones inside a cloud-synced jar only you two can open. |
-| **🎯 Bucket List & Date Fund** (planned) | Dream together with shared couple goals, weekend checklists, and a dedicated date-fund tracker for trips and treats. |
-| **🔐 Cloud Delete-Safe Accounts & Strict 1-Partner Lock** | Switch or reset phones without losing memories — backed by Supabase Auth and database-level **1-partner-only Row-Level Security (RLS)** so even friends using the exact same APK can never see each other's data. |
+- **Graphics Quality** lives in the Setup Wizard and Settings. Pick **Lite** for budget phones with reduced motion and no blur, **Balanced** for gentle motion and soft shadows, or **High** for frosted cards and sparkles. Each partner chooses independently.
+- **Dedicated Settings** brings profile edits, shared space details, personal themes, haptics and update checks together.
+- **Home Boop** sends a quick “thinking of you.” The **Little Moments Inbox** keeps partner notifications in one place with unread counts and swipe-to-read.
+- **Lively Notifications** let you choose Off, Cozy or Lively for Random Sweet Nudges and set quiet hours.
+- **4-Digit Privacy PIN** locks the app locally on your phone.
+- **Empathetic Mutual Unlink** lets either partner cancel a pending request. The other partner can confirm right away, or the requester can close the space after seven days without a reply. A farewell animation marks the goodbye. Closing permanently removes shared notes, lists and games while both accounts stay intact.
 
 ---
 
@@ -98,23 +106,6 @@ Every screen, card, pill button, and surface adapts effortlessly across four han
 | **Matcha Cream** | `matcha_cream` | Light | Calm sage & oat milk (`#F5F9EF` / `#91C39B`) |
 | **Midnight Lavender** | `midnight_lavender` | Dark | Dreamy twilight lilac (`#201B2C` / `#C3A9F5`) |
 | **Warm Peach** | `warm_peach` | Light | Golden apricot & honey (`#FFF7F2` / `#FFAA80`) |
-
----
-
-## Screenshots
-
-<details open>
-<summary><strong>📱 Android App Gallery (ready for <code>v0.3.0</code> phone captures)</strong></summary>
-
-<br />
-
-| Onboarding & Vibe Picker | 6-Char Code & QR Pairing | Cozy "Us" Dashboard | 4-Theme Switcher |
-| :---: | :---: | :---: | :---: |
-| *Drop `01-onboarding.png` here* | *Drop `02-pairing.png` here* | *Drop `03-dashboard.png` here* | *Drop `04-themes.png` here* |
-
-The banner is an [illustrated preview](docs/assets/social-preview.svg). See [the gallery guide](docs/assets/screenshots/README.md) for real Android captures.
-
-</details>
 
 ---
 
@@ -157,7 +148,7 @@ flowchart LR
 
 ### 2. Automated `vX.Y.Z` SemVer Release & Signed APK Auto-Update Pipeline
 
-Every Conventional Commit merged into `main` drives an automated release lifecycle — from version bumping and `flutter analyze` / `flutter test` verification to signed APK publishing and verified on-device installation:
+[CI](.github/workflows/ci.yml) runs dependency resolution, analysis and tests on pull requests and pushes to `main` with Flutter 3.50.4. The [release workflow](.github/workflows/release.yml) repeats these checks on the release tag, signs the APK and publishes it alongside its checksum. Each release includes optional [highlights](docs/releases/), the changes for that version and installation details.
 
 ```mermaid
 flowchart LR
@@ -171,23 +162,25 @@ flowchart LR
 
 ---
 
-## Roadmap (`v0.1.0` → `v1.0.0`)
+## Roadmap
 
 - [x] **Phase 0 (`v0.1.0`) — Foundation, Cute UI System & APK Auto-Updater**
   Flutter 3.50+ (`material_ui`) Android architecture, Strawberry Milk theme tokens, `release-please` SemVer workflow, signed APK pipeline, and SHA-256 verified in-app updater.
 - [x] **Phase 1 (`v0.2.0`) — Cloud Accounts, Onboarding Wizard, 4 Themes & Strict 1-Partner Pairing**
   Delete-safe Supabase Auth + password recovery, 4 handcrafted pastel themes, relationship vibe wizard, atomic 6-character invite code & QR pairing with Realtime sync, and Postgres RLS isolation.
-- [x] **Phase 2 (`v0.3.0`) — Cozy "Us" Dashboard** · Shipped
+- [x] **Phase 2 — Cozy "Us" Dashboard** · Shipped
   Live mood and status updates, smart countdowns, sticky love notes with heart reactions, a shared quick-list, and the Bunny & Bear Android icon.
 - [x] **Phase 3 (`v0.4.0`) — Date & Food Matcher (`/decide`)** · Shipped
   Tactile swipe-to-match food, movie & date-night deck, Bunny & Bear match celebration overlay, pastel Spin-the-Wheel tiebreaker across all 4 themes, and shared saved spots.
 - [x] **Phase 4 (`v0.5.0`) — Daily Question & Mini-Games (`/play`)** · Shipped
   Open sealed answers together and build a daily streak. Compare secret votes in “Who’s More Likely To?” and write three-choice quizzes for each other in Know Me Trivia.
-- [ ] **Phase 5 — Digital Memory Jar (`/memories`)**
+- [x] **Phase 5 (`v0.6.0`) — Graphics Quality Tiers, Settings, Lively Notifications & Mutual Unlink** · Shipped
+  Choose Lite, Balanced, or High on each phone. Manage privacy and reminders in Settings, send a Boop, and close a shared chapter while keeping both accounts.
+- [ ] **Phase 6 (`v0.7.0`) — Digital Memory Jar (`/memories`)**
   Private couple-scoped Supabase Storage photo memories, love notes, and milestone timeline.
-- [ ] **Phase 6 — Bucket List & Date Fund (`/goals`)**
+- [ ] **Phase 7 (`v0.8.0`) — Bucket List & Date Fund (`/goals`)**
   Shared bucket list checklists, collaborative date-fund savings goals, and milestone celebrations.
-- [ ] **Phase 7 (`v1.0.0`) — Polish, Offline Resilience & Release Hardening**
+- [ ] **Phase 8 (`v1.0.0`) — Public Launch**
   Push reminders, offline-first caching, accessibility pass, and full `v1.0.0` production release.
 
 ---
@@ -218,6 +211,9 @@ SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
 Run every migration in [`supabase/migrations/`](supabase/migrations/) in numerical order inside the Supabase SQL Editor (or via the Supabase CLI):
 1. `supabase/migrations/001_phase1_couples.sql` — Creates `profiles`, `couples`, single-couple triggers, atomic pairing RPCs, strict RLS policies, and Realtime publication.
 2. `supabase/migrations/002_phase2_us_dashboard.sql` — Adds the shared moods, countdowns, love notes, and quick-list for Home.
+3. `supabase/migrations/003_phase3_decide_matcher.sql` — Adds shared decks, votes, matches and saved spots.
+4. `supabase/migrations/004_phase4_play_games.sql` — Adds daily questions, streaks and mini-games.
+5. `supabase/migrations/005_phase5_care_and_notifications.sql` — Adds partner notifications, Boops and unlink requests.
 
 ### 3. Install Dependencies, Verify & Run
 ```bash

@@ -246,7 +246,7 @@ class _QuickListRow extends StatelessWidget {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
 
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     final duration = reduceMotion ? Duration.zero : 280.ms;
     final check = Icon(Icons.check_rounded, size: 18, color: palette.onPrimary);
     final radius = BorderRadius.circular(16);

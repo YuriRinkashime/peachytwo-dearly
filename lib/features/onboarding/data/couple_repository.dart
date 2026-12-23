@@ -128,6 +128,41 @@ class CoupleRepository {
     return UserProfile.fromJson(row);
   }
 
+  Future<UserProfile> updateProfileDetails({
+    required String userId,
+    required String nickname,
+    required String avatarUrl,
+    DateTime? birthday,
+  }) async {
+    final row = await _client
+        .from('profiles')
+        .update({
+          'nickname': nickname.trim(),
+          'avatar_url': avatarUrl,
+          'birthday': birthday != null ? formatSqlDate(birthday) : null,
+        })
+        .eq('id', userId)
+        .select()
+        .single();
+    return UserProfile.fromJson(row);
+  }
+
+  Future<CoupleSpace> updateCoupleDetails({
+    required CoupleType coupleType,
+    DateTime? anniversaryDate,
+  }) async {
+    final raw = await _client.rpc<Map<String, dynamic>>(
+      'update_couple_details',
+      params: {
+        'p_couple_type': coupleType.dbValue,
+        'p_anniversary': anniversaryDate != null
+            ? formatSqlDate(anniversaryDate)
+            : null,
+      },
+    );
+    return CoupleSpace.fromJson(raw);
+  }
+
   Future<CoupleSpace> createCoupleSpace({
     required CoupleType coupleType,
     DateTime? anniversaryDate,

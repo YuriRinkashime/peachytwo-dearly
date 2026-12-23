@@ -258,7 +258,7 @@ class _MoodPulse extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        if (!MediaQuery.disableAnimationsOf(context))
+        if (!context.reduceMotion)
           Container(
                 width: 14,
                 height: 14,
@@ -369,9 +369,7 @@ class _MoodPickerSheetState extends State<_MoodPickerSheet> {
                     for (final preset in MoodPreset.presets)
                       AnimatedScale(
                         scale: _selectedMood == preset ? 1.035 : 1,
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : 300.ms,
+                        duration: context.reduceMotion ? Duration.zero : 300.ms,
                         curve: Curves.easeOutBack,
                         child: ChoiceChip(
                           showCheckmark: false,
@@ -401,8 +399,8 @@ class _MoodPickerSheetState extends State<_MoodPickerSheet> {
                   ],
                 )
                 .animate(
-                  autoPlay: !MediaQuery.disableAnimationsOf(context),
-                  value: MediaQuery.disableAnimationsOf(context) ? 1 : 0,
+                  autoPlay: !context.reduceMotion,
+                  value: context.reduceMotion ? 1 : 0,
                 )
                 .scaleXY(
                   begin: .91,

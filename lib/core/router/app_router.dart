@@ -15,6 +15,8 @@ import '../../features/onboarding/presentation/couple_state_provider.dart';
 import '../../features/onboarding/presentation/onboarding_wizard_screen.dart';
 import '../../features/onboarding/presentation/pairing_screen.dart';
 import '../../features/play/play_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/settings/presentation/unlink_couple_screen.dart';
 import '../config/missing_config_screen.dart';
 import '../config/supabase_provider.dart';
 import '../theme/dearly_theme.dart';
@@ -71,7 +73,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return location == '/pair' ? null : '/pair';
       }
 
-      const pairedLocations = {'/home', '/decide', '/play', '/memories', '/goals'};
+      const pairedLocations = {
+        '/home',
+        '/decide',
+        '/play',
+        '/memories',
+        '/goals',
+        '/settings',
+        '/settings/unlink',
+      };
       if (!pairedLocations.contains(location)) {
         return '/home';
       }
@@ -109,6 +119,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pair',
         builder: (context, state) => const PairingScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'unlink',
+            builder: (context, state) => const UnlinkCoupleScreen(),
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

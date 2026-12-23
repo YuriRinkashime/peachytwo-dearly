@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../preferences/device_preferences.dart';
 import 'strawberry_milk_theme.dart';
 
 enum DearlyThemeId {
@@ -51,7 +52,30 @@ enum DearlyThemeId {
     DearlyThemeId.warmPeach => DearlyPalette.warmPeach,
   };
 
-  ThemeData toThemeData() => DearlyTheme.build(this);
+  ThemeData toThemeData({
+    GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
+  }) => DearlyTheme.build(this, graphicsQuality: graphicsQuality);
+}
+
+@immutable
+class DearlyGraphicsTheme extends ThemeExtension<DearlyGraphicsTheme> {
+  const DearlyGraphicsTheme({required this.quality});
+
+  final GraphicsQuality quality;
+
+  @override
+  DearlyGraphicsTheme copyWith({GraphicsQuality? quality}) {
+    return DearlyGraphicsTheme(quality: quality ?? this.quality);
+  }
+
+  @override
+  DearlyGraphicsTheme lerp(
+    ThemeExtension<DearlyGraphicsTheme>? other,
+    double t,
+  ) {
+    if (other is! DearlyGraphicsTheme) return this;
+    return other; // Apply the new rendering budget on the first frame.
+  }
 }
 
 @immutable
@@ -228,10 +252,21 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
 extension DearlyThemeContextX on BuildContext {
   DearlyPalette get dearlyPalette =>
       Theme.of(this).extension<DearlyPalette>() ?? DearlyPalette.strawberryMilk;
+
+  bool get reduceMotion =>
+      dearlyGraphicsQuality.reduceMotion ||
+      MediaQuery.disableAnimationsOf(this);
+
+  GraphicsQuality get dearlyGraphicsQuality =>
+      Theme.of(this).extension<DearlyGraphicsTheme>()?.quality ??
+      GraphicsQuality.balanced;
 }
 
 abstract final class DearlyTheme {
-  static ThemeData build(DearlyThemeId themeId) {
+  static ThemeData build(
+    DearlyThemeId themeId, {
+    GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
+  }) {
     final p = themeId.palette;
     final isDark = p.brightness == Brightness.dark;
 
@@ -256,7 +291,7 @@ abstract final class DearlyTheme {
       onSurfaceVariant: p.textSecondary,
       outlineVariant: p.cardBorder,
       outline: p.cardBorder,
-      shadow: p.shadow,
+      shadow: graphicsQuality.enableShadows ? p.shadow : Colors.transparent,
     );
 
     final baseTheme = isDark ? ThemeData.dark() : ThemeData.light();
@@ -307,12 +342,17 @@ abstract final class DearlyTheme {
       scaffoldBackgroundColor: p.background,
       textTheme: textTheme,
       bottomSheetTheme: BottomSheetThemeData(
+        elevation: graphicsQuality.enableShadows ? null : 0,
+        modalElevation: graphicsQuality.enableShadows ? null : 0,
         backgroundColor: p.cardSurface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
-      extensions: [p],
+      extensions: [
+        p,
+        DearlyGraphicsTheme(quality: graphicsQuality),
+      ],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: p.textPrimary,
@@ -393,6 +433,7 @@ abstract final class DearlyTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        elevation: graphicsQuality.enableShadows ? null : 0,
         backgroundColor: isDark ? p.surfaceSoft : p.textPrimary,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: isDark ? p.textPrimary : Colors.white,

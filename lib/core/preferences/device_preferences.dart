@@ -1,0 +1,191 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+
+/// Per-device graphics quality preset.
+///
+/// Stored strictly locally via `shared_preferences` and never synced to the
+/// partner's device so older and newer phones each run comfortably.
+enum GraphicsQuality {
+  lite(
+    storageValue: 'lite',
+    label: 'Lite',
+    wizardTitle: 'Lite (Smooth & Battery Friendly)',
+    subtitle: 'Crisp flat pastel surfaces, minimal shadows & zero blur.',
+  ),
+  balanced(
+    storageValue: 'balanced',
+    label: 'Balanced',
+    wizardTitle: 'Balanced (Recommended)',
+    subtitle: 'Soft pastel shadows and gentle motion tuned for everyday use.',
+  ),
+  high(
+    storageValue: 'high',
+    label: 'High',
+    wizardTitle: 'High (Frosted Glass & Sparkles)',
+    subtitle: 'Luminous frosted cards, ambient glow & dreamy sparkles.',
+  );
+
+  const GraphicsQuality({
+    required this.storageValue,
+    required this.label,
+    required this.wizardTitle,
+    required this.subtitle,
+  });
+
+  final String storageValue;
+  final String label;
+  final String wizardTitle;
+  final String subtitle;
+
+  bool get enableShadows => this != GraphicsQuality.lite;
+  bool get enableSparklesAndGlow => this == GraphicsQuality.high;
+  bool get reduceMotion => this == GraphicsQuality.lite;
+
+  static GraphicsQuality fromStorage(String? value) {
+    for (final q in GraphicsQuality.values) {
+      if (q.storageValue == value) return q;
+    }
+    return GraphicsQuality.balanced;
+  }
+}
+
+/// Frequency for locally scheduled random sweet couple nudges.
+enum NudgeFrequency {
+  off(
+    storageValue: 'off',
+    label: 'Off',
+    subtitle: 'No random nudge reminders',
+    nudgesPerDay: 0,
+  ),
+  cozy(
+    storageValue: 'cozy',
+    label: 'Cozy',
+    subtitle: '1 gentle nudge per day',
+    nudgesPerDay: 1,
+  ),
+  lively(
+    storageValue: 'lively',
+    label: 'Lively',
+    subtitle: '2–3 warm nudges per day',
+    nudgesPerDay: 3,
+  );
+
+  const NudgeFrequency({
+    required this.storageValue,
+    required this.label,
+    required this.subtitle,
+    required this.nudgesPerDay,
+  });
+
+  final String storageValue;
+  final String label;
+  final String subtitle;
+  final int nudgesPerDay;
+
+  static NudgeFrequency fromStorage(String? value) {
+    for (final f in NudgeFrequency.values) {
+      if (f.storageValue == value) return f;
+    }
+    return NudgeFrequency.cozy;
+  }
+}
+
+/// SHA-256 helper for the optional 4-digit local Privacy PIN.
+abstract final class PinHasher {
+  static const _domainPrefix = 'peachytwo.dearly.pin.v1:';
+  static final RegExp _fourDigits = RegExp(r'^\d{4}$');
+
+  static bool isValidPin(String pin) => _fourDigits.hasMatch(pin);
+
+  static String hashPin(String pin) {
+    if (!isValidPin(pin)) {
+      throw ArgumentError.value(pin, 'pin', 'PIN must be exactly 4 digits.');
+    }
+    final bytes = utf8.encode('$_domainPrefix$pin');
+    return sha256.convert(bytes).toString();
+  }
+
+  static bool verifyPin(String pin, String? storedHash) {
+    if (storedHash == null || storedHash.isEmpty || !isValidPin(pin)) {
+      return false;
+    }
+    final candidate = hashPin(pin);
+    if (candidate.length != storedHash.length) return false;
+    // Constant-time comparison.
+    var diff = 0;
+    for (var i = 0; i < candidate.length; i++) {
+      diff |= candidate.codeUnitAt(i) ^ storedHash.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+}
+
+@immutable
+class DevicePreferences {
+  const DevicePreferences({
+    this.graphicsQuality = GraphicsQuality.balanced,
+    this.nudgeFrequency = NudgeFrequency.cozy,
+    this.quietStartHour = 22,
+    this.quietEndHour = 8,
+    this.hapticsEnabled = true,
+    this.notificationsEnabled = false,
+    this.pinHash,
+  });
+
+  final GraphicsQuality graphicsQuality;
+  final NudgeFrequency nudgeFrequency;
+  final int quietStartHour;
+  final int quietEndHour;
+  final bool hapticsEnabled;
+  final bool notificationsEnabled;
+  final String? pinHash;
+
+  bool get hasPin => pinHash != null && pinHash!.isNotEmpty;
+
+  DevicePreferences copyWith({
+    GraphicsQuality? graphicsQuality,
+    NudgeFrequency? nudgeFrequency,
+    int? quietStartHour,
+    int? quietEndHour,
+    bool? hapticsEnabled,
+    bool? notificationsEnabled,
+    String? pinHash,
+    bool clearPinHash = false,
+  }) {
+    return DevicePreferences(
+      graphicsQuality: graphicsQuality ?? this.graphicsQuality,
+      nudgeFrequency: nudgeFrequency ?? this.nudgeFrequency,
+      quietStartHour: (quietStartHour ?? this.quietStartHour).clamp(0, 23),
+      quietEndHour: (quietEndHour ?? this.quietEndHour).clamp(0, 23),
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      pinHash: clearPinHash ? null : (pinHash ?? this.pinHash),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is DevicePreferences &&
+            other.graphicsQuality == graphicsQuality &&
+            other.nudgeFrequency == nudgeFrequency &&
+            other.quietStartHour == quietStartHour &&
+            other.quietEndHour == quietEndHour &&
+            other.hapticsEnabled == hapticsEnabled &&
+            other.notificationsEnabled == notificationsEnabled &&
+            other.pinHash == pinHash);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    graphicsQuality,
+    nudgeFrequency,
+    quietStartHour,
+    quietEndHour,
+    hapticsEnabled,
+    notificationsEnabled,
+    pinHash,
+  );
+}

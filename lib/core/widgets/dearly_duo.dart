@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,12 +13,14 @@ class DearlyDuo extends StatelessWidget {
     this.symbol = Icons.favorite_rounded,
     this.width = 108,
     this.apart = false,
+    this.farewellProgress,
     this.animate = true,
   });
 
   final IconData symbol;
   final double width;
   final bool apart;
+  final double? farewellProgress;
   final bool animate;
 
   @override
@@ -27,7 +31,7 @@ class DearlyDuo extends StatelessWidget {
         width: width,
         height: width * .8,
         child: CustomPaint(
-          painter: _DuoPainter(p, apart),
+          painter: _DuoPainter(p, apart, farewellProgress),
           child: Align(
             alignment: Alignment.topCenter,
             child: Icon(symbol, size: width * .27, color: p.primaryDeep),
@@ -36,7 +40,7 @@ class DearlyDuo extends StatelessWidget {
       ),
     );
     return ExcludeSemantics(
-      child: !animate || MediaQuery.disableAnimationsOf(context)
+      child: !animate || context.reduceMotion
           ? sticker
           : sticker
                 .animate(key: ValueKey(symbol))
@@ -52,9 +56,10 @@ class DearlyDuo extends StatelessWidget {
 }
 
 class _DuoPainter extends CustomPainter {
-  const _DuoPainter(this.palette, this.apart);
+  const _DuoPainter(this.palette, this.apart, this.progress);
 
   final DearlyPalette palette;
+  final double? progress;
   final bool apart;
 
   @override
@@ -71,6 +76,13 @@ class _DuoPainter extends CustomPainter {
       );
     }
 
+    final t = progress ?? (apart ? 1.0 : 0.0);
+    final lift = 4 * math.sin(t * math.pi);
+    if (progress != null) {
+      canvas.translate(50, 40);
+      canvas.scale(.84);
+      canvas.translate(-50, -40);
+    }
     oval(50, 69, 92, 12, palette.selectionGlow);
     for (final x in [12.0, 86.0]) {
       final y = x < 50 ? 20.0 : 29.0;
@@ -90,7 +102,7 @@ class _DuoPainter extends CustomPainter {
           ? StrawberryMilkColors.creamyWhite
           : StrawberryMilkColors.peachGlow;
       canvas.save();
-      canvas.translate(x, bunny ? 54 : 55);
+      canvas.translate(x, (bunny ? 54 : 55) - lift);
       canvas.rotate(bunny ? .12 : -.12);
       final edge = Color.lerp(fur, StrawberryMilkColors.warmCocoa, .24)!;
       for (final side in [-1, 1]) {
@@ -120,14 +132,25 @@ class _DuoPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2,
       );
+      if (progress != null) {
+        // A small wave from the paw facing the other companion.
+        final side = bunny ? 1 : -1;
+        canvas.translate(side * 17, 15);
+        canvas.rotate(side * (.3 + math.sin(t * 4 * math.pi) * lift * .12));
+        oval(0, -4, 11, 14, edge);
+        oval(0, -4, 9, 12, fur);
+        oval(0, -4, 4, 4, StrawberryMilkColors.cardBorder);
+      }
       canvas.restore();
     }
 
-    face(apart ? 24 : 29, bunny: true);
-    face(apart ? 76 : 70, bunny: false);
+    face(29 - t * (progress == null ? 5 : 11), bunny: true);
+    face(70 + t * (progress == null ? 6 : 12), bunny: false);
   }
 
   @override
   bool shouldRepaint(_DuoPainter oldDelegate) =>
-      palette != oldDelegate.palette || apart != oldDelegate.apart;
+      palette != oldDelegate.palette ||
+      apart != oldDelegate.apart ||
+      progress != oldDelegate.progress;
 }

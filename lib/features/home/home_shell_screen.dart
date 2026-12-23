@@ -1,15 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/widgets/pastel_selector.dart';
 
-class HomeShellScreen extends StatelessWidget {
+class HomeShellScreen extends ConsumerWidget {
   const HomeShellScreen({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       extendBody: true,
       body: navigationShell,
@@ -21,6 +23,7 @@ class HomeShellScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: PastelSelector(
+              quality: ref.watch(graphicsQualityProvider),
               selectedIndex: navigationShell.currentIndex,
               onChanged: (index) => navigationShell.goBranch(
                 index,

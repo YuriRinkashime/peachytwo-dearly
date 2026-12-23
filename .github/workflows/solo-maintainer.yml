@@ -1,0 +1,30 @@
+name: Solo maintainer
+
+on:
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  close-external-pr:
+    if: >-
+      github.repository == 'YuriRinkashime/peachytwo-dearly' &&
+      github.event.pull_request.user.login != 'YuriRinkashime' &&
+      github.event.pull_request.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Thank the author and close the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MESSAGE: >-
+            Thanks for taking the time to share your work! YuriRinkashime maintains
+            this project solo, so external pull requests close automatically.
+            Please [fork the repository](https://github.com/YuriRinkashime/peachytwo-dearly/fork)
+            to build your own version. Bug reports and ideas are always welcome in
+            [Issues](https://github.com/YuriRinkashime/peachytwo-dearly/issues).
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$MESSAGE"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" -f state=closed

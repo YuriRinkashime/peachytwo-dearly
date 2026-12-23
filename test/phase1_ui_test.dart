@@ -1,3 +1,5 @@
+import 'package:dearly/core/preferences/device_preferences.dart';
+import 'package:dearly/core/preferences/device_preferences_provider.dart';
 import 'package:dearly/core/theme/dearly_theme.dart';
 import 'package:dearly/core/widgets/pastel_selector.dart';
 import 'package:dearly/features/auth/presentation/auth_screen.dart';
@@ -15,6 +17,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Session extends CoupleSessionController {
   _Session({this.invite});
@@ -144,6 +147,9 @@ void main() {
         theme.palette.primary,
       );
     }
+    await _tap(tester, 'Continue');
+    // Graphics Quality step right after Theme Picker.
+    expect(find.text('Balanced (Recommended)'), findsOneWidget);
     await _tap(tester, 'Continue');
     for (final type in CoupleType.values) {
       await _tap(tester, type.label);
@@ -279,13 +285,27 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
+      SharedPreferences.setMockInitialValues({});
+      final storage = await SharedPreferences.getInstance();
       await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
-          theme: DearlyThemeId.midnightLavender.toThemeData(),
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(storage)],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: DearlyThemeId.midnightLavender.toThemeData(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
+      final prefs = ProviderScope.containerOf(
+        tester.element(find.byType(HomeShellScreen)),
+      ).read(devicePreferencesProvider.notifier);
+      await prefs.setGraphicsQuality(GraphicsQuality.high);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      await prefs.setGraphicsQuality(GraphicsQuality.lite);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
       for (final label in labels) {
         await _tap(tester, label);
         expect(find.text('$label body'), findsOneWidget);

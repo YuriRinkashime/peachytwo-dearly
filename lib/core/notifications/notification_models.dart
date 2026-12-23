@@ -1,0 +1,97 @@
+import 'package:flutter/foundation.dart';
+
+enum CoupleNotificationType {
+  boop(dbValue: 'boop', emoji: '🍑', label: 'Boop'),
+  mood(dbValue: 'mood', emoji: '💭', label: 'Mood'),
+  loveNote(dbValue: 'love_note', emoji: '💌', label: 'Love Note'),
+  match(dbValue: 'match', emoji: '✨', label: 'Match'),
+  dailyAnswer(dbValue: 'daily_answer', emoji: '💬', label: 'Daily Question'),
+  unlinkRequest(
+    dbValue: 'unlink_request',
+    emoji: '🕊️',
+    label: 'Gentle Check-In',
+  ),
+  unlinkCancelled(
+    dbValue: 'unlink_cancelled',
+    emoji: '🌿',
+    label: 'Space Kept Open',
+  ),
+  unlinkCompleted(
+    dbValue: 'unlink_completed',
+    emoji: '🤍',
+    label: 'Chapter Closed',
+  ),
+  system(dbValue: 'system', emoji: '🍓', label: 'Dearly');
+
+  const CoupleNotificationType({
+    required this.dbValue,
+    required this.emoji,
+    required this.label,
+  });
+
+  final String dbValue;
+  final String emoji;
+  final String label;
+
+  static CoupleNotificationType fromDbValue(String? value) {
+    for (final t in CoupleNotificationType.values) {
+      if (t.dbValue == value) return t;
+    }
+    return CoupleNotificationType.system;
+  }
+}
+
+@immutable
+class CoupleNotification {
+  const CoupleNotification({
+    required this.id,
+    required this.coupleId,
+    required this.recipientId,
+    this.senderId,
+    required this.type,
+    required this.title,
+    required this.body,
+    this.isRead = false,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String coupleId;
+  final String recipientId;
+  final String? senderId;
+  final CoupleNotificationType type;
+  final String title;
+  final String body;
+  final bool isRead;
+  final DateTime createdAt;
+
+  factory CoupleNotification.fromJson(Map<String, dynamic> json) {
+    return CoupleNotification(
+      id: json['id'] as String,
+      coupleId: json['couple_id'] as String,
+      recipientId: json['recipient_id'] as String,
+      senderId: json['sender_id'] as String?,
+      type: CoupleNotificationType.fromDbValue(json['type'] as String?),
+      title: (json['title'] as String? ?? '').trim(),
+      body: (json['body'] as String? ?? '').trim(),
+      isRead: (json['is_read'] as bool?) ?? false,
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '')?.toUtc() ??
+          DateTime.now().toUtc(),
+    );
+  }
+
+  CoupleNotification copyWith({bool? isRead}) {
+    return CoupleNotification(
+      id: id,
+      coupleId: coupleId,
+      recipientId: recipientId,
+      senderId: senderId,
+      type: type,
+      title: title,
+      body: body,
+      isRead: isRead ?? this.isRead,
+      createdAt: createdAt,
+    );
+  }
+}

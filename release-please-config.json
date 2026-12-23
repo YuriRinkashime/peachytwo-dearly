@@ -6,9 +6,12 @@
   "bump-minor-pre-major": false,
   "bump-patch-for-minor-pre-major": false,
   "changelog-sections": [
-    { "type": "feat", "section": "Added" },
-    { "type": "fix", "section": "Fixed" },
-    { "type": "perf", "section": "Performance" }
+    { "type": "feat", "section": "✨ What's New" },
+    { "type": "fix", "section": "🐛 Bug Fixes" },
+    { "type": "perf", "section": "⚡ Performance" },
+    { "type": "style", "section": "🎨 Visual Polish" },
+    { "type": "refactor", "section": "♻️ Improvements" },
+    { "type": "docs", "section": "📚 Documentation" }
   ],
   "packages": {
     ".": {}

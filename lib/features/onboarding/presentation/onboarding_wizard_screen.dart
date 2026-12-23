@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../domain/couple_models.dart';
@@ -108,7 +109,7 @@ class _OnboardingWizardScreenState
         return;
       }
     }
-    if (_step < 2) {
+    if (_step < 3) {
       _showStep(_step + 1);
     } else {
       _finishSetup();
@@ -122,7 +123,7 @@ class _OnboardingWizardScreenState
       _errorMessage = null;
       _step = step;
     });
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (context.reduceMotion) {
       _scroll.jumpTo(0);
     } else {
       _scroll.animateTo(0, duration: 300.ms, curve: Curves.easeOutCubic);
@@ -213,8 +214,7 @@ class _OnboardingWizardScreenState
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               AnimatedSwitcher(
-                                duration:
-                                    MediaQuery.disableAnimationsOf(context)
+                                duration: context.reduceMotion
                                     ? Duration.zero
                                     : 300.ms,
                                 switchInCurve: Curves.easeOutCubic,
@@ -223,6 +223,7 @@ class _OnboardingWizardScreenState
                                   child: switch (_step) {
                                     0 => _buildProfileStep(palette, text),
                                     1 => _buildThemeStep(palette, text),
+                                    2 => _buildGraphicsStep(palette, text),
                                     _ => _buildCoupleStep(palette, text),
                                   },
                                 ),
@@ -285,7 +286,7 @@ class _OnboardingWizardScreenState
                                               ),
                                             )
                                           : Text(
-                                              _step < 2
+                                              _step < 3
                                                   ? 'Continue'
                                                   : 'Save & Pair Up',
                                               textAlign: TextAlign.center,
@@ -297,11 +298,7 @@ class _OnboardingWizardScreenState
                             ],
                           ),
                         )
-                        .animate(
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 1
-                              : null,
-                        )
+                        .animate(value: context.reduceMotion ? 1 : null)
                         .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
                         .slideY(
                           begin: 0.04,
@@ -375,7 +372,9 @@ class _OnboardingWizardScreenState
                 setState(() => _selectedAvatar = preset);
               },
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
+                duration: context.reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
                 decoration: BoxDecoration(
                   color: selected ? palette.surfaceSoft : palette.background,
                   borderRadius: BorderRadius.circular(20),
@@ -449,6 +448,22 @@ class _OnboardingWizardScreenState
     );
   }
 
+  Widget _buildGraphicsStep(DearlyPalette palette, TextTheme text) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Visuals & smoothness', style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Saved just on this phone — your partner can choose their own setting.',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: 18),
+        const GraphicsQualityPicker(wizard: true),
+      ],
+    );
+  }
+
   Widget _buildCoupleStep(DearlyPalette palette, TextTheme text) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -486,11 +501,9 @@ class _StepProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const steps = ['Profile', 'Theme', 'Story'];
+    const steps = ['Profile', 'Theme', 'Visuals', 'Story'];
     final p = context.dearlyPalette;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : 320.ms;
+    final duration = context.reduceMotion ? Duration.zero : 320.ms;
     return Semantics(
       label:
           'Step ${currentStep + 1} of ${steps.length}, ${steps[currentStep]}',
@@ -503,15 +516,15 @@ class _StepProgressBar extends StatelessWidget {
             if (i > 0)
               AnimatedContainer(
                 duration: duration,
-                width: 24,
+                width: 14,
                 height: 4,
                 color: i <= currentStep ? p.primary : p.cardBorder,
               ),
             AnimatedContainer(
               duration: duration,
               curve: Curves.easeOutCubic,
-              width: i == currentStep ? 106 : 36,
-              height: 36,
+              width: i == currentStep ? 94 : 34,
+              height: 34,
               decoration: ShapeDecoration(
                 shape: const StadiumBorder(),
                 color: i == currentStep ? p.primary : p.surfaceSoft,
@@ -643,7 +656,9 @@ class _ThemeOptionCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(22),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: context.reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: preview.cardSurface,
