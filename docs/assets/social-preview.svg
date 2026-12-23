@@ -80,7 +80,7 @@
   </g>
 
   <!-- LEFT COLUMN: Brand Emblem, Title, Tagline, Feature Pills -->
-  <g transform="translate(80, 74)">
+  <g transform="translate(72, 74)">
     <!-- Eyebrow + Emblem Row -->
     <g>
       <!-- Mini Peach Emblem -->
@@ -97,9 +97,9 @@
 
       <!-- Eyebrow pill next to emblem -->
       <g transform="translate(104, 23)">
-        <rect x="0" y="0" width="292" height="36" rx="18" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1.3" />
-        <circle cx="20" cy="18" r="5" fill="#F0809D" />
-        <text x="36" y="23" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="1.4" fill="#D96484">OPEN SOURCE · ANDROID ONLY</text>
+        <rect x="0" y="0" width="346" height="38" rx="19" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1.3" />
+        <circle cx="22" cy="19" r="5" fill="#F0809D" />
+        <text x="184" y="24" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" letter-spacing="1.1" fill="#D96484">OPEN SOURCE · ANDROID ONLY</text>
       </g>
     </g>
 
@@ -113,30 +113,30 @@
     <!-- 2x2 Feature Pill Grid -->
     <g transform="translate(0, 332)" filter="url(#sp-shadow-sm)">
       <!-- Row 1 Left -->
-      <rect x="0" y="0" width="276" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <rect x="0" y="0" width="304" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
       <circle cx="26" cy="25" r="12" fill="#FFE8EE" />
       <path d="M22 25 V22.4 A4 4 0 0 1 30 22.4 V25 M21 25 H31 V31 H21 Z" fill="none" stroke="#D96484" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-      <text x="48" y="30.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Strict 1-Partner RLS Lock</text>
+      <text x="48" y="30" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#4A2E35">Strict 1-Partner RLS Lock</text>
 
       <!-- Row 1 Right -->
-      <rect x="292" y="0" width="252" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
-      <circle cx="314" cy="25" r="5.5" fill="#F0809D" />
-      <circle cx="326" cy="25" r="5.5" fill="#91C39B" />
-      <circle cx="338" cy="25" r="5.5" fill="#C3A9F5" />
-      <circle cx="350" cy="25" r="5.5" fill="#FFAA80" />
-      <text x="366" y="30.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">4 Cozy Pastel Themes</text>
+      <rect x="320" y="0" width="304" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="342" cy="25" r="5.5" fill="#F0809D" />
+      <circle cx="354" cy="25" r="5.5" fill="#91C39B" />
+      <circle cx="366" cy="25" r="5.5" fill="#C3A9F5" />
+      <circle cx="378" cy="25" r="5.5" fill="#FFAA80" />
+      <text x="394" y="30" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#4A2E35">4 Cozy Pastel Themes</text>
 
       <!-- Row 2 Left -->
-      <rect x="0" y="64" width="276" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <rect x="0" y="64" width="304" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
       <circle cx="26" cy="89" r="12" fill="#E5EFDB" />
       <path d="M26 94 C22.5 91.5 20 89 20 86.7 A3.1 3.1 0 0 1 26 85.5 A3.1 3.1 0 0 1 32 86.7 C32 89 29.5 91.5 26 94 Z" fill="#558E6A" />
-      <text x="48" y="94.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Us · Decide · Play · Goals</text>
+      <text x="48" y="94" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#4A2E35">Us · Decide · Play · Goals</text>
 
       <!-- Row 2 Right -->
-      <rect x="292" y="64" width="252" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
-      <circle cx="318" cy="89" r="12" fill="#FFE9DC" />
-      <path d="M318 82.5 V93.5 M314 89.5 L318 93.5 L322 89.5" fill="none" stroke="#D6714B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-      <text x="340" y="94.5" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="15.5" font-weight="700" fill="#4A2E35">Signed APK Auto-Updates</text>
+      <rect x="320" y="64" width="304" height="50" rx="25" fill="url(#sp-glass)" stroke="#F9D8E2" stroke-width="1.4" />
+      <circle cx="346" cy="89" r="12" fill="#FFE9DC" />
+      <path d="M346 82.5 V93.5 M342 89.5 L346 93.5 L350 89.5" fill="none" stroke="#D6714B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      <text x="368" y="94" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="14.5" font-weight="700" fill="#4A2E35">Signed APK Auto-Updates</text>
     </g>
 
     <!-- Bottom Repo Signature -->
@@ -150,13 +150,13 @@
     <!-- Peeking Midnight Lavender Dark Theme Card (top-right behind phone) -->
     <g transform="translate(242, 40) rotate(7)" filter="url(#sp-shadow-lg)">
       <rect x="0" y="0" width="196" height="222" rx="26" fill="url(#sp-dark-mini)" stroke="#554967" stroke-width="1.6" />
-      <rect x="18" y="18" width="98" height="22" rx="11" fill="#3D334F" />
-      <text x="67" y="33" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D4C2FF">MIDNIGHT</text>
+      <rect x="18" y="18" width="112" height="22" rx="11" fill="#3D334F" />
+      <text x="74" y="33" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10" font-weight="800" fill="#D4C2FF">MIDNIGHT</text>
       <rect x="18" y="54" width="160" height="84" rx="18" fill="#2D263D" stroke="#554967" stroke-width="1.2" />
       <text x="32" y="82" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="800" fill="#F4EEFF">Dreamy Dark</text>
       <text x="32" y="102" font-family="'Nunito', 'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" fill="#CEC1E1">Twilight lilac mode</text>
       <rect x="32" y="114" width="84" height="10" rx="5" fill="#C3A9F5" opacity="0.8" />
-      <rect x="24" y="160" width="148" height="36" rx="18" fill="#C3A9F5" />
+      <rect x="20" y="160" width="156" height="36" rx="18" fill="#C3A9F5" />
       <text x="98" y="183" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="800" fill="#1D1530">Switch Theme</text>
     </g>
 
@@ -171,8 +171,8 @@
 
       <!-- App Header inside phone -->
       <text x="30" y="64" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="18" font-weight="800" fill="#4A2E35">Our Space</text>
-      <rect x="190" y="47" width="70" height="24" rx="12" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1" />
-      <text x="225" y="63" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#D96484">v0.2.0</text>
+      <rect x="182" y="47" width="78" height="24" rx="12" fill="#FFE8EE" stroke="#F9D8E2" stroke-width="1" />
+      <text x="221" y="63" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="10.5" font-weight="800" fill="#D96484">v0.2.0</text>
 
       <!-- Hero Couple Card inside phone -->
       <rect x="24" y="84" width="242" height="150" rx="24" fill="#FFFCFD" stroke="#F9D8E2" stroke-width="1.3" />
@@ -189,7 +189,7 @@
         <path d="M65 28 C62.4 26 60.4 24 60.4 22.2 A2.3 2.3 0 0 1 65 21.3 A2.3 2.3 0 0 1 69.6 22.2 C69.6 24 67.6 26 65 28 Z" fill="#D96484" />
       </g>
       <text x="145" y="176" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="15" font-weight="800" fill="#4A2E35">Paired · Just Us Two</text>
-      <rect x="46" y="190" width="198" height="30" rx="15" fill="#F0809D" />
+      <rect x="38" y="190" width="214" height="30" rx="15" fill="#F0809D" />
       <text x="145" y="209.5" text-anchor="middle" font-family="'Quicksand', 'Segoe UI', system-ui, sans-serif" font-size="12" font-weight="800" fill="#41232E">Check In Together</text>
 
       <!-- 2x2 Module Mini Tiles -->
