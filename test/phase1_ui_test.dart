@@ -1,4 +1,5 @@
 import 'package:dearly/core/theme/dearly_theme.dart';
+import 'package:dearly/core/widgets/pastel_selector.dart';
 import 'package:dearly/features/auth/presentation/auth_screen.dart';
 import 'package:dearly/features/home/home_shell_screen.dart';
 import 'package:dearly/features/onboarding/data/couple_repository.dart';
@@ -108,6 +109,23 @@ void main() {
     await tester.enterText(find.byType(TextField).first, 'a@example.com');
     await _tap(tester, 'Sign Up');
     expect(find.byType(TextField), findsNWidgets(3));
+    final selector = find.byType(PastelSelector);
+    final surfaces = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: selector, matching: find.byType(DecoratedBox)),
+        )
+        .map((box) => box.decoration)
+        .whereType<ShapeDecoration>();
+    expect(surfaces.map((shape) => shape.shadows), [null, null]);
+    final signIn = tester.widget<InkWell>(
+      find
+          .ancestor(of: find.text('Sign In'), matching: find.byType(InkWell))
+          .first,
+    );
+    expect(
+      signIn.overlayColor?.resolve({WidgetState.pressed}),
+      DearlyPalette.strawberryMilk.selectionGlow,
+    );
     await _tap(tester, 'Sign In');
     expect(find.byType(TextField), findsNWidgets(2));
     expect(find.text('a@example.com'), findsOneWidget);

@@ -11,12 +11,14 @@ class PastelSelector extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.icons,
+    this.flat = false,
   });
 
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int>? onChanged;
   final List<(IconData, IconData)>? icons;
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
@@ -49,15 +51,21 @@ class PastelSelector extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
+                      shape: StadiumBorder(
+                        side: flat
+                            ? BorderSide(color: p.cardBorder)
+                            : BorderSide.none,
+                      ),
                       color: navigation ? p.surfaceSoft : p.cardSurface,
-                      shadows: [
-                        BoxShadow(
-                          color: p.shadow,
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
+                      shadows: flat
+                          ? null
+                          : [
+                              BoxShadow(
+                                color: p.shadow,
+                                blurRadius: 8,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
                     ),
                   ),
                 ),
@@ -75,6 +83,10 @@ class PastelSelector extends StatelessWidget {
                       selected: selected,
                       inMutuallyExclusiveGroup: true,
                       child: InkWell(
+                        overlayColor: flat
+                            ? WidgetStatePropertyAll(p.selectionGlow)
+                            : null,
+                        splashFactory: flat ? NoSplash.splashFactory : null,
                         customBorder: const StadiumBorder(),
                         onTap: onChanged == null
                             ? null

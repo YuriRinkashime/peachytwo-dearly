@@ -1,6 +1,6 @@
 # Phone Screenshots Gallery
 
-Drop real Android screenshots into this folder after installing `v0.2.0` (recommended portrait PNGs, ~1080×2400 or scaled to ~400px width for fast GitHub rendering):
+Drop real Android screenshots into this folder after installing `v0.3.0` (recommended portrait PNGs, ~1080×2400 or scaled to ~400px width for fast GitHub rendering):
 
 | Filename | Screen |
 | :--- | :--- |

@@ -1,9 +1,5 @@
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-    <img alt="Peachytwo Dearly — A cozy, private space for just the two of you." src="docs/assets/hero-light.svg" width="100%" />
-  </picture>
+  <img alt="Peachytwo Dearly v0.3.0 — Bunny and Bear beside the Cozy Us Dashboard with live moods, a visit countdown, love notes and a shared list" src="docs/assets/social-preview.png" width="100%" />
 
   <br />
   <br />
@@ -65,13 +61,25 @@
 
 ## Why Peachytwo Dearly?
 
+### New in `v0.3.0` · Cozy "Us" Dashboard
+
+Look for **Bunny & Bear** on your Android home screen. The new adaptive icon sits on a blush-peach gradient, and the app opens on a Strawberry Milk splash.
+
+| On Home | What you can do together |
+| :--- | :--- |
+| **Us Right Now** | Pick a mood and add a short status. Both partners see live updates and when each mood was shared. |
+| **Smart Countdowns** | Count the days together, see your next anniversary, or pin a visit for a long-distance countdown. |
+| **Sticky Love Notes** | Choose pastel paper, leave a note, and tap the heart on your partner’s message. |
+| **Shared Quick-List** | Share errands, groceries, and date ideas. Tap to check an item off or swipe left to delete it. |
+
+### More about Dearly
+
 | Feature | What It Brings to Your Relationship |
 | :--- | :--- |
-| **🏠 Cozy "Us" Dashboard** | Your calm daily home base — partner greeting, relationship milestones, anniversary countdown, and quick check-ins without social-media noise. |
-| **🍜 Date & Food Matcher** | End the *"what should we eat?"* loop with cozy swipe-to-match food & date-night decks and playful tiebreakers. |
-| **🎲 Daily Question & Mini-Games** | Spark meaningful conversations with synchronized daily prompts (answers unlock once you both reply) and lightweight couples mini-games. |
-| **🫙 Digital Memory Jar** | Tuck away private photos, sweet voice/text notes, and favorite milestones inside a cloud-synced jar only you two can open. |
-| **🎯 Bucket List & Date Fund** | Dream together with shared couple goals, weekend checklists, and a dedicated date-fund tracker for trips and treats. |
+| **🍜 Date & Food Matcher** (planned) | End the *"what should we eat?"* loop with cozy swipe-to-match food & date-night decks and playful tiebreakers. |
+| **🎲 Daily Question & Mini-Games** (planned) | Spark meaningful conversations with synchronized daily prompts (answers unlock once you both reply) and lightweight couples mini-games. |
+| **🫙 Digital Memory Jar** (planned) | Tuck away private photos, sweet voice/text notes, and favorite milestones inside a cloud-synced jar only you two can open. |
+| **🎯 Bucket List & Date Fund** (planned) | Dream together with shared couple goals, weekend checklists, and a dedicated date-fund tracker for trips and treats. |
 | **🔐 Cloud Delete-Safe Accounts & Strict 1-Partner Lock** | Switch or reset phones without losing memories — backed by Supabase Auth and database-level **1-partner-only Row-Level Security (RLS)** so even friends using the exact same APK can never see each other's data. |
 
 ---
@@ -96,7 +104,7 @@ Every screen, card, pill button, and surface adapts effortlessly across four han
 ## Screenshots
 
 <details open>
-<summary><strong>📱 Android App Gallery (ready for <code>v0.2.0</code> phone captures)</strong></summary>
+<summary><strong>📱 Android App Gallery (ready for <code>v0.3.0</code> phone captures)</strong></summary>
 
 <br />
 
@@ -104,7 +112,7 @@ Every screen, card, pill button, and surface adapts effortlessly across four han
 | :---: | :---: | :---: | :---: |
 | *Drop `01-onboarding.png` here* | *Drop `02-pairing.png` here* | *Drop `03-dashboard.png` here* | *Drop `04-themes.png` here* |
 
-> **Note:** Real device screenshots live in [`docs/assets/screenshots/`](docs/assets/screenshots/README.md). After installing `v0.2.0` on Android, drop `01-onboarding.png` – `04-themes.png` into that folder and swap the four cells above with `<img src="docs/assets/screenshots/..." width="210" />`.
+The banner is an [illustrated preview](docs/assets/social-preview.svg). See [the gallery guide](docs/assets/screenshots/README.md) for real Android captures.
 
 </details>
 
@@ -169,8 +177,8 @@ flowchart LR
   Flutter 3.50+ (`material_ui`) Android architecture, Strawberry Milk theme tokens, `release-please` SemVer workflow, signed APK pipeline, and SHA-256 verified in-app updater.
 - [x] **Phase 1 (`v0.2.0`) — Cloud Accounts, Onboarding Wizard, 4 Themes & Strict 1-Partner Pairing**
   Delete-safe Supabase Auth + password recovery, 4 handcrafted pastel themes, relationship vibe wizard, atomic 6-character invite code & QR pairing with Realtime sync, and Postgres RLS isolation.
-- [ ] **Phase 2 — Cozy "Us" Dashboard**
-  Live partner mood & status check-ins, together-days counter, anniversary countdowns, and sweet quick-pings.
+- [x] **Phase 2 (`v0.3.0`) — Cozy "Us" Dashboard** · Shipped
+  Live mood and status updates, smart countdowns, sticky love notes with heart reactions, a shared quick-list, and the Bunny & Bear Android icon.
 - [ ] **Phase 3 — Date & Food Matcher (`/decide`)**
   Swipe-to-match restaurant & date-night cards, cozy tiebreaker wheel, and shared saved spots.
 - [ ] **Phase 4 — Daily Question & Mini-Games (`/play`)**
@@ -209,6 +217,7 @@ SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
 ### 2. Apply Supabase SQL Migrations
 Run every migration in [`supabase/migrations/`](supabase/migrations/) in numerical order inside the Supabase SQL Editor (or via the Supabase CLI):
 1. `supabase/migrations/001_phase1_couples.sql` — Creates `profiles`, `couples`, single-couple triggers, atomic pairing RPCs, strict RLS policies, and Realtime publication.
+2. `supabase/migrations/002_phase2_us_dashboard.sql` — Adds the shared moods, countdowns, love notes, and quick-list for Home.
 
 ### 3. Install Dependencies, Verify & Run
 ```bash

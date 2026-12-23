@@ -30,31 +30,54 @@ void main() {
       expect(DearlyThemeId.fromId(null), DearlyThemeId.strawberryMilk);
     });
 
-    test('ThemeController switches themes and builds matching ThemeData', () {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+    testWidgets('ThemeController applies each palette to the app', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp(
+              theme: ref.watch(themeControllerProvider).toThemeData(),
+              home: const Scaffold(),
+            ),
+          ),
+        ),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+        listen: false,
+      );
+      ThemeData appliedTheme() =>
+          Theme.of(tester.element(find.byType(Scaffold)));
 
       expect(
         container.read(themeControllerProvider),
         DearlyThemeId.strawberryMilk,
       );
+      expect(
+        appliedTheme().scaffoldBackgroundColor,
+        DearlyPalette.strawberryMilk.background,
+      );
 
       container
           .read(themeControllerProvider.notifier)
           .setTheme(DearlyThemeId.matchaCream);
+      await tester.pumpAndSettle();
       expect(
         container.read(themeControllerProvider),
         DearlyThemeId.matchaCream,
       );
+      expect(appliedTheme().brightness, Brightness.light);
       expect(
-        container.read(themeControllerProvider).toThemeData().brightness,
-        Brightness.light,
+        appliedTheme().scaffoldBackgroundColor,
+        DearlyPalette.matchaCream.background,
       );
 
       container
           .read(themeControllerProvider.notifier)
           .setThemeById('midnight_lavender');
-      final darkTheme = container.read(themeControllerProvider).toThemeData();
+      await tester.pumpAndSettle();
+      final darkTheme = appliedTheme();
       expect(
         container.read(themeControllerProvider),
         DearlyThemeId.midnightLavender,
@@ -68,8 +91,9 @@ void main() {
       container
           .read(themeControllerProvider.notifier)
           .setTheme(DearlyThemeId.warmPeach);
+      await tester.pumpAndSettle();
       expect(
-        container.read(themeControllerProvider).toThemeData().scaffoldBackgroundColor,
+        appliedTheme().scaffoldBackgroundColor,
         DearlyPalette.warmPeach.background,
       );
     });
@@ -153,10 +177,7 @@ void main() {
       expect(InviteCodeValidator.isValid('AOBC23'), isFalse);
       expect(InviteCodeValidator.isValid('A1BC23'), isFalse);
       expect(InviteCodeValidator.isValid('AIBC23'), isFalse);
-      expect(
-        InviteCodeValidator.validate('A0BC23'),
-        contains('0, O, 1, or I'),
-      );
+      expect(InviteCodeValidator.validate('A0BC23'), contains('0, O, 1, or I'));
     });
 
     test('rejects non-alphanumeric symbols', () {
@@ -166,23 +187,26 @@ void main() {
   });
 
   group('AppConfig', () {
-    test('reports configured only when both url and publishable key are set', () {
-      expect(const AppConfig.empty().isConfigured, isFalse);
-      expect(
-        const AppConfig(
-          supabaseUrl: 'https://demo.supabase.co',
-          supabasePublishableKey: '',
-        ).isConfigured,
-        isFalse,
-      );
-      expect(
-        const AppConfig(
-          supabaseUrl: 'https://demo.supabase.co',
-          supabasePublishableKey: 'sb_publishable_test',
-        ).isConfigured,
-        isTrue,
-      );
-    });
+    test(
+      'reports configured only when both url and publishable key are set',
+      () {
+        expect(const AppConfig.empty().isConfigured, isFalse);
+        expect(
+          const AppConfig(
+            supabaseUrl: 'https://demo.supabase.co',
+            supabasePublishableKey: '',
+          ).isConfigured,
+          isFalse,
+        );
+        expect(
+          const AppConfig(
+            supabaseUrl: 'https://demo.supabase.co',
+            supabasePublishableKey: 'sb_publishable_test',
+          ).isConfigured,
+          isTrue,
+        );
+      },
+    );
 
     test('supabaseClientProvider returns null safely when unconfigured', () {
       final container = ProviderContainer();

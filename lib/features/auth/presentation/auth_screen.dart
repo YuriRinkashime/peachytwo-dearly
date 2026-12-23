@@ -129,6 +129,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                   const SizedBox(height: 22),
                                   PastelSelector(
                                     labels: const ['Sign In', 'Sign Up'],
+                                    flat: true,
                                     selectedIndex: _isSignUp ? 1 : 0,
                                     onChanged: isLoading
                                         ? null

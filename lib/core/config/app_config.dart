@@ -15,11 +15,41 @@ class AppConfig {
   final String supabaseUrl;
   final String supabasePublishableKey;
 
-  bool get hasSupabaseUrl => supabaseUrl.trim().isNotEmpty;
+  String get normalizedSupabaseUrl => normalizeSupabaseUrl(supabaseUrl);
+
+  bool get hasSupabaseUrl => normalizedSupabaseUrl.isNotEmpty;
   bool get hasSupabasePublishableKey =>
       supabasePublishableKey.trim().isNotEmpty;
 
   bool get isConfigured => hasSupabaseUrl && hasSupabasePublishableKey;
+
+  /// Normalizes a Supabase project URL to `scheme://host[:port]`, stripping
+  /// trailing slashes and accidental API path suffixes such as `/rest/v1` or
+  /// `/auth/v1`.
+  static String normalizeSupabaseUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.hasScheme && uri.host.isNotEmpty) {
+      final isDefaultPort =
+          (uri.scheme == 'https' && uri.port == 443) ||
+          (uri.scheme == 'http' && uri.port == 80);
+      final normalized = Uri(
+        scheme: uri.scheme,
+        host: uri.host,
+        port: uri.hasPort && !isDefaultPort ? uri.port : null,
+      );
+      return normalized.toString();
+    }
+
+    var fallback = trimmed.replaceAll(RegExp(r'/+$'), '');
+    fallback = fallback.replaceFirst(
+      RegExp(r'/(rest|auth)/v1$', caseSensitive: false),
+      '',
+    );
+    return fallback.replaceAll(RegExp(r'/+$'), '');
+  }
 
   static const String _envSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const String _envSupabasePublishableKey = String.fromEnvironment(
@@ -49,7 +79,7 @@ class AppConfig {
     }
 
     return AppConfig(
-      supabaseUrl: url,
+      supabaseUrl: normalizeSupabaseUrl(url),
       supabasePublishableKey: publishableKey,
     );
   }

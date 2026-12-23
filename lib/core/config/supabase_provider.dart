@@ -22,7 +22,7 @@ final supabaseClientProvider = Provider<SupabaseClient?>((ref) {
 Future<bool> initializeSupabaseIfConfigured(AppConfig config) async {
   if (!config.isConfigured) return false;
   await Supabase.initialize(
-    url: config.supabaseUrl,
+    url: config.normalizedSupabaseUrl,
     publishableKey: config.supabasePublishableKey,
   );
   return true;

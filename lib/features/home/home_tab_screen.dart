@@ -9,7 +9,14 @@ import '../../core/widgets/pastel_card.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../onboarding/domain/couple_models.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
+import 'domain/dashboard_models.dart';
 import 'home_placeholder_screen.dart';
+import 'presentation/dashboard_providers.dart';
+import 'presentation/widgets/countdown_section.dart';
+import 'presentation/widgets/home_settings_sheet.dart';
+import 'presentation/widgets/love_notes_section.dart';
+import 'presentation/widgets/mood_status_section.dart';
+import 'presentation/widgets/shared_list_section.dart';
 
 class HomeTabScreen extends ConsumerStatefulWidget {
   const HomeTabScreen({super.key});
@@ -48,9 +55,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     if (update != null) {
       await UpdateSheet.show(context, update);
     } else if (showFeedback) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      _showSnack(message);
     }
   }
 
@@ -59,13 +64,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       await ref.read(coupleSessionProvider.notifier).updateTheme(themeId);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Previewed locally, but couldn’t save theme to cloud.'),
-          ),
-        );
+      _showSnack('Previewed locally, but couldn’t save theme to cloud.');
     }
   }
 
@@ -73,21 +72,70 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     await ref.read(authControllerProvider.notifier).signOut();
   }
 
+  Future<void> _refreshAll() async {
+    await Future.wait([
+      ref.read(coupleSessionProvider.notifier).refresh(),
+      ref.read(coupleStatusesProvider.notifier).refresh(),
+      ref.read(coupleCountdownsProvider.notifier).refresh(),
+      ref.read(loveNotesProvider.notifier).refresh(),
+      ref.read(sharedListProvider.notifier).refresh(),
+    ]);
+  }
+
+  Future<void> _runSafe(
+    Future<void> Function() action,
+    String errorMessage,
+  ) async {
+    try {
+      await action();
+    } catch (_) {
+      if (mounted) _showSnack(errorMessage);
+    }
+  }
+
+  void _showSnack(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _entrance(Widget child, {required bool reduceMotion, int delayMs = 0}) {
+    if (reduceMotion) return child;
+    return child
+        .animate(delay: delayMs.ms)
+        .fadeIn(duration: 340.ms, curve: Curves.easeOutCubic)
+        .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(coupleSessionProvider).asData?.value;
-    final activeTheme = ref.watch(themeControllerProvider);
     final versionAsync = ref.watch(appVersionProvider);
     final versionText = versionAsync.maybeWhen(
       data: (v) => 'v$v',
       orElse: () => 'v$kFallbackVersion',
     );
+    final statuses =
+        ref.watch(coupleStatusesProvider).asData?.value ?? const <PartnerStatus>[];
+    final countdowns =
+        ref.watch(coupleCountdownsProvider).asData?.value ??
+        const <CoupleCountdown>[];
+    final loveNotes =
+        ref.watch(loveNotesProvider).asData?.value ?? const <LoveNote>[];
+    final listItems =
+        ref.watch(sharedListProvider).asData?.value ?? const <SharedListItem>[];
+
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
 
     final me = session?.profile;
     final partner = session?.partnerProfile;
     final couple = session?.couple;
+
+    final myUserId = me?.id;
+    final partnerUserId =
+        partner?.id ?? (myUserId != null ? couple?.partnerIdFor(myUserId) : null);
 
     final myName = (me?.nickname?.isNotEmpty ?? false) ? me!.nickname! : 'You';
     final partnerName = (partner?.nickname?.isNotEmpty ?? false)
@@ -96,212 +144,185 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     final myAvatar = AvatarPreset.fromStorageValue(me?.avatarUrl);
     final partnerAvatar = AvatarPreset.fromStorageValue(partner?.avatarUrl);
 
-    int? daysTogether;
-    if (couple?.anniversaryDate != null) {
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final anniv = DateTime(
-        couple!.anniversaryDate!.year,
-        couple.anniversaryDate!.month,
-        couple.anniversaryDate!.day,
-      );
-      final diff = today.difference(anniv).inDays;
-      if (diff >= 0) daysTogether = diff + 1;
+    PartnerStatus? myStatus;
+    PartnerStatus? partnerStatus;
+    for (final status in statuses) {
+      if (myUserId != null && status.userId == myUserId) {
+        myStatus = status;
+      } else if (partnerUserId != null && status.userId == partnerUserId) {
+        partnerStatus = status;
+      } else if (partnerStatus == null && status.userId != myUserId) {
+        partnerStatus = status;
+      }
     }
 
     return DearlyBackground(
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Peachytwo Dearly', style: text.headlineSmall),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Your private space for two',
-                        style: text.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                VersionPillBadge(versionLabel: versionText),
-              ],
-            ),
-            const SizedBox(height: 20),
-            PastelCard(
-              padding: const EdgeInsets.all(24),
-              child: Column(
+        bottom: false,
+        child: RefreshIndicator(
+          color: palette.primaryDeep,
+          backgroundColor: palette.cardSurface,
+          onRefresh: _refreshAll,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 112),
+            children: [
+              Row(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _AvatarBubble(preset: myAvatar, label: myName),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: palette.surfaceSoft,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: palette.cardBorder),
-                          ),
-                          child: Icon(
-                            Icons.favorite_rounded,
-                            size: 20,
-                            color: palette.primaryDeep,
-                          ),
-                        ),
-                      ),
-                      _AvatarBubble(preset: partnerAvatar, label: partnerName),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  if (couple != null) ...[
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 8,
-                      runSpacing: 8,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        VersionPillBadge(
-                          versionLabel:
-                              '${couple.coupleType.emoji} ${couple.coupleType.label}',
+                        Text('Peachytwo Dearly', style: text.headlineSmall),
+                        const SizedBox(height: 2),
+                        Text(
+                          '$myName & $partnerName',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.bodySmall,
                         ),
-                        if (daysTogether != null)
-                          VersionPillBadge(
-                            versionLabel: 'Day $daysTogether together',
-                          ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                  ],
-                  Text(
-                    'Welcome home, $myName & $partnerName!',
-                    textAlign: TextAlign.center,
-                    style: text.titleLarge,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Your 1-partner cloud space is paired and protected. Explore your tabs below as new features arrive.',
-                    textAlign: TextAlign.center,
-                    style: text.bodyMedium,
-                  ),
-                ],
-              ),
-            )
-                .animate()
-                .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
-                .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic),
-            const SizedBox(height: 16),
-            PastelCard(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Theme & Settings', style: text.titleMedium),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Switch your personal theme anytime.',
-                    style: text.bodySmall,
-                  ),
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final themeOption in DearlyThemeId.values)
-                        ChoiceChip(
-                          label: Text(themeOption.label),
-                          selected: activeTheme == themeOption,
-                          onSelected: (_) => _selectTheme(themeOption),
-                          avatar: CircleAvatar(
-                            radius: 8,
-                            backgroundColor: themeOption.palette.primary,
-                          ),
-                          selectedColor: palette.surfaceSoft,
-                          side: BorderSide(
-                            color: activeTheme == themeOption
-                                ? palette.primary
-                                : palette.cardBorder,
-                          ),
-                          shape: const StadiumBorder(),
+                  const SizedBox(width: 12),
+                  Tooltip(
+                    message: 'Settings & Theme',
+                    child: Material(
+                      color: palette.cardSurface,
+                      shape: CircleBorder(
+                        side: BorderSide(color: palette.cardBorder, width: 1.2),
+                      ),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => HomeSettingsSheet.show(
+                          context,
+                          versionText: versionText,
+                          checkingUpdate: _manualUpdate,
+                          coupleType: couple?.coupleType,
+                          onSelectTheme: _selectTheme,
+                          onCheckForUpdates: () =>
+                              _checkForUpdates(manual: true),
+                          onSignOut: _signOut,
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: palette.surfaceSoft,
-                      foregroundColor: palette.textPrimary,
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Icon(
+                            Icons.tune_rounded,
+                            size: 22,
+                            color: palette.emphasis,
+                          ),
+                        ),
+                      ),
                     ),
-                    onPressed: _manualUpdate
-                        ? null
-                        : () => _checkForUpdates(manual: true),
-                    icon: const Icon(Icons.system_update_rounded, size: 18),
-                    label: Text(
-                      _manualUpdate ? 'Checking…' : 'Check for Updates',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: _signOut,
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Sign Out'),
                   ),
                 ],
               ),
-            )
-                .animate(delay: 90.ms)
-                .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
-                .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic),
-          ],
+              const SizedBox(height: 18),
+              _entrance(
+                MoodStatusSection(
+                  myName: myName,
+                  partnerName: partnerName,
+                  myAvatar: myAvatar,
+                  partnerAvatar: partnerAvatar,
+                  myStatus: myStatus,
+                  partnerStatus: partnerStatus,
+                  onUpdateMyStatus: (mood, note) => ref
+                      .read(coupleStatusesProvider.notifier)
+                      .setMyStatus(mood: mood, statusNote: note),
+                ),
+                reduceMotion: reduceMotion,
+              ),
+              const SizedBox(height: 16),
+              _entrance(
+                CountdownSection(
+                  coupleType: couple?.coupleType ?? CoupleType.dating,
+                  anniversaryDate: couple?.anniversaryDate,
+                  countdowns: countdowns,
+                  onAddCountdown: ({
+                    required title,
+                    required targetDate,
+                    required iconEmoji,
+                    required isPrimary,
+                  }) => ref
+                      .read(coupleCountdownsProvider.notifier)
+                      .addCountdown(
+                        title: title,
+                        targetDate: targetDate,
+                        iconEmoji: iconEmoji,
+                        isPrimary: isPrimary,
+                      ),
+                  onEditCountdown: ({
+                    required id,
+                    required title,
+                    required targetDate,
+                    required iconEmoji,
+                    required isPrimary,
+                  }) => ref
+                      .read(coupleCountdownsProvider.notifier)
+                      .editCountdown(
+                        id: id,
+                        title: title,
+                        targetDate: targetDate,
+                        iconEmoji: iconEmoji,
+                        isPrimary: isPrimary,
+                      ),
+                  onDeleteCountdown: (id) => ref
+                      .read(coupleCountdownsProvider.notifier)
+                      .removeCountdown(id),
+                ),
+                reduceMotion: reduceMotion,
+                delayMs: 60,
+              ),
+              const SizedBox(height: 16),
+              _entrance(
+                LoveNotesSection(
+                  myUserId: myUserId,
+                  myName: myName,
+                  partnerName: partnerName,
+                  notes: loveNotes,
+                  onCreateNote: (content, tint) => ref
+                      .read(loveNotesProvider.notifier)
+                      .postNote(content: content, paperTint: tint),
+                  onToggleHeart: (note) => _runSafe(
+                    () => ref.read(loveNotesProvider.notifier).toggleHeart(note),
+                    'Couldn’t update heart reaction right now.',
+                  ),
+                  onDeleteNote: (id) => _runSafe(
+                    () => ref.read(loveNotesProvider.notifier).deleteNote(id),
+                    'Couldn’t delete note right now.',
+                  ),
+                ),
+                reduceMotion: reduceMotion,
+                delayMs: 120,
+              ),
+              const SizedBox(height: 16),
+              _entrance(
+                SharedListSection(
+                  items: listItems,
+                  onAddItem: (title, category) => ref
+                      .read(sharedListProvider.notifier)
+                      .addItem(title: title, category: category),
+                  onToggleItem: (item) => _runSafe(
+                    () => ref.read(sharedListProvider.notifier).toggleItem(item),
+                    'Couldn’t update item right now.',
+                  ),
+                  onDeleteItem: (id) => _runSafe(
+                    () => ref.read(sharedListProvider.notifier).deleteItem(id),
+                    'Couldn’t remove item right now.',
+                  ),
+                  onClearCompleted: () => _runSafe(
+                    () => ref.read(sharedListProvider.notifier).clearCompleted(),
+                    'Couldn’t clear completed items right now.',
+                  ),
+                ),
+                reduceMotion: reduceMotion,
+                delayMs: 180,
+              ),
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _AvatarBubble extends StatelessWidget {
-  const _AvatarBubble({
-    required this.preset,
-    required this.label,
-  });
-
-  final AvatarPreset preset;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.dearlyPalette;
-    return Column(
-      children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-            color: preset.tint,
-            shape: BoxShape.circle,
-            border: Border.all(color: palette.cardBorder, width: 1.5),
-          ),
-          alignment: Alignment.center,
-          child: Text(preset.emoji, style: const TextStyle(fontSize: 30)),
-        ),
-        const SizedBox(height: 8),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 100),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-        ),
-      ],
     );
   }
 }
