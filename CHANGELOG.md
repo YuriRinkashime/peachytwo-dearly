@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.3.0...v0.3.1) (2026-12-23)
+
+
+### Fixed
+
+* add lightweight welcome intro animation and root-level auto-updater ([f5faeb5](https://github.com/YuriRinkashime/peachytwo-dearly/commit/f5faeb5a9f187e68598acab44405e64925b6262b))
+
 ## [0.3.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.2.0...v0.3.0) (2026-12-23)
 
 
