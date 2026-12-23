@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.2.0...v0.3.0) (2026-12-23)
+
+
+### Added
+
+* add Cozy Us Dashboard, custom Bunny & Bear icon, and v0.3.0 social preview ([2e71b1d](https://github.com/YuriRinkashime/peachytwo-dearly/commit/2e71b1d6d2b2230c4563a102b2a7ac6cb0dae619))
+
 ## [0.2.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.1.0...v0.2.0) (2026-12-23)
 
 
