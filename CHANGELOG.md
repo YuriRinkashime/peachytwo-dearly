@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Added
+
+* add Daily Question, Most Likely, Know Me Trivia, and evergreen banner ([22c4bf7](https://github.com/YuriRinkashime/peachytwo-dearly/commit/22c4bf78490581cc63dcbfff51a5c71a84d84026))
+
 ## [0.4.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.3.1...v0.4.0) (2026-12-23)
 
 
