@@ -1,3 +1,5 @@
+import 'package:dearly/core/config/app_config.dart';
+import 'package:dearly/core/config/supabase_provider.dart';
 import 'package:dearly/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,13 +10,23 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  testWidgets('renders Peachytwo Dearly placeholder home with v0.1.0 badge',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: DearlyApp()));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'shows friendly Cloud Setup Needed screen when Supabase config is missing',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWithValue(const AppConfig.empty()),
+            supabaseInitializedProvider.overrideWithValue(false),
+          ],
+          child: const DearlyApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Peachytwo Dearly'), findsOneWidget);
-    expect(find.text('v0.1.0'), findsOneWidget);
-    expect(find.text('Ready to Build'), findsOneWidget);
-  });
+      expect(find.text('Cloud Setup Needed'), findsOneWidget);
+      expect(find.text('SUPABASE_URL'), findsOneWidget);
+      expect(find.text('SUPABASE_PUBLISHABLE_KEY'), findsOneWidget);
+    },
+  );
 }

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/strawberry_milk_theme.dart';
+import '../theme/dearly_theme.dart';
 
 class PastelCard extends StatelessWidget {
   const PastelCard({
@@ -14,17 +14,18 @@ class PastelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
     return Container(
       decoration: BoxDecoration(
-        color: StrawberryMilkColors.creamyWhite,
+        color: palette.cardSurface,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
-          color: StrawberryMilkColors.cardBorder,
+          color: palette.cardBorder,
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: StrawberryMilkColors.strawberryPrimary.withValues(alpha: 0.10),
+            color: palette.primary.withValues(alpha: 0.10),
             blurRadius: 28,
             offset: const Offset(0, 12),
           ),
@@ -43,21 +44,43 @@ class VersionPillBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
-        color: StrawberryMilkColors.blushSurface,
+        color: palette.surfaceSoft,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: StrawberryMilkColors.cardBorder),
+        border: Border.all(color: palette.cardBorder),
       ),
       child: Text(
         versionLabel,
         style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: StrawberryMilkColors.strawberryDeep,
+              color: palette.primaryDeep,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.4,
             ),
       ),
+    );
+  }
+}
+
+class DearlyBackground extends StatelessWidget {
+  const DearlyBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: palette.gradientColors,
+        ),
+      ),
+      child: child,
     );
   }
 }
