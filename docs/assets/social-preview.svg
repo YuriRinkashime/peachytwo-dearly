@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title description">
-  <title id="title">Peachytwo Dearly · v0.3.0</title>
+  <title id="title">Peachytwo Dearly — Android · Private Space for Two</title>
   <desc id="description">Bunny and Bear beside the Cozy "Us" Dashboard on Android. Two live moods, a countdown to the next visit, taped love notes and a shared checklist.</desc>
   <defs>
     <linearGradient id="peach" x2="1" y2="1">
@@ -98,10 +98,10 @@
   <use xlink:href="#heart" fill="#F4A2B7" transform="translate(674 113) rotate(14) scale(1.25)"/>
   <use xlink:href="#heart" fill="#FFF9EE" transform="translate(1208 169) rotate(13) scale(1.65)"/>
 
-  <!-- Release badge and wordmark -->
+  <!-- Platform badge and wordmark -->
   <g class="ink">
     <rect x="91" y="96" width="416" height="54" rx="27" fill="#FFE2EA" stroke="#F5BCCD" stroke-width="1.5"/>
-    <text x="299" y="130" class="berry" text-anchor="middle" font-size="21">v0.3.0 · Cozy "Us" Dashboard</text>
+    <text x="299" y="130" class="berry" text-anchor="middle" font-size="21">Android · Private Space for Two</text>
     <g transform="translate(92 200)" filter="url(#float)">
       <rect x="-4" y="-4" width="178" height="178" rx="48" fill="#FFFCFD"/>
       <use xlink:href="#badge" transform="scale(2.3)"/>

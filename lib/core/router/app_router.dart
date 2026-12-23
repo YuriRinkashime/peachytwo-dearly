@@ -14,7 +14,7 @@ import '../../features/memories/memories_placeholder_screen.dart';
 import '../../features/onboarding/presentation/couple_state_provider.dart';
 import '../../features/onboarding/presentation/onboarding_wizard_screen.dart';
 import '../../features/onboarding/presentation/pairing_screen.dart';
-import '../../features/play/play_placeholder_screen.dart';
+import '../../features/play/play_screen.dart';
 import '../config/missing_config_screen.dart';
 import '../config/supabase_provider.dart';
 import '../theme/dearly_theme.dart';
@@ -135,7 +135,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/play',
-                builder: (context, state) => const PlayPlaceholderScreen(),
+                builder: (context, state) => const PlayScreen(),
               ),
             ],
           ),

@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="Peachytwo Dearly v0.3.0 — Bunny and Bear beside the Cozy Us Dashboard with live moods, a visit countdown, love notes and a shared list" src="docs/assets/social-preview.png" width="100%" />
+  <img alt="Peachytwo Dearly — Android · Private Space for Two. Bunny and Bear beside the dashboard with live moods, a visit countdown, love notes and a shared list" src="docs/assets/social-preview.png" width="100%" />
 
   <br />
   <br />
@@ -181,8 +181,8 @@ flowchart LR
   Live mood and status updates, smart countdowns, sticky love notes with heart reactions, a shared quick-list, and the Bunny & Bear Android icon.
 - [x] **Phase 3 (`v0.4.0`) — Date & Food Matcher (`/decide`)** · Shipped
   Tactile swipe-to-match food, movie & date-night deck, Bunny & Bear match celebration overlay, pastel Spin-the-Wheel tiebreaker across all 4 themes, and shared saved spots.
-- [ ] **Phase 4 — Daily Question & Mini-Games (`/play`)**
-  Synchronized daily prompts (reveal partner's answer after both reply), Would You Rather, and light two-player games.
+- [x] **Phase 4 (`v0.5.0`) — Daily Question & Mini-Games (`/play`)** · Shipped
+  Open sealed answers together and build a daily streak. Compare secret votes in “Who’s More Likely To?” and write three-choice quizzes for each other in Know Me Trivia.
 - [ ] **Phase 5 — Digital Memory Jar (`/memories`)**
   Private couple-scoped Supabase Storage photo memories, love notes, and milestone timeline.
 - [ ] **Phase 6 — Bucket List & Date Fund (`/goals`)**
