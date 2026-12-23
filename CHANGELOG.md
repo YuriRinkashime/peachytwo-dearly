@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+
+### ✨ What's New
+
+* add Graphics Quality tiers, Settings page, lively notifications, mutual unlink, and rich release changelogs ([5f82daf](https://github.com/YuriRinkashime/peachytwo-dearly/commit/5f82daf337e843f8483e20db98d9db763aff90e8))
+
 ## [0.5.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 
