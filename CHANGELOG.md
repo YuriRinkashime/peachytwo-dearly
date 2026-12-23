@@ -1,0 +1,14 @@
+# Changelog
+
+## [0.2.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.1.0...v0.2.0) (2026-12-23)
+
+
+### Added
+
+* add cloud accounts, setup wizard, QR pairing, and repo showcase ([dc48339](https://github.com/YuriRinkashime/peachytwo-dearly/commit/dc48339553c3bfeb5046f59350b4ed3422beaadf))
+
+
+### Fixed
+
+* add Phase 0 release pipeline and in-app APK auto-updater ([0de1f5f](https://github.com/YuriRinkashime/peachytwo-dearly/commit/0de1f5fc17af28eb9b129e9e67d2f8682ec8e614))
+* widen hero banner pill padding so text fits cleanly ([964a7ed](https://github.com/YuriRinkashime/peachytwo-dearly/commit/964a7ed46762cd2bda547ecdcc7bd68c72d3b3ec))
