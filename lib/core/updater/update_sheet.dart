@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/strawberry_milk_theme.dart';
+import '../theme/dearly_theme.dart';
 import '../widgets/pastel_card.dart';
 import 'update_service.dart';
 
@@ -11,18 +11,20 @@ class UpdateSheet extends ConsumerStatefulWidget {
 
   final AppUpdate update;
 
-  static Future<void> show(BuildContext context, AppUpdate update) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        showDragHandle: true,
-        backgroundColor: StrawberryMilkColors.creamyWhite,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        builder: (_) => UpdateSheet(update: update),
-      );
+  static Future<void> show(BuildContext context, AppUpdate update) {
+    final palette = context.dearlyPalette;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: palette.cardSurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      ),
+      builder: (_) => UpdateSheet(update: update),
+    );
+  }
 
   @override
   ConsumerState<UpdateSheet> createState() => _UpdateSheetState();
@@ -74,6 +76,7 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
   @override
   Widget build(BuildContext context) {
     final update = widget.update;
+    final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final busy = _download != null;
     final progress = _progress;
@@ -89,12 +92,12 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Center(
+              Center(
                 child: CircleAvatar(
                   radius: 26,
-                  backgroundColor: StrawberryMilkColors.blushSurface,
-                  foregroundColor: StrawberryMilkColors.strawberryDeep,
-                  child: Icon(Icons.favorite_rounded),
+                  backgroundColor: palette.surfaceSoft,
+                  foregroundColor: palette.primaryDeep,
+                  child: const Icon(Icons.favorite_rounded),
                 ),
               ),
               const SizedBox(height: 12),
@@ -135,7 +138,7 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
                     value: progress == null ? null : value,
                     minHeight: 9,
                     borderRadius: BorderRadius.circular(12),
-                    backgroundColor: StrawberryMilkColors.blushSurface,
+                    backgroundColor: palette.surfaceSoft,
                     semanticsLabel: 'Downloading update',
                   ),
                 ),
@@ -163,8 +166,8 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
               const SizedBox(height: 10),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: StrawberryMilkColors.blushSurface,
-                  foregroundColor: StrawberryMilkColors.warmCocoa,
+                  backgroundColor: palette.surfaceSoft,
+                  foregroundColor: palette.textPrimary,
                 ),
                 onPressed: () => Navigator.pop(context),
                 child: Text(busy ? 'Cancel' : 'Later'),

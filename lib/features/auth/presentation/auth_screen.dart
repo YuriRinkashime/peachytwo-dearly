@@ -9,9 +9,22 @@ import '../../../core/widgets/dearly_duo.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../../core/widgets/pastel_selector.dart';
 import 'auth_controller.dart';
+import 'welcome_screen.dart';
+
+enum AuthMode {
+  signIn,
+  signUp;
+
+  static AuthMode fromQuery(String? raw) {
+    if (raw?.toLowerCase() == 'signup') return AuthMode.signUp;
+    return AuthMode.signIn;
+  }
+}
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, this.initialMode = AuthMode.signIn});
+
+  final AuthMode initialMode;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -23,9 +36,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
-  bool _isSignUp = false;
+  late bool _isSignUp;
   bool _obscurePassword = true;
   String? _infoMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSignUp = widget.initialMode == AuthMode.signUp;
+  }
+
+  @override
+  void didUpdateWidget(covariant AuthScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialMode != oldWidget.initialMode) {
+      _isSignUp = widget.initialMode == AuthMode.signUp;
+      _infoMessage = null;
+      _confirmPasswordController.clear();
+    }
+  }
 
   @override
   void dispose() {
@@ -82,36 +111,62 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       error: (err, _) => friendlyAuthError(err),
     );
 
+    final router = GoRouter.maybeOf(context);
+    final canPop = Navigator.of(context).canPop();
+    final showBackButton = canPop || router != null;
+
     return Scaffold(
+      appBar: showBackButton
+          ? AppBar(
+              leading: IconButton(
+                tooltip: 'Back to Welcome',
+                icon: const Icon(Icons.arrow_back_rounded),
+                onPressed: isLoading
+                    ? null
+                    : () {
+                        ref.read(authControllerProvider.notifier).clearError();
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        } else {
+                          context.go('/welcome');
+                        }
+                      },
+              ),
+            )
+          : null,
+      extendBodyBehindAppBar: true,
       body: DearlyBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child:
-                    PastelCard(
-                          padding: const EdgeInsets.all(26),
-                          child: AnimatedSize(
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : 300.ms,
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.topCenter,
-                            child: Form(
-                              key: _formKey,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Center(
-                                    child: DearlyDuo(
-                                      symbol: _isSignUp
-                                          ? Icons.auto_awesome_rounded
-                                          : Icons.favorite_rounded,
-                                    ),
-                                  ),
+                child: PastelCard(
+                  padding: const EdgeInsets.all(26),
+                  child: AnimatedSize(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : 300.ms,
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Hero(
+                              tag: kDearlyDuoHeroTag,
+                              child: DearlyDuo(
+                                symbol: _isSignUp
+                                    ? Icons.auto_awesome_rounded
+                                    : Icons.favorite_rounded,
+                                animate: false,
+                              ),
+                            ),
+                          ),
                                   const SizedBox(height: 12),
                                   Text(
                                     'Peachytwo Dearly',
@@ -276,23 +331,11 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                                                 : 'Sign In',
                                           ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                        .animate(
-                          autoPlay: !MediaQuery.disableAnimationsOf(context),
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 1
-                              : 0,
-                        )
-                        .fadeIn(duration: 380.ms, curve: Curves.easeOutCubic)
-                        .slideY(
-                          begin: 0.05,
-                          end: 0,
-                          curve: Curves.easeOutCubic,
-                        ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

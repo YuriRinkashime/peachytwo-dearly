@@ -3,14 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/dearly_theme.dart';
-import '../../core/updater/update_service.dart';
-import '../../core/updater/update_sheet.dart';
+import '../../core/updater/update_controller.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../auth/presentation/auth_controller.dart';
 import '../onboarding/domain/couple_models.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import 'domain/dashboard_models.dart';
-import 'home_placeholder_screen.dart';
 import 'presentation/dashboard_providers.dart';
 import 'presentation/widgets/countdown_section.dart';
 import 'presentation/widgets/home_settings_sheet.dart';
@@ -26,37 +24,8 @@ class HomeTabScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
-  bool _checkingUpdate = false;
-  bool _manualUpdate = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _checkForUpdates();
-    });
-  }
-
-  Future<void> _checkForUpdates({bool manual = false}) async {
-    if (manual) setState(() => _manualUpdate = true);
-    if (_checkingUpdate) return;
-    _checkingUpdate = true;
-    AppUpdate? update;
-    var message = 'You’re all caught up! No new release is available yet.';
-    try {
-      update = await ref.read(updateServiceProvider).checkForUpdate();
-    } catch (_) {
-      message = 'Couldn’t check for updates. Please try again in a bit.';
-    }
-    if (!mounted) return;
-    _checkingUpdate = false;
-    final showFeedback = _manualUpdate;
-    if (_manualUpdate) setState(() => _manualUpdate = false);
-    if (update != null) {
-      await UpdateSheet.show(context, update);
-    } else if (showFeedback) {
-      _showSnack(message);
-    }
+  Future<void> _checkForUpdatesManually() {
+    return ref.read(updateControllerProvider.notifier).checkManually(context);
   }
 
   Future<void> _selectTheme(DearlyThemeId themeId) async {
@@ -114,6 +83,9 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     final versionText = versionAsync.maybeWhen(
       data: (v) => 'v$v',
       orElse: () => 'v$kFallbackVersion',
+    );
+    final isCheckingUpdate = ref.watch(
+      updateControllerProvider.select((s) => s.isManualChecking),
     );
     final statuses =
         ref.watch(coupleStatusesProvider).asData?.value ?? const <PartnerStatus>[];
@@ -197,11 +169,10 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                         onTap: () => HomeSettingsSheet.show(
                           context,
                           versionText: versionText,
-                          checkingUpdate: _manualUpdate,
+                          checkingUpdate: isCheckingUpdate,
                           coupleType: couple?.coupleType,
                           onSelectTheme: _selectTheme,
-                          onCheckForUpdates: () =>
-                              _checkForUpdates(manual: true),
+                          onCheckForUpdates: _checkForUpdatesManually,
                           onSignOut: _signOut,
                         ),
                         child: SizedBox(

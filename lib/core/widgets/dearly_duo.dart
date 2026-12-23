@@ -11,28 +11,32 @@ class DearlyDuo extends StatelessWidget {
     this.symbol = Icons.favorite_rounded,
     this.width = 108,
     this.apart = false,
+    this.animate = true,
   });
 
   final IconData symbol;
   final double width;
   final bool apart;
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
-    final sticker = SizedBox(
-      width: width,
-      height: width * .8,
-      child: CustomPaint(
-        painter: _DuoPainter(p, apart),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: Icon(symbol, size: width * .27, color: p.primaryDeep),
+    final sticker = RepaintBoundary(
+      child: SizedBox(
+        width: width,
+        height: width * .8,
+        child: CustomPaint(
+          painter: _DuoPainter(p, apart),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Icon(symbol, size: width * .27, color: p.primaryDeep),
+          ),
         ),
       ),
     );
     return ExcludeSemantics(
-      child: MediaQuery.disableAnimationsOf(context)
+      child: !animate || MediaQuery.disableAnimationsOf(context)
           ? sticker
           : sticker
                 .animate(key: ValueKey(symbol))

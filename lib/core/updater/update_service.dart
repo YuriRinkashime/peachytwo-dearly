@@ -54,6 +54,36 @@ class UpdateService {
   final Future<Directory> Function() cacheDirectory;
   final Future<OpenResult> Function(String path, {String? type}) openFile;
 
+  static final _sha256Hex = RegExp(r'^[a-fA-F0-9]{64}$');
+  static final _sha256Line = RegExp(
+    r'^\s*([a-fA-F0-9]{64})(?:\s+\*?(.+?))?\s*$',
+  );
+
+  /// Parses a standard `sha256sum` or bare-hex `.sha256` asset payload.
+  static String? parseSha256Asset(String content, {String? fileName}) {
+    String? fallback;
+    final targetName = fileName?.toLowerCase();
+    for (final rawLine in content.split(RegExp(r'\r?\n'))) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final match = _sha256Line.firstMatch(line);
+      if (match == null) continue;
+      final hash = match[1]!.toLowerCase();
+      final entryName = match[2]?.trim();
+      if (entryName != null && entryName.isNotEmpty && targetName != null) {
+        final baseName = entryName.split(RegExp(r'[/\\]')).last.toLowerCase();
+        if (baseName == targetName) {
+          return hash;
+        }
+      }
+      fallback ??= hash;
+    }
+    return fallback;
+  }
+
+  static bool _isAllowedDownloadUrl(String url) =>
+      url.startsWith('https://github.com/$_repo/releases/download/');
+
   Future<AppUpdate?> checkForUpdate() async {
     final info = await PackageInfo.fromPlatform();
     final installed = SemVer.tryParse(info.version);
@@ -68,46 +98,110 @@ class UpdateService {
       ),
     );
     if (response.statusCode == 404) return null;
-    final release = response.data!;
+    final release = response.data;
+    if (release == null) return null;
     if (release['draft'] == true || release['prerelease'] == true) return null;
-    final latest = SemVer.tryParse(release['tag_name'] as String);
-    if (latest == null || latest.compareTo(installed) <= 0) return null;
 
+    final tagName = release['tag_name'];
+    if (tagName is! String) return null;
+    final latest = SemVer.tryParse(tagName);
+    // Align strictly with release-please / release.yml (`vX.Y.Z` tag format).
+    if (latest == null || tagName != 'v$latest') return null;
+    if (latest.compareTo(installed) <= 0) return null;
+
+    final rawAssets = release['assets'];
+    final assets = rawAssets is List
+        ? rawAssets.whereType<Map<String, dynamic>>().toList(growable: false)
+        : const <Map<String, dynamic>>[];
+
+    final preferredApkName = 'dearly-v$latest.apk';
     Map<String, dynamic>? apk;
-    for (final asset
-        in (release['assets'] as List).whereType<Map<String, dynamic>>()) {
+    final sha256Assets = <Map<String, dynamic>>[];
+
+    for (final asset in assets) {
       final name = asset['name'];
       final url = asset['browser_download_url'];
-      if (name is! String ||
-          !name.toLowerCase().endsWith('.apk') ||
-          url is! String ||
-          !url.startsWith('https://github.com/$_repo/releases/download/')) {
+      if (name is! String || url is! String || !_isAllowedDownloadUrl(url)) {
         continue;
       }
-      apk ??= asset;
-      if (name == 'dearly-v$latest.apk') {
-        apk = asset;
-        break;
+      final lower = name.toLowerCase();
+      if (lower.endsWith('.apk')) {
+        apk ??= asset;
+        if (name == preferredApkName) {
+          apk = asset;
+        }
+      } else if (lower.endsWith('.sha256')) {
+        sha256Assets.add(asset);
       }
     }
     // The release may already be visible while Actions is building the APK.
     if (apk == null) return null;
+
+    final apkName = apk['name'] as String;
     final notes = release['body'] as String? ?? '';
     final digest = apk['digest'] as String?;
-    final checksum = digest?.startsWith('sha256:') == true
-        ? digest!.substring(7)
-        : RegExp(
-            r'sha-?256\s*[:=]\s*`?([a-f0-9]{64})\b',
-            caseSensitive: false,
-          ).firstMatch(notes)?[1];
+    String? checksum;
+    if (digest != null && digest.startsWith('sha256:')) {
+      final candidate = digest.substring(7);
+      if (_sha256Hex.hasMatch(candidate)) {
+        checksum = candidate.toLowerCase();
+      }
+    }
+    checksum ??= RegExp(
+      r'sha-?256\s*[:=]\s*`?([a-f0-9]{64})\b',
+      caseSensitive: false,
+    ).firstMatch(notes)?[1]?.toLowerCase();
+
+    if (checksum == null && sha256Assets.isNotEmpty) {
+      final shaAsset = _selectSha256Asset(
+        sha256Assets,
+        apkName: apkName,
+        version: latest,
+      );
+      if (shaAsset != null) {
+        final shaUrl = shaAsset['browser_download_url'] as String;
+        final shaResponse = await _dio.get<String>(
+          shaUrl,
+          options: Options(
+            responseType: ResponseType.plain,
+            validateStatus: (status) => status == 200,
+          ),
+        );
+        final body = shaResponse.data;
+        if (body != null) {
+          checksum = parseSha256Asset(body, fileName: apkName);
+        }
+      }
+    }
+
     return AppUpdate(
       installed: installed,
       latest: latest,
       notes: notes.trim(),
       url: apk['browser_download_url'] as String,
       size: apk['size'] as int?,
-      checksum: checksum?.toLowerCase(),
+      checksum: checksum,
     );
+  }
+
+  Map<String, dynamic>? _selectSha256Asset(
+    List<Map<String, dynamic>> sha256Assets, {
+    required String apkName,
+    required SemVer version,
+  }) {
+    final exactApkSha = '$apkName.sha256'.toLowerCase();
+    final versionSha = 'dearly-v$version.sha256'.toLowerCase();
+    for (final asset in sha256Assets) {
+      if ((asset['name'] as String).toLowerCase() == exactApkSha) {
+        return asset;
+      }
+    }
+    for (final asset in sha256Assets) {
+      if ((asset['name'] as String).toLowerCase() == versionSha) {
+        return asset;
+      }
+    }
+    return sha256Assets.first;
   }
 
   Future<Directory> _updates() async =>
@@ -137,6 +231,7 @@ class UpdateService {
     required CancelToken cancelToken,
   }) async {
     final directory = await _updates();
+    await directory.create(recursive: true);
     final file = File('${directory.path}/dearly-v${update.latest}.apk');
     await _dio.download(
       update.url,

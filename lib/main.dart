@@ -5,6 +5,9 @@ import 'core/config/app_config.dart';
 import 'core/config/supabase_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/dearly_theme.dart';
+import 'core/updater/update_controller.dart';
+import 'features/auth/presentation/auth_controller.dart';
+import 'features/onboarding/presentation/couple_state_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,11 +33,70 @@ Future<void> main() async {
   );
 }
 
-class DearlyApp extends ConsumerWidget {
+class DearlyApp extends ConsumerStatefulWidget {
   const DearlyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DearlyApp> createState() => _DearlyAppState();
+}
+
+class _DearlyAppState extends ConsumerState<DearlyApp> {
+  Listenable? _routerListenable;
+
+  BuildContext? _resolveRootOverlayContext() =>
+      ref.read(rootNavigatorKeyProvider).currentState?.overlay?.context;
+
+  bool _isTransientRoute() {
+    final path = ref
+        .read(appRouterProvider)
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
+    if (path == '/loading') return true;
+    final configured = ref.read(supabaseConfiguredProvider);
+    final user = ref.read(currentUserProvider);
+    if (configured && user != null && !ref.read(coupleSessionProvider).hasValue) {
+      return true;
+    }
+    return false;
+  }
+
+  void _onRouteChanged() {
+    if (!mounted || _isTransientRoute()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(updateControllerProvider.notifier).presentPendingUpdateIfReady(
+        _resolveRootOverlayContext,
+        isTransientRoute: _isTransientRoute,
+      );
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final routerDelegate = ref.read(appRouterProvider).routerDelegate;
+    _routerListenable = routerDelegate;
+    routerDelegate.addListener(_onRouteChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(updateControllerProvider.notifier).checkOnLaunch(
+        _resolveRootOverlayContext,
+        isTransientRoute: _isTransientRoute,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _routerListenable?.removeListener(_onRouteChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final activeTheme = ref.watch(themeControllerProvider);
     final router = ref.watch(appRouterProvider);
 

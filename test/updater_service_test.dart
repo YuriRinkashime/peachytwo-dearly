@@ -23,6 +23,7 @@ Map<String, dynamic> _asset(String name) => {
 class _GitHub implements HttpClientAdapter {
   int status = 200;
   String download = 'abc';
+  final extraFiles = <String, String>{};
   final release = <String, dynamic>{
     'tag_name': 'v0.1.1',
     'body': 'Small fixes',
@@ -53,7 +54,10 @@ class _GitHub implements HttpClientAdapter {
         },
       );
     }
-    expect(options.path, '$_url/dearly-v0.1.1.apk');
+    if (extraFiles.containsKey(options.path)) {
+      return ResponseBody.fromString(extraFiles[options.path]!, 200);
+    }
+    expect(options.path, endsWith('.apk'));
     return ResponseBody.fromString(download, 200);
   }
 
@@ -199,4 +203,81 @@ void main() {
       );
     },
   );
+
+  group('release.yml & release-please alignment', () {
+    test('matches vX.Y.Z tag and dearly-vX.Y.Z.apk asset', () async {
+      const tagUrl = 'https://github.com/$_repo/releases/download/v0.3.1';
+      github.release
+        ..['tag_name'] = 'v0.3.1'
+        ..['body'] = 'Welcome intro & root updater'
+        ..['assets'] = [
+          {
+            'name': 'dearly-v0.3.1.apk',
+            'browser_download_url': '$tagUrl/dearly-v0.3.1.apk',
+            'size': 3,
+            'digest': 'sha256:$_hash',
+          },
+        ];
+
+      final update = (await service.checkForUpdate())!;
+      expect(update.latest.toString(), '0.3.1');
+      expect(update.url, '$tagUrl/dearly-v0.3.1.apk');
+      expect(update.checksum, _hash);
+    });
+
+    test('rejects tags not strictly matching vX.Y.Z', () async {
+      for (final badTag in ['0.3.1', 'v0.3.1+1', 'dearly-v0.3.1']) {
+        github.release['tag_name'] = badTag;
+        expect(await service.checkForUpdate(), isNull);
+      }
+    });
+
+    test('resolves companion .sha256 asset when digest and body omit hash', () async {
+      const tagUrl = 'https://github.com/$_repo/releases/download/v0.3.1';
+      const shaUrl = '$tagUrl/dearly-v0.3.1.apk.sha256';
+      github.release
+        ..['tag_name'] = 'v0.3.1'
+        ..['body'] = 'Release notes without inline hash'
+        ..['assets'] = [
+          {
+            'name': 'dearly-v0.3.1.apk',
+            'browser_download_url': '$tagUrl/dearly-v0.3.1.apk',
+            'size': 3,
+          },
+          {
+            'name': 'dearly-v0.3.1.apk.sha256',
+            'browser_download_url': shaUrl,
+            'size': 86,
+          },
+        ];
+      github.extraFiles[shaUrl] = '$_hash  dearly-v0.3.1.apk\n';
+
+      final update = (await service.checkForUpdate())!;
+      expect(update.checksum, _hash);
+
+      await service.downloadAndInstall(
+        update,
+        cancelToken: CancelToken(),
+        onProgress: (_, _) {},
+      );
+      expect(opened.single, endsWith('/updates/dearly-v0.3.1.apk'));
+    });
+
+    test('parseSha256Asset supports multi-file sha256sum and bare hex', () {
+      const otherHash =
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      expect(
+        UpdateService.parseSha256Asset(
+          '$otherHash  other.apk\n$_hash *dearly-v0.3.1.apk\n',
+          fileName: 'dearly-v0.3.1.apk',
+        ),
+        _hash,
+      );
+      expect(
+        UpdateService.parseSha256Asset('  $_hash  '),
+        _hash,
+      );
+      expect(UpdateService.parseSha256Asset('not-a-hash'), isNull);
+    });
+  });
 }

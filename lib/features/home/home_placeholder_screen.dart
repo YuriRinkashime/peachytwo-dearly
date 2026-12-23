@@ -1,26 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/theme/strawberry_milk_theme.dart';
+import '../../core/updater/update_controller.dart';
 import '../../core/updater/update_service.dart';
 import '../../core/updater/update_sheet.dart';
 import '../../core/widgets/pastel_card.dart';
 
-const String kFallbackVersion = '0.1.0';
-
-final appVersionProvider = FutureProvider<String>((ref) async {
-  try {
-    final info = await PackageInfo.fromPlatform();
-    if (info.version.isNotEmpty) {
-      return info.version;
-    }
-  } catch (_) {
-    // Fallback to initial scaffold version when platform channel is unavailable.
-  }
-  return kFallbackVersion;
-});
+export '../../core/updater/update_controller.dart'
+    show appVersionProvider, kFallbackVersion;
 
 class HomePlaceholderScreen extends ConsumerStatefulWidget {
   const HomePlaceholderScreen({super.key});

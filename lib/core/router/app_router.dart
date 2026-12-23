@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/decide/decide_placeholder_screen.dart';
 import '../../features/goals/goals_placeholder_screen.dart';
 import '../../features/home/home_shell_screen.dart';
@@ -23,6 +24,10 @@ class _RouterRefreshNotifier extends ChangeNotifier {
   void refresh() => notifyListeners();
 }
 
+final rootNavigatorKeyProvider = Provider<GlobalKey<NavigatorState>>(
+  (ref) => GlobalKey<NavigatorState>(debugLabel: 'dearlyRootNavigator'),
+);
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final notifier = _RouterRefreshNotifier();
   ref.onDispose(notifier.dispose);
@@ -32,6 +37,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   ref.listen(coupleSessionProvider, (_, _) => notifier.refresh());
 
   return GoRouter(
+    navigatorKey: ref.watch(rootNavigatorKeyProvider),
     initialLocation: '/home',
     refreshListenable: notifier,
     redirect: (context, state) {
@@ -44,9 +50,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       final user = ref.read(currentUserProvider);
       if (user == null) {
-        final onAuthRoute =
-            location == '/auth' || location == '/auth/forgot-password';
-        return onAuthRoute ? null : '/auth';
+        final onLoggedOutRoute =
+            location == '/welcome' ||
+            location == '/auth' ||
+            location == '/auth/forgot-password';
+        return onLoggedOutRoute ? null : '/welcome';
       }
 
       final sessionAsync = ref.read(coupleSessionProvider);
@@ -79,8 +87,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const _SessionLoadingScreen(),
       ),
       GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
         path: '/auth',
-        builder: (context, state) => const AuthScreen(),
+        builder: (context, state) => AuthScreen(
+          initialMode: AuthMode.fromQuery(state.uri.queryParameters['mode']),
+        ),
         routes: [
           GoRoute(
             path: 'forgot-password',
