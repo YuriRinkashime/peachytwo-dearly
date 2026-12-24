@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../home/presentation/dashboard_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
+import '../../pet/presentation/pet_providers.dart';
 import '../data/play_repository.dart';
 import '../domain/play_models.dart';
 
@@ -65,6 +66,11 @@ class DailyPromptController extends AsyncNotifier<DailyPromptEntry?> {
     state = AsyncData(updated);
     unawaited(ref.read(coupleStreakProvider.notifier).refresh());
     unawaited(ref.read(pastDailyPromptsProvider.notifier).refresh());
+    unawaited(
+      ref
+          .read(couplePetProvider.notifier)
+          .awardTreats(amount: 1, reason: 'daily_question'),
+    );
     return updated;
   }
 }

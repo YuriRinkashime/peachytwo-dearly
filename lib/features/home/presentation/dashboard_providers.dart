@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../auth/presentation/auth_controller.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
+import '../../pet/presentation/pet_providers.dart';
 import '../data/dashboard_repository.dart';
 import '../domain/dashboard_models.dart';
 
@@ -304,6 +305,11 @@ class LoveNotesController extends AsyncNotifier<List<LoveNote>> {
     );
     final current = state.asData?.value ?? const <LoveNote>[];
     state = AsyncData(_mergeAndSort(current, created));
+    unawaited(
+      ref
+          .read(couplePetProvider.notifier)
+          .awardTreats(amount: 1, reason: 'love_note'),
+    );
   }
 
   Future<void> toggleHeart(LoveNote note) async {

@@ -13,6 +13,7 @@ import 'core/theme/dearly_theme.dart';
 import 'core/updater/update_controller.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/onboarding/presentation/couple_state_provider.dart';
+import 'features/pet/presentation/pet_providers.dart';
 import 'features/settings/presentation/widgets/pin_lock_overlay.dart';
 
 Future<void> main() async {
@@ -71,7 +72,9 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
     if (path == '/loading') return true;
     final configured = ref.read(supabaseConfiguredProvider);
     final user = ref.read(currentUserProvider);
-    if (configured && user != null && !ref.read(coupleSessionProvider).hasValue) {
+    if (configured &&
+        user != null &&
+        !ref.read(coupleSessionProvider).hasValue) {
       return true;
     }
     return false;
@@ -81,10 +84,12 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
     if (!mounted || _isTransientRoute()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(updateControllerProvider.notifier).presentPendingUpdateIfReady(
-        _resolveRootOverlayContext,
-        isTransientRoute: _isTransientRoute,
-      );
+      ref
+          .read(updateControllerProvider.notifier)
+          .presentPendingUpdateIfReady(
+            _resolveRootOverlayContext,
+            isTransientRoute: _isTransientRoute,
+          );
     });
   }
 
@@ -98,10 +103,12 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(updateControllerProvider.notifier).checkOnLaunch(
-        _resolveRootOverlayContext,
-        isTransientRoute: _isTransientRoute,
-      );
+      ref
+          .read(updateControllerProvider.notifier)
+          .checkOnLaunch(
+            _resolveRootOverlayContext,
+            isTransientRoute: _isTransientRoute,
+          );
       unawaited(_bootstrapNotifications());
     });
   }
@@ -147,6 +154,29 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(treatAwardsProvider, (_, _) {
+      final overlay = _resolveRootOverlayContext();
+      if (overlay == null) return;
+      final palette = overlay.dearlyPalette;
+      ScaffoldMessenger.of(overlay).showSnackBar(
+        SnackBar(
+          content: Text(
+            '+1 Peach Treat earned 🍑',
+            textAlign: TextAlign.center,
+            style: Theme.of(overlay).textTheme.labelLarge
+                ?.copyWith(color: palette.emphasis),
+          ),
+          backgroundColor: palette.surfaceSoft,
+          shape: StadiumBorder(side: BorderSide(color: palette.cardBorder)),
+          elevation: 0,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+        snackBarAnimationStyle: overlay.reduceMotion
+            ? AnimationStyle.noAnimation
+            : null,
+      );
+    });
     final activeTheme = ref.watch(themeControllerProvider);
     final quality = ref.watch(graphicsQualityProvider);
     final router = ref.watch(appRouterProvider);

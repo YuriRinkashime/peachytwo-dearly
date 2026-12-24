@@ -26,7 +26,10 @@ class DearlyMediaService {
 
   static bool isCustomStoragePath(String? value) {
     if (value == null || value.isEmpty) return false;
-    return value.startsWith('avatars/') || value.startsWith('monthsary/');
+    return value.startsWith('avatars/') ||
+        value.startsWith('monthsary/') ||
+        value.startsWith('memories/') ||
+        value.startsWith('chat/');
   }
 
   /// Picks a compressed image from the device gallery or camera.
@@ -69,6 +72,44 @@ class DearlyMediaService {
     final (ext, mime) = _resolveImageType(file.path);
     final ts = DateTime.now().toUtc().millisecondsSinceEpoch;
     final path = 'monthsary/$coupleId/${entryId}_$ts.$ext';
+
+    await _client.storage.from(bucket).uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: mime, upsert: false),
+    );
+    _urlCache.remove(path);
+    return path;
+  }
+
+  Future<String> uploadMemoryPhoto({
+    required String coupleId,
+    required XFile file,
+  }) async {
+    final bytes = await file.readAsBytes();
+    _validateSize(bytes);
+    final (ext, mime) = _resolveImageType(file.path);
+    final ts = DateTime.now().toUtc().microsecondsSinceEpoch;
+    final path = 'memories/$coupleId/mem_$ts.$ext';
+
+    await _client.storage.from(bucket).uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: mime, upsert: false),
+    );
+    _urlCache.remove(path);
+    return path;
+  }
+
+  Future<String> uploadChatPhoto({
+    required String coupleId,
+    required XFile file,
+  }) async {
+    final bytes = await file.readAsBytes();
+    _validateSize(bytes);
+    final (ext, mime) = _resolveImageType(file.path);
+    final ts = DateTime.now().toUtc().microsecondsSinceEpoch;
+    final path = 'chat/$coupleId/msg_$ts.$ext';
 
     await _client.storage.from(bucket).uploadBinary(
       path,

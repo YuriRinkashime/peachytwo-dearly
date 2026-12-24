@@ -54,7 +54,7 @@
   <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
 </p>
 
-Tap any illustration for a closer look. [Read the v0.7.0 highlights](docs/releases/v0.7.0.md).
+Tap any illustration for a closer look. [Read the v0.8.0 highlights](docs/releases/v0.8.0.md).
 
 ## Install Peachytwo Dearly (Android)
 
@@ -81,7 +81,14 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v0.7.0
+### New in v0.8.0 · Shipped
+
+- **Private Partner Chat** lets you exchange texts and photo updates, reply to a specific message, react, and see when your partner has read it.
+- **Shared Couple Pet** gives you a Peach Cat, Mochi Bunny, Matcha Bear, or Lavender Puppy to raise together. Earn Peach Treats through Daily Questions, Love Notes, and Monthsary tasks. Care for your pet to unlock accessories.
+- **Memories Feed** keeps private posts in Our Memories. Choose Public to share a post with Community. Add comments, threaded replies, and reactions, or double-tap a photo to heart it.
+- **Markdown changelogs** bring headings, bold highlights, and inline code to the in-app update sheet.
+
+### Also in Dearly
 
 - **Monthsary Hub** brings the countdown, gift and appreciation links, proof photos, plans, and a shared prep list together. Turn on Monthsaries for reminders around your date.
 - **Decide Together** lets you type 2–6 choices into Quick Spin. Partner hints tell you who has swiped while keeping votes private.
@@ -119,11 +126,11 @@ Every screen, card, pill button, and surface adapts effortlessly across four han
 
 ## Architecture & Privacy
 
-Peachytwo Dearly is designed around two core engineering guarantees: **strict couple-level data isolation** at the Postgres layer and **reproducible, signed SemVer releases** delivered straight to Android devices.
+Dearly keeps partner chats, pet care, and private memories within each couple’s shared space. A memory marked **Public · Community** is visible to other couples, along with its comments and reactions.
 
 ### 1. Strict 1-Partner Pairing & Supabase RLS Isolation
 
-Multiple couples (and friends) can install the **exact same APK** pointing at the same Supabase project while remaining completely invisible to one another. Direct table inserts/deletes are revoked from client roles; pairing runs through atomic `SECURITY DEFINER` RPCs (`create_couple_space` & `pair_with_invite_code`) guarded by `enforce_single_couple_membership`, and every couple-scoped read/write enforces `couple_id = current_user_couple_id()`.
+Pairing runs through the `create_couple_space` and `pair_with_invite_code` RPCs, guarded by `enforce_single_couple_membership`. The diagram shows how row-level security separates private couple data.
 
 ```mermaid
 flowchart LR
@@ -151,7 +158,7 @@ flowchart LR
     RPC --> RLS
     RLS -- "Allow uuid-A only" --> DBA
     RLS -- "Allow uuid-B only" --> DBB
-    DBA -. "Zero cross-couple visibility" .- DBB
+    DBA -. "Private rows stay separate" .- DBB
 ```
 
 ### 2. Automated `vX.Y.Z` SemVer Release & Signed APK Auto-Update Pipeline
@@ -186,9 +193,10 @@ flowchart LR
   Choose Lite, Balanced, or High on each phone. Manage privacy and reminders in Settings, send a Boop, and close a shared chapter while keeping both accounts.
 - [x] **Phase 6 (`v0.7.0`) — Monthsary Hub, Profiles & Quick Spin** · Shipped
   Celebrate each month, personalize your profile, and enjoy more Play Together prompts and livelier High graphics.
-- [ ] **Phase 7 (`v0.8.0`) — Private Partner Chat, Shared Couple Pet & Memories Feed** · Next
+- [x] **Phase 7 (`v0.8.0`) — Private Partner Chat, Shared Couple Pet & Memories Feed** · Shipped
   Send private messages, care for a pet together, and revisit shared moments in a feed.
-- [ ] **Phase 8 (`v1.0.0`) — Public Launch**
+- [ ] **Phase 8 (`v0.9.0`) — Bucket List & Date Fund (`/goals`)** · Next
+- [ ] **Phase 9 (`v1.0.0`) — Public Launch**
   Push reminders, offline-first caching, accessibility pass, and full `v1.0.0` production release.
 
 ---

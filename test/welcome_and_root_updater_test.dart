@@ -12,6 +12,9 @@ import 'package:dearly/features/home/presentation/dashboard_providers.dart';
 import 'package:dearly/features/onboarding/data/couple_repository.dart';
 import 'package:dearly/features/onboarding/domain/couple_models.dart';
 import 'package:dearly/features/onboarding/presentation/couple_state_provider.dart';
+import 'package:dearly/features/pet/data/pet_repository.dart';
+import 'package:dearly/features/pet/domain/pet_models.dart';
+import 'package:dearly/features/pet/presentation/pet_providers.dart';
 import 'package:dearly/main.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,8 +27,7 @@ const _availableUpdate = AppUpdate(
   installed: SemVer(0, 3, 0),
   latest: SemVer(0, 3, 1),
   notes: 'Welcome intro and root auto-updater',
-  url:
-      'https://github.com/YuriRinkashime/peachytwo-dearly/releases/download/v0.3.1/dearly-v0.3.1.apk',
+  url: 'https://github.com/YuriRinkashime/peachytwo-dearly/releases/download/v0.3.1/dearly-v0.3.1.apk',
 );
 
 const _fakeUser = User(
@@ -47,6 +49,24 @@ class _FakeUpdateService extends UpdateService {
     checkCalls++;
     return onCheck();
   }
+}
+
+class _TreatRepository extends Fake implements PetRepository {
+  int awarded = 0;
+
+  @override
+  Future<int> awardTreats({
+    required int amount,
+    required String reason,
+  }) async => awarded;
+}
+
+class _OfflinePetController extends CouplePetController {
+  @override
+  Future<CouplePet?> build() async => null;
+
+  @override
+  Future<void> refresh() async {}
 }
 
 class _FakeSessionController extends CoupleSessionController {
@@ -88,19 +108,22 @@ Future<void> _pumpApp(
   required _FakeUpdateService updateService,
   User? user,
   CoupleSessionState? session,
+  PetRepository? treats,
   bool disableAnimations = false,
 }) async {
   _useCompactPhone(tester);
   if (disableAnimations) {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
-    addTearDown(
-      tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-    );
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (treats != null) ...[
+          petRepositoryProvider.overrideWithValue(treats),
+          couplePetProvider.overrideWith(_OfflinePetController.new),
+        ],
         supabaseConfiguredProvider.overrideWithValue(true),
         currentUserProvider.overrideWithValue(user),
         updateServiceProvider.overrideWithValue(updateService),
@@ -151,10 +174,7 @@ void main() {
         expect(find.text('Create Account'), findsOneWidget);
         expect(find.text('Confirm Password'), findsOneWidget);
         expect(find.byType(TextField), findsNWidgets(3));
-        expect(
-          tester.widget<Hero>(find.byType(Hero)).tag,
-          kDearlyDuoHeroTag,
-        );
+        expect(tester.widget<Hero>(find.byType(Hero)).tag, kDearlyDuoHeroTag);
 
         // Clean back button returns to /welcome
         await tester.tap(find.byTooltip('Back to Welcome'));
@@ -183,11 +203,7 @@ void main() {
       'respects disableAnimations by settling immediately on frame 1',
       (tester) async {
         final updater = _FakeUpdateService(() async => null);
-        await _pumpApp(
-          tester,
-          updateService: updater,
-          disableAnimations: true,
-        );
+        await _pumpApp(tester, updateService: updater, disableAnimations: true);
         // Single frame pump (do not advance 900ms animation timer)
         await tester.pump();
 
@@ -228,20 +244,59 @@ void main() {
       },
     );
 
-    testWidgets(
-      'logged-in paired user bypasses /welcome straight to /home',
-      (tester) async {
-        final updater = _FakeUpdateService(() async => null);
-        final pairedSession = CoupleSessionState(
+    testWidgets('logged-in paired user bypasses /welcome straight to /home', (
+      tester,
+    ) async {
+      final updater = _FakeUpdateService(() async => null);
+      final pairedSession = CoupleSessionState(
+        profile: const UserProfile(
+          id: 'user-me',
+          nickname: 'Mochi',
+          coupleId: 'couple-1',
+          onboardingCompleted: true,
+        ),
+        partnerProfile: const UserProfile(
+          id: 'user-partner',
+          nickname: 'Peachy',
+          coupleId: 'couple-1',
+          onboardingCompleted: true,
+        ),
+        couple: const CoupleSpace(
+          id: 'couple-1',
+          partnerAId: 'user-me',
+          partnerBId: 'user-partner',
+          coupleType: CoupleType.dating,
+        ),
+      );
+
+      await _pumpApp(
+        tester,
+        updateService: updater,
+        user: _fakeUser,
+        session: pairedSession,
+        disableAnimations: true,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Are you new here?'), findsNothing);
+      expect(find.text('Us Right Now'), findsOneWidget);
+      // Only root launch check ran (no duplicate check in HomeTabScreen)
+      expect(updater.checkCalls, 1);
+    });
+  });
+
+  testWidgets(
+    'Peach Treat feedback requires a positive award from the server',
+    (tester) async {
+      final repo = _TreatRepository();
+      await _pumpApp(
+        tester,
+        updateService: _FakeUpdateService(() async => null),
+        user: _fakeUser,
+        session: CoupleSessionState(
           profile: const UserProfile(
             id: 'user-me',
             nickname: 'Mochi',
-            coupleId: 'couple-1',
-            onboardingCompleted: true,
-          ),
-          partnerProfile: const UserProfile(
-            id: 'user-partner',
-            nickname: 'Peachy',
             coupleId: 'couple-1',
             onboardingCompleted: true,
           ),
@@ -251,24 +306,31 @@ void main() {
             partnerBId: 'user-partner',
             coupleType: CoupleType.dating,
           ),
-        );
-
-        await _pumpApp(
-          tester,
-          updateService: updater,
-          user: _fakeUser,
-          session: pairedSession,
-          disableAnimations: true,
-        );
+        ),
+        disableAnimations: true,
+        treats: repo,
+      );
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DearlyApp)),
+        listen: false,
+      );
+      final pet = container.read(couplePetProvider.notifier);
+      final toast = find.text('+1 Peach Treat earned 🍑');
+      await pet.awardTreats(amount: 1, reason: 'daily_question');
+      await tester.pumpAndSettle();
+      expect(toast, findsNothing);
+      repo.awarded = 1;
+      for (final reason in ['love_note', 'monthsary_task', 'daily_question']) {
+        await pet.awardTreats(amount: 1, reason: reason);
         await tester.pumpAndSettle();
-
-        expect(find.text('Are you new here?'), findsNothing);
-        expect(find.text('Us Right Now'), findsOneWidget);
-        // Only root launch check ran (no duplicate check in HomeTabScreen)
-        expect(updater.checkCalls, 1);
-      },
-    );
-  });
+        expect(toast, findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
+        expect(toast, findsNothing);
+      }
+    },
+  );
 
   group('Root-level auto-updater', () {
     testWidgets(

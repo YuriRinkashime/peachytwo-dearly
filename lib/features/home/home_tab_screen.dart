@@ -12,10 +12,15 @@ import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/cozy_motion.dart';
+import '../chat/presentation/chat_providers.dart';
+import '../chat/presentation/chat_screen.dart';
 import '../monthsary/presentation/monthsary_hub_screen.dart';
 import '../monthsary/presentation/widgets/monthsary_home_card.dart';
 import '../onboarding/domain/couple_models.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
+import '../pet/presentation/couple_pet_screen.dart';
+import '../pet/presentation/pet_providers.dart';
+import '../pet/presentation/widgets/couple_pet_home_card.dart';
 import '../settings/domain/unlink_models.dart';
 import '../settings/presentation/settings_screen.dart';
 import '../settings/presentation/unlink_couple_screen.dart';
@@ -117,6 +122,28 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     }
   }
 
+  void _openChat() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push('/chat');
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const CoupleChatScreen()));
+    }
+  }
+
+  void _openPet() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push('/pet');
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const CouplePetScreen()));
+    }
+  }
+
   void _openSettings() {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -196,6 +223,9 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                       )
                       .fadeIn(duration: 180.ms),
           ),
+          snackBarAnimationStyle: context.reduceMotion
+              ? AnimationStyle.noAnimation
+              : null,
         );
     } catch (_) {
       if (!mounted) return;
@@ -214,6 +244,8 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       ref.read(sharedListProvider.notifier).refresh(),
       ref.read(coupleNotificationsProvider.notifier).refresh(),
       ref.read(pendingUnlinkProvider.notifier).refresh(),
+      ref.read(coupleMessagesProvider.notifier).refresh(),
+      ref.read(couplePetProvider.notifier).refresh(),
     ]);
   }
 
@@ -238,6 +270,8 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
   Widget build(BuildContext context) {
     final session = ref.watch(coupleSessionProvider).asData?.value;
     final unreadCount = ref.watch(unreadNotificationCountProvider);
+    final unreadChatCount = ref.watch(unreadChatCountProvider);
+    final couplePet = ref.watch(couplePetProvider).asData?.value;
     final boopCooldownSeconds = ref.watch(boopCooldownProvider);
     final pendingUnlink = ref.watch(pendingUnlinkProvider).asData?.value;
     final statuses =
@@ -341,14 +375,40 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _BoopPartnerPill(
-                  partnerName: partnerName,
-                  sending: _sendingBoop,
-                  cooldownSeconds: boopCooldownSeconds,
-                  onTap: () => _sendBoop(partnerName),
-                ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final shortNameFits =
+                      constraints.maxWidth >= 320 &&
+                      partnerName.characters.length <= 6 &&
+                      unreadChatCount == 0 &&
+                      boopCooldownSeconds == 0 &&
+                      !_sendingBoop &&
+                      MediaQuery.textScalerOf(context).scale(15) <= 15;
+                  final compact = constraints.maxWidth < 440 && !shortNameFits;
+                  return Row(
+                    children: [
+                      Flexible(
+                        flex: compact ? 1 : 4,
+                        child: _BoopPartnerPill(
+                          compact: compact,
+                          partnerName: partnerName,
+                          sending: _sendingBoop,
+                          cooldownSeconds: boopCooldownSeconds,
+                          onTap: () => _sendBoop(partnerName),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        flex: compact ? 2 : 5,
+                        child: _ChatPartnerPill(
+                          partnerName: partnerName,
+                          unreadCount: unreadChatCount,
+                          onTap: _openChat,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 16),
               CozyEntrance(
@@ -418,6 +478,17 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   onDeleteCountdown: (id) => ref
                       .read(coupleCountdownsProvider.notifier)
                       .removeCountdown(id),
+                ),
+              ),
+              const SizedBox(height: 16),
+              CozyEntrance(
+                delayMs: 80,
+                child: CouplePetHomeCard(
+                  pet: couplePet,
+                  myUserId: myUserId,
+                  myName: myName,
+                  partnerName: partnerName,
+                  onTap: _openPet,
                 ),
               ),
               if (couple?.celebrateMonthsary == true) ...[
@@ -556,7 +627,9 @@ class _HeaderCircleButton extends StatelessWidget {
 }
 
 class _BoopPartnerPill extends StatelessWidget {
+  final bool compact;
   const _BoopPartnerPill({
+    required this.compact,
     required this.partnerName,
     required this.sending,
     required this.cooldownSeconds,
@@ -579,6 +652,11 @@ class _BoopPartnerPill extends StatelessWidget {
         : onCooldown
         ? 'Booped · ${BoopCooldownMath.formatRemaining(cooldownSeconds)}'
         : 'Boop $partnerName';
+    final shortLabel = sending
+        ? 'Sending…'
+        : onCooldown
+        ? BoopCooldownMath.formatRemaining(cooldownSeconds)
+        : 'Boop';
 
     return CozyPressScale(
       enabled: !disabled,
@@ -597,18 +675,22 @@ class _BoopPartnerPill extends StatelessWidget {
             customBorder: const StadiumBorder(),
             onTap: disabled ? null : onTap,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    onCooldown ? '💕' : '🍑',
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const SizedBox(width: 8),
+                  if (!compact || !disabled) ...[
+                    Text(
+                      onCooldown ? '💕' : '🍑',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
                   Flexible(
                     child: Text(
-                      label,
+                      compact ? shortLabel : label,
+                      semanticsLabel: label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.labelLarge?.copyWith(
@@ -620,6 +702,88 @@ class _BoopPartnerPill extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatPartnerPill extends StatelessWidget {
+  const _ChatPartnerPill({
+    required this.partnerName,
+    required this.unreadCount,
+    required this.onTap,
+  });
+
+  final String partnerName;
+  final int unreadCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+
+    return CozyPressScale(
+      child: Material(
+        color: palette.cardSurface,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: unreadCount > 0
+                ? palette.primaryDeep
+                : palette.primary.withValues(alpha: 0.55),
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.chat_bubble_rounded,
+                  size: 16,
+                  color: palette.emphasis,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Chat with $partnerName',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelLarge?.copyWith(color: palette.emphasis),
+                  ),
+                ),
+                if (unreadCount > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    constraints: const BoxConstraints(
+                      minWidth: 20,
+                      minHeight: 20,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: palette.emphasis,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      unreadCount > 9 ? '9+' : '$unreadCount',
+                      semanticsLabel: '$unreadCount unread messages',
+                      textScaler: TextScaler.noScaling,
+                      style: text.labelSmall?.copyWith(
+                        color: palette.cardSurface,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

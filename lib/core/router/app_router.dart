@@ -6,15 +6,17 @@ import '../../features/auth/presentation/auth_controller.dart';
 import '../../features/auth/presentation/auth_screen.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
+import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/decide/decide_screen.dart';
 import '../../features/goals/goals_placeholder_screen.dart';
 import '../../features/home/home_shell_screen.dart';
 import '../../features/home/home_tab_screen.dart';
-import '../../features/memories/memories_placeholder_screen.dart';
+import '../../features/memories/memories_screen.dart';
 import '../../features/monthsary/presentation/monthsary_hub_screen.dart';
 import '../../features/onboarding/presentation/couple_state_provider.dart';
 import '../../features/onboarding/presentation/onboarding_wizard_screen.dart';
 import '../../features/onboarding/presentation/pairing_screen.dart';
+import '../../features/pet/presentation/couple_pet_screen.dart';
 import '../../features/play/play_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/presentation/unlink_couple_screen.dart';
@@ -81,6 +83,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/memories',
         '/goals',
         '/monthsary',
+        '/chat',
+        '/pet',
         '/settings',
         '/settings/unlink',
       };
@@ -127,6 +131,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const MonthsaryHubScreen(),
       ),
       GoRoute(
+        path: '/chat',
+        builder: (context, state) => const CoupleChatScreen(),
+      ),
+      GoRoute(
+        path: '/pet',
+        builder: (context, state) => const CouplePetScreen(),
+      ),
+      GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
         routes: [
@@ -169,7 +181,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/memories',
-                builder: (context, state) => const MemoriesPlaceholderScreen(),
+                builder: (context, state) => const MemoriesScreen(),
               ),
             ],
           ),

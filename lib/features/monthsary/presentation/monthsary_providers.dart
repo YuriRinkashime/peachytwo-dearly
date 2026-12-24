@@ -8,6 +8,7 @@ import '../../../core/storage/dearly_media_service.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../home/presentation/dashboard_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
+import '../../pet/presentation/pet_providers.dart';
 import '../data/monthsary_repository.dart';
 import '../domain/monthsary_models.dart';
 
@@ -283,6 +284,13 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
       final saved = await repo.setTodoDone(itemId: item.id, isDone: nextDone);
       final latest = state.asData?.value ?? previous;
       state = AsyncData(_mergeAndSort(latest, saved));
+      if (nextDone) {
+        unawaited(
+          ref
+              .read(couplePetProvider.notifier)
+              .awardTreats(amount: 1, reason: 'monthsary_task'),
+        );
+      }
     } catch (_) {
       state = AsyncData(previous);
       rethrow;

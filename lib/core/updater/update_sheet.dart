@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/dearly_theme.dart';
 import '../widgets/pastel_card.dart';
+import 'changelog_markdown_view.dart';
 import 'update_service.dart';
 
 class UpdateSheet extends ConsumerStatefulWidget {
@@ -18,6 +19,9 @@ class UpdateSheet extends ConsumerStatefulWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      sheetAnimationStyle: context.reduceMotion
+          ? AnimationStyle.noAnimation
+          : null,
       backgroundColor: palette.cardSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
@@ -31,12 +35,29 @@ class UpdateSheet extends ConsumerStatefulWidget {
 }
 
 class _UpdateSheetState extends ConsumerState<UpdateSheet> {
+  final _scroll = ScrollController();
+
+  // Download progress can change every frame. Reuse the parsed view until
+  // the release notes themselves change.
+  late ChangelogMarkdownView _notes = ChangelogMarkdownView(
+    markdown: widget.update.notes,
+  );
+
+  @override
+  void didUpdateWidget(UpdateSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.update.notes != widget.update.notes) {
+      _notes = ChangelogMarkdownView(markdown: widget.update.notes);
+    }
+  }
+
   CancelToken? _download;
   double? _progress;
   String? _error;
 
   @override
   void dispose() {
+    _scroll.dispose();
     _download?.cancel();
     super.dispose();
   }
@@ -86,56 +107,69 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
       },
       child: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: CircleAvatar(
-                  radius: 26,
-                  backgroundColor: palette.surfaceSoft,
-                  foregroundColor: palette.primaryDeep,
-                  child: const Icon(Icons.favorite_rounded),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'A little update for two',
-                style: text.headlineMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: VersionPillBadge(
-                  versionLabel: 'v${update.installed} → v${update.latest}',
-                ),
-              ),
-              const SizedBox(height: 22),
-              Text('What’s new', style: text.titleMedium),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.28,
-                ),
-                child: SingleChildScrollView(
-                  primary: false,
-                  child: Text(
-                    update.notes.isEmpty
-                        ? 'A fresh version of Peachytwo Dearly is ready.'
-                        : update.notes,
-                    style: text.bodyMedium,
+              Flexible(
+                child: Scrollbar(
+                  controller: _scroll,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'A little update for two',
+                          style: text.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Center(
+                          child: VersionPillBadge(
+                            versionLabel:
+                                'v${update.installed} → v${update.latest}',
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 18,
+                              color: palette.emphasis,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'What’s new',
+                                style: text.titleMedium,
+                              ),
+                            ),
+                          ],
+                        ),
+                        Divider(height: 22, color: palette.cardBorder),
+                        _notes,
+                      ],
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 22),
+              Divider(height: 1, color: palette.cardBorder),
+              const SizedBox(height: 12),
               if (busy) ...[
                 TweenAnimationBuilder<double>(
                   tween: Tween(begin: 0, end: progress ?? 0),
-                  duration: const Duration(milliseconds: 180),
+                  duration: context.reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
                   builder: (_, value, _) => LinearProgressIndicator(
-                    value: progress == null ? null : value,
+                    value: progress == null && !context.reduceMotion
+                        ? null
+                        : value,
                     minHeight: 9,
                     borderRadius: BorderRadius.circular(12),
                     backgroundColor: palette.surfaceSoft,
@@ -155,7 +189,12 @@ class _UpdateSheetState extends ConsumerState<UpdateSheet> {
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),
-                    child: Text(_error!, style: text.bodyMedium),
+                    child: Text(
+                      _error!,
+                      style: text.bodyMedium,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 FilledButton.icon(
                   onPressed: _install,
