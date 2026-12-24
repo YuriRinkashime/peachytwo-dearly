@@ -12,19 +12,19 @@ enum GraphicsQuality {
     storageValue: 'lite',
     label: 'Lite',
     wizardTitle: 'Lite (Smooth & Battery Friendly)',
-    subtitle: 'Crisp flat pastel surfaces, minimal shadows & zero blur.',
+    subtitle: 'Flat pastels, instant transitions and no blur.',
   ),
   balanced(
     storageValue: 'balanced',
     label: 'Balanced',
     wizardTitle: 'Balanced (Recommended)',
-    subtitle: 'Soft pastel shadows and gentle motion tuned for everyday use.',
+    subtitle: 'Soft shadows, smooth fades and light taps.',
   ),
   high(
     storageValue: 'high',
-    label: 'High',
-    wizardTitle: 'High (Frosted Glass & Sparkles)',
-    subtitle: 'Luminous frosted cards, ambient glow & dreamy sparkles.',
+    label: 'High / Ultra',
+    wizardTitle: 'High / Ultra',
+    subtitle: 'Frosted cards, sparkles, spring motion and edge swipes.',
   );
 
   const GraphicsQuality({
@@ -134,6 +134,7 @@ class DevicePreferences {
     this.hasAskedNotificationPermission = false,
     this.cachedThemeId = 'strawberry_milk',
     this.dismissedDecideExplainer = false,
+    this.dismissedTips = const <String>{},
     this.boopCooldownUntilMs,
     this.pinHash,
   });
@@ -147,8 +148,14 @@ class DevicePreferences {
   final bool hasAskedNotificationPermission;
   final String cachedThemeId;
   final bool dismissedDecideExplainer;
+  final Set<String> dismissedTips;
   final int? boopCooldownUntilMs;
   final String? pinHash;
+
+  bool isTipDismissed(String tipId) {
+    if (tipId == 'decide_explainer' && dismissedDecideExplainer) return true;
+    return dismissedTips.contains(tipId);
+  }
 
   bool get hasPin => pinHash != null && pinHash!.isNotEmpty;
 
@@ -166,6 +173,7 @@ class DevicePreferences {
     bool? hasAskedNotificationPermission,
     String? cachedThemeId,
     bool? dismissedDecideExplainer,
+    Set<String>? dismissedTips,
     int? boopCooldownUntilMs,
     bool clearBoopCooldown = false,
     String? pinHash,
@@ -183,6 +191,7 @@ class DevicePreferences {
       cachedThemeId: cachedThemeId ?? this.cachedThemeId,
       dismissedDecideExplainer:
           dismissedDecideExplainer ?? this.dismissedDecideExplainer,
+      dismissedTips: dismissedTips ?? this.dismissedTips,
       boopCooldownUntilMs: clearBoopCooldown
           ? null
           : (boopCooldownUntilMs ?? this.boopCooldownUntilMs),
@@ -204,6 +213,7 @@ class DevicePreferences {
                 hasAskedNotificationPermission &&
             other.cachedThemeId == cachedThemeId &&
             other.dismissedDecideExplainer == dismissedDecideExplainer &&
+            setEquals(other.dismissedTips, dismissedTips) &&
             other.boopCooldownUntilMs == boopCooldownUntilMs &&
             other.pinHash == pinHash);
   }
@@ -219,6 +229,7 @@ class DevicePreferences {
     hasAskedNotificationPermission,
     cachedThemeId,
     dismissedDecideExplainer,
+    Object.hashAllUnordered(dismissedTips),
     boopCooldownUntilMs,
     pinHash,
   );

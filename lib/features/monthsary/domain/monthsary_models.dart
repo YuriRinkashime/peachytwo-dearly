@@ -101,6 +101,12 @@ abstract final class MonthsaryMath {
     DateTime? now,
   }) => CountdownMath.daysUntilNextAnniversary(anniversaryDate, now: now);
 
+  /// Returns ascending month numbers (`Month 1`, `Month 2`, `Month 3`...).
+  static List<int> buildMonthSelectorOrder(int highestMonth) {
+    final maxMonth = highestMonth < 1 ? 1 : highestMonth;
+    return [for (var m = 1; m <= maxMonth; m++) m];
+  }
+
   static String ordinal(int n) {
     final mod100 = n % 100;
     if (mod100 >= 11 && mod100 <= 13) return '${n}th';
@@ -204,20 +210,57 @@ abstract final class MonthsaryMath {
 }
 
 enum MonthsaryItemType {
-  giftLink(dbValue: 'gift_link', label: 'Gift Link', emoji: '🎁'),
-  proofPhoto(dbValue: 'proof_photo', label: 'Proof Photo', emoji: '📸'),
-  todo(dbValue: 'todo', label: 'To-Do', emoji: '✅'),
-  idea(dbValue: 'idea', label: 'Idea', emoji: '💡');
+  giftLink(
+    dbValue: 'gift_link',
+    label: 'Gift Link',
+    emoji: '🔗',
+    isGift: true,
+  ),
+  giftCard(
+    dbValue: 'gift_card',
+    label: 'Gift Card / Voucher',
+    emoji: '🎟️',
+    isGift: true,
+  ),
+  giftPhoto(
+    dbValue: 'gift_photo',
+    label: 'Gift Photo',
+    emoji: '🎁',
+    isGift: true,
+  ),
+  giftNote(
+    dbValue: 'gift_note',
+    label: 'Surprise Note',
+    emoji: '💌',
+    isGift: true,
+  ),
+  proofPhoto(
+    dbValue: 'proof_photo',
+    label: 'Proof Photo',
+    emoji: '📸',
+    isGift: false,
+  ),
+  todo(dbValue: 'todo', label: 'To-Do', emoji: '✅', isGift: false),
+  idea(dbValue: 'idea', label: 'Idea', emoji: '💡', isGift: false);
 
   const MonthsaryItemType({
     required this.dbValue,
     required this.label,
     required this.emoji,
+    required this.isGift,
   });
 
   final String dbValue;
   final String label;
   final String emoji;
+  final bool isGift;
+
+  static const List<MonthsaryItemType> giftTypes = [
+    giftLink,
+    giftCard,
+    giftPhoto,
+    giftNote,
+  ];
 
   static MonthsaryItemType fromDbValue(String? value) {
     for (final t in MonthsaryItemType.values) {

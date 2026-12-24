@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,7 +44,7 @@ class _PinLockGateState extends ConsumerState<PinLockGate> {
         });
       } else {
         if (ref.read(devicePreferencesProvider).hapticsEnabled) {
-          HapticFeedback.mediumImpact();
+          context.impactFeedback(strong: true);
         }
         setState(() {
           _entered = '';
@@ -168,6 +167,7 @@ class PinPadSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => PinPadSheet(mode: mode, title: title, subtitle: subtitle),
@@ -200,7 +200,7 @@ class _PinPadSheetState extends ConsumerState<PinPadSheet> {
         ref.read(devicePreferencesProvider).pinHash,
       )) {
         if (ref.read(devicePreferencesProvider).hapticsEnabled) {
-          HapticFeedback.mediumImpact();
+          context.impactFeedback(strong: true);
         }
         setState(() {
           _entered = '';
@@ -332,7 +332,7 @@ class _PinDots extends StatelessWidget {
           if (i > 0) const SizedBox(width: 14),
           AnimatedScale(
             scale: i < filledCount ? 1.16 : 1,
-            curve: Curves.easeOutBack,
+            curve: context.motionCurve,
             duration: context.reduceMotion
                 ? Duration.zero
                 : const Duration(milliseconds: 240),

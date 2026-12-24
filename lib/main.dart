@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/config/app_config.dart';
 import 'core/config/supabase_provider.dart';
+import 'core/notifications/notification_models.dart';
 import 'core/notifications/notification_providers.dart';
 import 'core/preferences/device_preferences_provider.dart';
 import 'core/router/app_router.dart';
@@ -58,6 +59,7 @@ class DearlyApp extends ConsumerStatefulWidget {
 class _DearlyAppState extends ConsumerState<DearlyApp>
     with WidgetsBindingObserver {
   Listenable? _routerListenable;
+  NotificationRouteTarget? _pendingNotificationTarget;
 
   BuildContext? _resolveRootOverlayContext() =>
       ref.read(rootNavigatorKeyProvider).currentState?.overlay?.context;
@@ -84,6 +86,7 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
     if (!mounted || _isTransientRoute()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _flushPendingNotificationRoute();
       ref
           .read(updateControllerProvider.notifier)
           .presentPendingUpdateIfReady(
@@ -91,6 +94,28 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
             isTransientRoute: _isTransientRoute,
           );
     });
+  }
+
+  void _handleNotificationPayload(String? rawPayload) {
+    final target = NotificationDeepLink.parsePayload(rawPayload);
+    if (target == null) return;
+    _pendingNotificationTarget = target;
+    _flushPendingNotificationRoute();
+  }
+
+  void _flushPendingNotificationRoute() {
+    final target = _pendingNotificationTarget;
+    if (target == null || !mounted) return;
+    final session = ref.read(coupleSessionProvider).asData?.value;
+    if (session == null || !session.isPaired) return;
+    _pendingNotificationTarget = null;
+    final router = ref.read(appRouterProvider);
+    final location = target.toLocation();
+    if (target.isShellTabRoute) {
+      router.go(location);
+    } else {
+      router.push(location);
+    }
   }
 
   @override
@@ -115,8 +140,14 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
 
   Future<void> _bootstrapNotifications() async {
     final service = ref.read(notificationServiceProvider);
-    await service.initialize();
+    await service.initialize(onNotificationTap: _handleNotificationPayload);
     if (!mounted) return;
+
+    final launchPayload = await service.getLaunchNotificationPayload();
+    if (mounted && launchPayload != null) {
+      _handleNotificationPayload(launchPayload);
+    }
+
     final prefs = ref.read(devicePreferencesProvider);
     if (prefs.notificationsEnabled) {
       await service.scheduleSweetNudges(
@@ -184,7 +215,13 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
     return MaterialApp.router(
       title: 'Peachytwo Dearly',
       debugShowCheckedModeBanner: false,
-      theme: activeTheme.toThemeData(graphicsQuality: quality),
+      theme: activeTheme.toThemeData(
+        graphicsQuality: quality,
+        hapticsEnabled: ref.watch(
+          devicePreferencesProvider.select((p) => p.hapticsEnabled),
+        ),
+      ),
+      themeAnimationDuration: Duration.zero,
       routerConfig: router,
       builder: (context, child) =>
           PinLockGate(child: child ?? const SizedBox.shrink()),

@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 enum CoupleNotificationType {
   boop(dbValue: 'boop', emoji: '🍑', label: 'Boop'),
+  chat(dbValue: 'chat', emoji: '💌', label: 'Chat'),
+  comment(dbValue: 'comment', emoji: '💬', label: 'Comment'),
   mood(dbValue: 'mood', emoji: '💭', label: 'Mood'),
   loveNote(dbValue: 'love_note', emoji: '💌', label: 'Love Note'),
   match(dbValue: 'match', emoji: '✨', label: 'Match'),
@@ -51,6 +55,7 @@ class CoupleNotification {
     required this.type,
     required this.title,
     required this.body,
+    this.payload = const {},
     this.isRead = false,
     required this.createdAt,
   });
@@ -62,10 +67,15 @@ class CoupleNotification {
   final CoupleNotificationType type;
   final String title;
   final String body;
+  final Map<String, dynamic> payload;
   final bool isRead;
   final DateTime createdAt;
 
   factory CoupleNotification.fromJson(Map<String, dynamic> json) {
+    final rawPayload = json['payload'];
+    final parsedPayload = rawPayload is Map
+        ? Map<String, dynamic>.from(rawPayload)
+        : const <String, dynamic>{};
     return CoupleNotification(
       id: json['id'] as String,
       coupleId: json['couple_id'] as String,
@@ -74,6 +84,7 @@ class CoupleNotification {
       type: CoupleNotificationType.fromDbValue(json['type'] as String?),
       title: (json['title'] as String? ?? '').trim(),
       body: (json['body'] as String? ?? '').trim(),
+      payload: parsedPayload,
       isRead: (json['is_read'] as bool?) ?? false,
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '')?.toUtc() ??
@@ -81,7 +92,7 @@ class CoupleNotification {
     );
   }
 
-  CoupleNotification copyWith({bool? isRead}) {
+  CoupleNotification copyWith({bool? isRead, Map<String, dynamic>? payload}) {
     return CoupleNotification(
       id: id,
       coupleId: coupleId,
@@ -90,9 +101,188 @@ class CoupleNotification {
       type: type,
       title: title,
       body: body,
+      payload: payload ?? this.payload,
       isRead: isRead ?? this.isRead,
       createdAt: createdAt,
     );
+  }
+}
+
+/// Structured navigation target decoded from a notification payload or row.
+@immutable
+class NotificationRouteTarget {
+  const NotificationRouteTarget({
+    required this.route,
+    this.senderName,
+    this.message,
+    this.sentAt,
+    this.postId,
+    this.commentId,
+    this.messageId,
+  });
+
+  final String route;
+  final String? senderName;
+  final String? message;
+  final String? sentAt;
+  final String? postId;
+  final String? commentId;
+  final String? messageId;
+
+  /// Whether this route lives inside the main shell tab bar (use `go`) vs
+  /// pushed on top of the root navigator (use `push`).
+  bool get isShellTabRoute =>
+      route == '/home' ||
+      route == '/decide' ||
+      route == '/play' ||
+      route == '/memories' ||
+      route == '/goals';
+
+  /// Builds a valid `go_router` location string including query parameters.
+  String toLocation() {
+    final params = <String, String>{};
+    if (route == '/boop') {
+      if (senderName != null && senderName!.trim().isNotEmpty) {
+        params['sender'] = senderName!.trim();
+      }
+      if (message != null && message!.trim().isNotEmpty) {
+        params['message'] = message!.trim();
+      }
+      if (sentAt != null && sentAt!.trim().isNotEmpty) {
+        params['sentAt'] = sentAt!.trim();
+      }
+    } else if (route == '/memories' || route == '/community') {
+      if (postId != null && postId!.trim().isNotEmpty) {
+        params['postId'] = postId!.trim();
+      }
+      if (commentId != null && commentId!.trim().isNotEmpty) {
+        params['commentId'] = commentId!.trim();
+      }
+    }
+    return Uri(
+      path: route,
+      queryParameters: params.isEmpty ? null : params,
+    ).toString();
+  }
+}
+
+/// Shared serializer & parser for Android local notification payloads and
+/// in-app Notification Inbox deep-links.
+abstract final class NotificationDeepLink {
+  static String serializePayload(CoupleNotification notification) {
+    final target = fromNotification(notification);
+    final map = <String, dynamic>{
+      'type': notification.type.dbValue,
+      'route': target?.route ?? '/home',
+      ...notification.payload,
+    };
+    if (notification.type == CoupleNotificationType.boop) {
+      map.putIfAbsent(
+        'sender_name',
+        () => _extractSenderFromTitle(notification.title),
+      );
+      map.putIfAbsent('message', () => notification.body);
+      map.putIfAbsent('sent_at', () => notification.createdAt.toIso8601String());
+    }
+    return jsonEncode(map);
+  }
+
+  static NotificationRouteTarget? fromNotification(
+    CoupleNotification notification,
+  ) {
+    final payload = notification.payload;
+    final rawRoute = (payload['route'] as String?)?.trim();
+    final route = switch (notification.type) {
+      CoupleNotificationType.boop => '/boop',
+      CoupleNotificationType.chat => '/chat',
+      CoupleNotificationType.comment =>
+        (rawRoute == '/community' || payload['visibility'] == 'public')
+            ? '/community'
+            : '/memories',
+      CoupleNotificationType.unlinkRequest => '/settings/unlink',
+      CoupleNotificationType.match => '/decide',
+      CoupleNotificationType.dailyAnswer => '/play',
+      _ => (rawRoute != null && rawRoute.startsWith('/')) ? rawRoute : null,
+    };
+    if (route == null) return null;
+
+    return NotificationRouteTarget(
+      route: route,
+      senderName:
+          (payload['sender_name'] as String?) ??
+          (notification.type == CoupleNotificationType.boop
+              ? _extractSenderFromTitle(notification.title)
+              : null),
+      message: (payload['message'] as String?) ?? notification.body,
+      sentAt:
+          (payload['sent_at'] as String?) ??
+          notification.createdAt.toIso8601String(),
+      postId: payload['post_id'] as String?,
+      commentId: payload['comment_id'] as String?,
+      messageId: payload['message_id'] as String?,
+    );
+  }
+
+  static NotificationRouteTarget? parsePayload(String? rawPayload) {
+    if (rawPayload == null || rawPayload.trim().isEmpty) return null;
+    final trimmed = rawPayload.trim();
+
+    // JSON payload (v0.9.0+)
+    if (trimmed.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          final type = CoupleNotificationType.fromDbValue(
+            map['type'] as String?,
+          );
+          var route = (map['route'] as String?)?.trim();
+          if (route == null || !route.startsWith('/')) {
+            route = switch (type) {
+              CoupleNotificationType.boop => '/boop',
+              CoupleNotificationType.chat => '/chat',
+              CoupleNotificationType.comment =>
+                map['visibility'] == 'public' ? '/community' : '/memories',
+              CoupleNotificationType.unlinkRequest => '/settings/unlink',
+              CoupleNotificationType.match => '/decide',
+              CoupleNotificationType.dailyAnswer => '/play',
+              _ => '/home',
+            };
+          }
+          return NotificationRouteTarget(
+            route: route,
+            senderName: map['sender_name'] as String?,
+            message: map['message'] as String?,
+            sentAt: map['sent_at'] as String?,
+            postId: map['post_id'] as String?,
+            commentId: map['comment_id'] as String?,
+            messageId: map['message_id'] as String?,
+          );
+        }
+      } catch (_) {
+        return null;
+      }
+    }
+
+    // Legacy string payloads
+    return switch (trimmed) {
+      'boop' => const NotificationRouteTarget(route: '/boop'),
+      'chat' => const NotificationRouteTarget(route: '/chat'),
+      'monthsary' => const NotificationRouteTarget(route: '/monthsary'),
+      'unlink_request' => const NotificationRouteTarget(
+        route: '/settings/unlink',
+      ),
+      'comment' => const NotificationRouteTarget(route: '/memories'),
+      _ => null,
+    };
+  }
+
+  static String _extractSenderFromTitle(String title) {
+    final idx = title.toLowerCase().indexOf(' booped');
+    if (idx > 0) {
+      return title.substring(0, idx).trim();
+    }
+    return 'Your partner';
   }
 }
 
@@ -152,12 +342,6 @@ abstract final class BoopCooldownMath {
   }
 
   /// Friendly compact cooldown label for the Home Boop pill.
-  ///
-  /// Examples:
-  /// - 245s -> `5m left`
-  /// - 181s -> `4m left`
-  /// - 60s -> `1m left`
-  /// - 42s -> `42s left`
   static String formatRemaining(int seconds) {
     if (seconds <= 0) return '';
     if (seconds >= 60) {

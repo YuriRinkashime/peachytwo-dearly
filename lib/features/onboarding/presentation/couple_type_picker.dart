@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -55,7 +54,7 @@ class CoupleTypePicker extends StatelessWidget {
       hint: type.subtitle,
       child: AnimatedScale(
         scale: selected ? 1.025 : 1,
-        curve: Curves.easeOutBack,
+        curve: context.motionCurve,
         duration: duration,
         child: AnimatedContainer(
           duration: duration,
@@ -83,7 +82,7 @@ class CoupleTypePicker extends StatelessWidget {
               borderRadius: radius,
               onTap: () {
                 if (selected) return;
-                HapticFeedback.selectionClick();
+                context.selectionFeedback();
                 onChanged(type);
               },
               child: Stack(
@@ -120,7 +119,7 @@ class CoupleTypePicker extends StatelessWidget {
                     end: 7,
                     child: AnimatedScale(
                       duration: duration,
-                      curve: Curves.easeOutBack,
+                      curve: context.motionCurve,
                       scale: selected ? 1 : 0,
                       child: Icon(
                         Icons.check_circle_rounded,

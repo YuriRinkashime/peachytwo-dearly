@@ -374,3 +374,179 @@ final triviaScoreProvider = Provider<TriviaScoreSummary>((ref) {
   final myUserId = ref.watch(playCurrentUserIdProvider);
   return TriviaScoreSummary.compute(items, myUserId: myUserId);
 });
+
+// -----------------------------------------------------------------------------
+// 6. "This or That" — 2-Hour Sync Drop Providers (Realtime + Anti-Peek)
+// -----------------------------------------------------------------------------
+
+class TotSessionController extends AsyncNotifier<TotSession?> {
+  @override
+  Future<TotSession?> build() async {
+    final coupleId = ref.watch(activeCoupleIdProvider);
+    final repo = ref.watch(playRepositoryProvider);
+    if (coupleId == null || repo == null) return null;
+
+    final channel = repo.subscribeToTot(
+      coupleId: coupleId,
+      onEvent: (_) {
+        unawaited(refresh());
+        unawaited(ref.read(pastTotSessionsProvider.notifier).refresh());
+      },
+    );
+    ref.onDispose(() {
+      unawaited(repo.unsubscribeChannel(channel));
+    });
+
+    return repo.getOrCreateTotSession();
+  }
+
+  Future<void> refresh() async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final repo = ref.read(playRepositoryProvider);
+    if (coupleId == null || repo == null) return;
+    state = await AsyncValue.guard(() => repo.getOrCreateTotSession());
+  }
+
+  Future<TotSession> submitAnswers(Map<String, String> answers) async {
+    final current = state.asData?.value;
+    final repo = ref.read(playRepositoryProvider);
+    if (current == null || repo == null) {
+      throw StateError('This or That pack is not ready yet.');
+    }
+
+    final updated = await repo.submitTotAnswers(
+      sessionId: current.id,
+      answers: answers,
+    );
+    state = AsyncData(updated);
+    unawaited(ref.read(pastTotSessionsProvider.notifier).refresh());
+    if (updated.isRevealed) {
+      unawaited(ref.read(couplePetProvider.notifier).refresh());
+    }
+    return updated;
+  }
+}
+
+final totSessionProvider =
+    AsyncNotifierProvider<TotSessionController, TotSession?>(
+      TotSessionController.new,
+    );
+
+class PastTotSessionsController extends AsyncNotifier<List<TotSession>> {
+  @override
+  Future<List<TotSession>> build() async {
+    final coupleId = ref.watch(activeCoupleIdProvider);
+    final repo = ref.watch(playRepositoryProvider);
+    if (coupleId == null || repo == null) return const [];
+    return _fetchArchive(repo, coupleId);
+  }
+
+  Future<List<TotSession>> _fetchArchive(
+    PlayRepository repo,
+    String coupleId,
+  ) async {
+    final all = await repo.fetchTotSessions(coupleId);
+    final currentSlot = PlayDropWindow.slotKeyFor(DateTime.now());
+    return all.where((s) => s.slotKey != currentSlot).toList();
+  }
+
+  Future<void> refresh() async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final repo = ref.read(playRepositoryProvider);
+    if (coupleId == null || repo == null) return;
+    state = await AsyncValue.guard(() => _fetchArchive(repo, coupleId));
+  }
+}
+
+final pastTotSessionsProvider =
+    AsyncNotifierProvider<PastTotSessionsController, List<TotSession>>(
+      PastTotSessionsController.new,
+    );
+
+// -----------------------------------------------------------------------------
+// 7. "Finish My Sentence" — 2-Hour Co-op Drop Providers (Realtime + Anti-Peek)
+// -----------------------------------------------------------------------------
+
+class SentenceRoundController extends AsyncNotifier<SentenceRound?> {
+  @override
+  Future<SentenceRound?> build() async {
+    final coupleId = ref.watch(activeCoupleIdProvider);
+    final repo = ref.watch(playRepositoryProvider);
+    if (coupleId == null || repo == null) return null;
+
+    final channel = repo.subscribeToSentenceRounds(
+      coupleId: coupleId,
+      onEvent: (_) {
+        unawaited(refresh());
+        unawaited(ref.read(pastSentenceRoundsProvider.notifier).refresh());
+      },
+    );
+    ref.onDispose(() {
+      unawaited(repo.unsubscribeChannel(channel));
+    });
+
+    return repo.getOrCreateSentenceRound();
+  }
+
+  Future<void> refresh() async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final repo = ref.read(playRepositoryProvider);
+    if (coupleId == null || repo == null) return;
+    state = await AsyncValue.guard(() => repo.getOrCreateSentenceRound());
+  }
+
+  Future<SentenceRound> submitAnswer(String answerText) async {
+    final current = state.asData?.value;
+    final repo = ref.read(playRepositoryProvider);
+    if (current == null || repo == null) {
+      throw StateError('Finish My Sentence round is not ready yet.');
+    }
+
+    final updated = await repo.submitSentenceAnswer(
+      roundId: current.id,
+      answerText: answerText,
+    );
+    state = AsyncData(updated);
+    unawaited(ref.read(pastSentenceRoundsProvider.notifier).refresh());
+    if (updated.isRevealed) {
+      unawaited(ref.read(couplePetProvider.notifier).refresh());
+    }
+    return updated;
+  }
+}
+
+final sentenceRoundProvider =
+    AsyncNotifierProvider<SentenceRoundController, SentenceRound?>(
+      SentenceRoundController.new,
+    );
+
+class PastSentenceRoundsController extends AsyncNotifier<List<SentenceRound>> {
+  @override
+  Future<List<SentenceRound>> build() async {
+    final coupleId = ref.watch(activeCoupleIdProvider);
+    final repo = ref.watch(playRepositoryProvider);
+    if (coupleId == null || repo == null) return const [];
+    return _fetchArchive(repo, coupleId);
+  }
+
+  Future<List<SentenceRound>> _fetchArchive(
+    PlayRepository repo,
+    String coupleId,
+  ) async {
+    final all = await repo.fetchSentenceRounds(coupleId);
+    final currentSlot = PlayDropWindow.slotKeyFor(DateTime.now());
+    return all.where((r) => r.slotKey != currentSlot).toList();
+  }
+
+  Future<void> refresh() async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final repo = ref.read(playRepositoryProvider);
+    if (coupleId == null || repo == null) return;
+    state = await AsyncValue.guard(() => _fetchArchive(repo, coupleId));
+  }
+}
+
+final pastSentenceRoundsProvider =
+    AsyncNotifierProvider<PastSentenceRoundsController, List<SentenceRound>>(
+      PastSentenceRoundsController.new,
+    );

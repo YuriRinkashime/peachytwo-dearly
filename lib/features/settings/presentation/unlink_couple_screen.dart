@@ -37,7 +37,7 @@ class _UnlinkCoupleScreenState extends ConsumerState<UnlinkCoupleScreen> {
   }
 
   Future<void> _submitRequest() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDearlyDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Send a gentle unlink request?'),
@@ -111,7 +111,7 @@ class _UnlinkCoupleScreenState extends ConsumerState<UnlinkCoupleScreen> {
   }
 
   Future<void> _confirmUnlink(UnlinkRequest request) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDearlyDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Close this chapter gently?'),

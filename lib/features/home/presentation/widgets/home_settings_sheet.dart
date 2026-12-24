@@ -34,6 +34,7 @@ class HomeSettingsSheet extends ConsumerWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => HomeSettingsSheet(

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -22,6 +23,7 @@ class MemoryPostCard extends ConsumerWidget {
     required this.reactions,
     required this.onToggleReaction,
     required this.onOpenComments,
+    this.onSendToPartner,
     this.onToggleVisibility,
     this.onDelete,
   });
@@ -33,16 +35,44 @@ class MemoryPostCard extends ConsumerWidget {
   final List<MemoryReaction> reactions;
   final ValueChanged<String> onToggleReaction;
   final VoidCallback onOpenComments;
+  final Future<void> Function(String note)? onSendToPartner;
   final VoidCallback? onToggleVisibility;
   final VoidCallback? onDelete;
 
-  Future<void> _shareMemory() async {
+  String _buildShareText() {
     final dateStr = formatShortDate(post.memoryDate);
     final caption = post.caption.trim();
-    final shareText = caption.isNotEmpty
-        ? '$caption\n\n— Shared from Peachytwo Dearly ($dateStr) 🍑💕'
-        : 'A sweet memory from $dateStr on Peachytwo Dearly 🍑💕';
-    await SharePlus.instance.share(ShareParams(text: shareText));
+    final link = post.isPublic
+        ? '\nhttps://dearly.app/community/post/${post.id}'
+        : '';
+    return caption.isNotEmpty
+        ? '$caption\n\n— Shared from Peachytwo Dearly ($dateStr) 🍑💕$link'
+        : 'A sweet memory from $dateStr on Peachytwo Dearly 🍑💕$link';
+  }
+
+  Future<void> _shareExternal() async {
+    await SharePlus.instance.share(ShareParams(text: _buildShareText()));
+  }
+
+  Future<void> _handleShareTap(BuildContext context) async {
+    if (!post.isPublic || onSendToPartner == null) {
+      await _shareExternal();
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: context.sheetMotion,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => _CommunityShareSheet(
+        post: post,
+        shareText: _buildShareText(),
+        onShareLink: _shareExternal,
+        onSendToPartner: onSendToPartner!,
+      ),
+    );
   }
 
   @override
@@ -127,7 +157,7 @@ class MemoryPostCard extends ConsumerWidget {
                           children: [
                             Icon(Icons.delete_outline_rounded, size: 18),
                             SizedBox(width: 10),
-                            Text('Delete Memory'),
+                            Text('Delete'),
                           ],
                         ),
                       ),
@@ -135,11 +165,15 @@ class MemoryPostCard extends ConsumerWidget {
                 ),
             ],
           ),
-          if (isOwner) ...[
+          if (isOwner || post.isPublic) ...[
             const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: _VisibilityPill(isPublic: post.isPublic),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (isOwner) _VisibilityPill(isPublic: post.isPublic),
+                if (post.isPublic) _CategoryBadgePill(category: post.category),
+              ],
             ),
           ],
           if (post.hasPhoto) ...[
@@ -216,13 +250,216 @@ class MemoryPostCard extends ConsumerWidget {
                 ),
               ),
               TextButton.icon(
-                onPressed: _shareMemory,
+                onPressed: () => _handleShareTap(context),
                 icon: const Icon(Icons.share_rounded, size: 18),
                 label: const Text('Share'),
               ),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CommunityShareSheet extends StatefulWidget {
+  const _CommunityShareSheet({
+    required this.post,
+    required this.shareText,
+    required this.onShareLink,
+    required this.onSendToPartner,
+  });
+
+  final MemoryPost post;
+  final String shareText;
+  final Future<void> Function() onShareLink;
+  final Future<void> Function(String note) onSendToPartner;
+
+  @override
+  State<_CommunityShareSheet> createState() => _CommunityShareSheetState();
+}
+
+class _CommunityShareSheetState extends State<_CommunityShareSheet> {
+  final _noteController = TextEditingController();
+  bool _sending = false;
+  bool _showNoteComposer = false;
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendToPartner() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      await widget.onSendToPartner(_noteController.text.trim());
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _sending = false);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Couldn’t send to partner chat right now.'),
+            ),
+          );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(22, 4, 22, 24 + bottomInset),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Share Community Post', style: text.titleLarge),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: palette.background,
+                border: Border.all(color: palette.cardBorder),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _CategoryBadgePill(category: widget.post.category),
+                  const SizedBox(height: 8),
+                  Text(
+                    widget.post.caption.trim().isEmpty
+                        ? 'Photo post'
+                        : widget.post.caption.trim(),
+                    style: text.bodyLarge,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: palette.cardBorder),
+              ),
+              tileColor: palette.surfaceSoft.withValues(alpha: 0.65),
+              leading: CircleAvatar(
+                backgroundColor: palette.cardSurface,
+                child: Icon(Icons.favorite_rounded, color: palette.primaryDeep),
+              ),
+              title: Text(
+                'Send to Partner (Private Chat)',
+                style: text.titleMedium,
+              ),
+              subtitle: const Text('Add a note before you send it.'),
+              trailing: Icon(
+                _showNoteComposer
+                    ? Icons.expand_less_rounded
+                    : Icons.chevron_right_rounded,
+                color: palette.emphasis,
+              ),
+              onTap: () =>
+                  setState(() => _showNoteComposer = !_showNoteComposer),
+            ),
+            if (_showNoteComposer) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _noteController,
+                enabled: !_sending,
+                maxLength: 200,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Add a cute note (optional)…',
+                  counterText: '',
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                onPressed: _sending ? null : _sendToPartner,
+                icon: const Icon(Icons.send_rounded, size: 18),
+                label: Text(_sending ? 'Sending…' : 'Send to Private Chat'),
+              ),
+            ],
+            const SizedBox(height: 10),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+                side: BorderSide(color: palette.cardBorder),
+              ),
+              tileColor: palette.cardSurface,
+              leading: CircleAvatar(
+                backgroundColor: palette.surfaceSoft,
+                child: Icon(Icons.link_rounded, color: palette.emphasis),
+              ),
+              title: const Text('Share Post Link'),
+              subtitle: const Text('Share externally or copy link'),
+              trailing: IconButton(
+                tooltip: 'Copy link',
+                icon: Icon(
+                  Icons.copy_rounded,
+                  size: 19,
+                  color: palette.emphasis,
+                ),
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text:
+                          'https://dearly.app/community/post/${widget.post.id}',
+                    ),
+                  );
+                  if (!context.mounted) return;
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Post link copied! 🔗')),
+                  );
+                },
+              ),
+              onTap: () async {
+                Navigator.of(context).pop();
+                await widget.onShareLink();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryBadgePill extends StatelessWidget {
+  const _CategoryBadgePill({required this.category});
+  final CommunityCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: palette.surfaceSoft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.cardBorder, width: 0.9),
+      ),
+      child: Text(
+        category.chipLabel,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: palette.textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -249,7 +486,7 @@ class _MemoryPhotoState extends State<_MemoryPhoto>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (context.reduceMotion) {
+    if (!context.ultraMotion) {
       _pop?.stop();
     } else {
       _pop ??= AnimationController(
@@ -268,7 +505,7 @@ class _MemoryPhotoState extends State<_MemoryPhoto>
 
   @override
   Widget build(BuildContext context) {
-    final pop = context.reduceMotion ? null : _pop;
+    final pop = context.ultraMotion ? _pop : null;
     return Stack(
       fit: StackFit.expand,
       children: [

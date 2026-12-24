@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,10 +9,12 @@ import '../../core/notifications/notification_models.dart';
 import '../../core/notifications/notification_providers.dart';
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/dismissible_tip_banner.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/cozy_motion.dart';
 import '../chat/presentation/chat_providers.dart';
 import '../chat/presentation/chat_screen.dart';
+import '../memories/community_screen.dart';
 import '../monthsary/presentation/monthsary_hub_screen.dart';
 import '../monthsary/presentation/widgets/monthsary_home_card.dart';
 import '../onboarding/domain/couple_models.dart';
@@ -62,7 +63,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     }
     _promptedNotificationsThisMount = true;
 
-    final allow = await showDialog<bool>(
+    final allow = await showDearlyDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Stay in the loop 💕'),
@@ -144,6 +145,17 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     }
   }
 
+  void _openCommunity() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push('/community');
+    } else {
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => const CommunityScreen()));
+    }
+  }
+
   void _openSettings() {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -176,7 +188,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       return;
     }
     if (ref.read(devicePreferencesProvider).hapticsEnabled) {
-      HapticFeedback.mediumImpact();
+      context.impactFeedback(strong: true);
     }
     setState(() => _sendingBoop = true);
     try {
@@ -211,7 +223,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
               side: BorderSide(color: p.cardBorder, width: 1.2),
             ),
             duration: const Duration(milliseconds: 1800),
-            content: context.reduceMotion
+            content: !context.ultraMotion
                 ? toast
                 : toast
                       .animate()
@@ -343,13 +355,22 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Peachytwo Dearly', style: text.headlineSmall),
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Peachytwo Dearly',
+                            style: text.headlineSmall,
+                          ),
+                        ),
                         const SizedBox(height: 2),
                         Text(
                           '$myName & $partnerName',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall,
+                          style: text.labelMedium?.copyWith(
+                            color: palette.emphasis,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
@@ -374,43 +395,100 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final shortNameFits =
-                      constraints.maxWidth >= 320 &&
-                      partnerName.characters.length <= 6 &&
-                      unreadChatCount == 0 &&
-                      boopCooldownSeconds == 0 &&
-                      !_sendingBoop &&
-                      MediaQuery.textScalerOf(context).scale(15) <= 15;
-                  final compact = constraints.maxWidth < 440 && !shortNameFits;
-                  return Row(
-                    children: [
-                      Flexible(
-                        flex: compact ? 1 : 4,
-                        child: _BoopPartnerPill(
-                          compact: compact,
-                          partnerName: partnerName,
-                          sending: _sendingBoop,
-                          cooldownSeconds: boopCooldownSeconds,
-                          onTap: () => _sendBoop(partnerName),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        flex: compact ? 2 : 5,
-                        child: _ChatPartnerPill(
-                          partnerName: partnerName,
-                          unreadCount: unreadChatCount,
-                          onTap: _openChat,
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
               const SizedBox(height: 16),
+              PastelCard(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                child: Column(
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final shortNameFits =
+                            constraints.maxWidth >= 296 &&
+                            partnerName.characters.length <= 6 &&
+                            unreadChatCount == 0 &&
+                            boopCooldownSeconds == 0 &&
+                            !_sendingBoop &&
+                            MediaQuery.textScalerOf(context).scale(15) <= 15;
+                        final compact =
+                            constraints.maxWidth < 440 && !shortNameFits;
+                        return Row(
+                          children: [
+                            Flexible(
+                              flex: compact ? 1 : 4,
+                              child: _BoopPartnerPill(
+                                compact: compact,
+                                partnerName: partnerName,
+                                sending: _sendingBoop,
+                                cooldownSeconds: boopCooldownSeconds,
+                                onTap: () => _sendBoop(partnerName),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              flex: compact ? 2 : 5,
+                              child: _ChatPartnerPill(
+                                partnerName: partnerName,
+                                unreadCount: unreadChatCount,
+                                onTap: _openChat,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    const Divider(height: 16, indent: 10, endIndent: 10),
+                    CozyPressScale(
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const StadiumBorder(),
+                        child: InkWell(
+                          customBorder: const StadiumBorder(),
+                          onTap: _openCommunity,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 14,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.public_rounded,
+                                  color: palette.emphasis,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Social Community',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.labelLarge?.copyWith(
+                                      color: palette.emphasis,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.arrow_forward_ios_rounded,
+                                  size: 13,
+                                  color: palette.emphasis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const DismissibleTipBanner(
+                tipId: 'home_us_tip',
+                margin: EdgeInsets.only(top: 12),
+                text: 'Tap your card to set a custom mood, or tap your partner’s card to react & reply in Chat 💕',
+              ),
+              const SizedBox(height: 14),
               CozyEntrance(
                 child: MoodStatusSection(
                   myName: myName,
@@ -419,11 +497,36 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   partnerAvatar: partnerAvatar,
                   myAvatarUrl: me?.avatarUrl,
                   partnerAvatarUrl: partner?.avatarUrl,
+                  partnerBio: partner?.bio,
                   myStatus: myStatus,
                   partnerStatus: partnerStatus,
                   onUpdateMyStatus: (mood, note) => ref
                       .read(coupleStatusesProvider.notifier)
                       .setMyStatus(mood: mood, statusNote: note),
+                  onReactToPartnerStatus: (status, emoji) => ref
+                      .read(coupleStatusesProvider.notifier)
+                      .reactToPartnerStatus(targetStatus: status, emoji: emoji),
+                  onReplyToPartnerNote: (replyText, quotedNote) async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref
+                        .read(coupleMessagesProvider.notifier)
+                        .sendMessage(
+                          body: replyText,
+                          quotedNoteText: quotedNote,
+                        );
+                    if (!mounted) return;
+                    messenger
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text('Sent reply to $partnerName 💌'),
+                          action: SnackBarAction(
+                            label: 'Open Chat',
+                            onPressed: _openChat,
+                          ),
+                        ),
+                      );
+                  },
                 ),
               ),
               const SizedBox(height: 16),

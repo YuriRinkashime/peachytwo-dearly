@@ -1,8 +1,9 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,7 @@ import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/photo_preview.dart';
 import '../../home/domain/dashboard_models.dart' show formatShortDate;
 import '../../../core/widgets/pastel_card.dart';
+import '../../memories/presentation/memories_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../domain/chat_models.dart';
 import 'chat_providers.dart';
@@ -89,10 +91,8 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
 
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       showDragHandle: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       builder: (context) => SafeArea(
         top: false,
         child: Padding(
@@ -146,7 +146,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
         _sending) {
       return;
     }
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() => _sending = true);
     try {
       await ref
@@ -176,7 +176,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
   }
 
   void _startReply(CoupleMessage message) {
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() => _replyingTo = message);
     _focusNode.requestFocus();
   }
@@ -187,14 +187,12 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
   }) async {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    HapticFeedback.mediumImpact();
+    context.impactFeedback(strong: true);
 
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       showDragHandle: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       builder: (context) => SafeArea(
         top: false,
         child: Padding(
@@ -738,6 +736,50 @@ class _ChatMessageBubble extends ConsumerWidget {
                             ),
                           ),
                         ],
+                        if (message.hasQuotedNote) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: palette.background.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border(
+                                left: BorderSide(
+                                  color: palette.primary,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Replied to status note',
+                                  style: text.labelSmall?.copyWith(
+                                    color: palette.emphasis,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Text(
+                                  '“${message.quotedNoteText!}”',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.bodySmall?.copyWith(
+                                    fontStyle: FontStyle.italic,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if (message.hasSharedPost) ...[
+                          _SharedPostChatCard(postId: message.sharedPostId!),
+                          if (message.hasBody) const SizedBox(height: 8),
+                        ],
                         if (message.hasPhoto) ...[
                           Container(
                             width: 250,
@@ -1036,4 +1078,108 @@ String _formatClockTime(DateTime localTime) {
   final minute = localTime.minute.toString().padLeft(2, '0');
   final suffix = localTime.hour >= 12 ? 'PM' : 'AM';
   return '$hour:$minute $suffix';
+}
+
+class _SharedPostChatCard extends ConsumerWidget {
+  const _SharedPostChatCard({required this.postId});
+
+  final String postId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final feed =
+        ref.watch(memoriesProvider).asData?.value ?? const MemoriesFeedState();
+    final post = feed.posts.where((p) => p.id == postId).firstOrNull;
+    final author = post == null ? null : feed.authorsById[post.authorId];
+    final thumbAsync = (post != null && post.hasPhoto)
+        ? ref.watch(signedMediaUrlProvider(post.photoPath))
+        : const AsyncData<String?>(null);
+    final thumbUrl = thumbAsync.asData?.value;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () {
+        final router = GoRouter.maybeOf(context);
+        if (router != null) {
+          router.push('/community?postId=$postId');
+        }
+      },
+      child: Container(
+        width: 252,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.cardSurface,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: palette.cardBorder),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.public_rounded, size: 14, color: palette.emphasis),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    post != null
+                        ? '${author?.displayName ?? 'Community'} · ${post.category.chipLabel}'
+                        : 'Shared Community Post',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelSmall?.copyWith(
+                      color: palette.emphasis,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (thumbUrl != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  thumbUrl,
+                  height: 110,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              post != null && post.caption.trim().isNotEmpty
+                  ? post.caption.trim()
+                  : 'Shared Community Post',
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodyMedium?.copyWith(color: palette.textPrimary),
+            ),
+            const Divider(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'View in Community',
+                    style: text.labelMedium?.copyWith(
+                      color: palette.emphasis,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: palette.emphasis,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

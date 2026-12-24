@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -57,11 +56,9 @@ class QuickSpinWheelModal extends StatefulWidget {
   }) {
     return showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       showDragHandle: true,
       builder: (_) =>
           QuickSpinWheelModal(initialOptions: initialOptions, random: random),
@@ -112,7 +109,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
     _animController.addListener(_onSpinTick);
     _animController.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        HapticFeedback.mediumImpact();
+        if (context.ultraMotion) context.impactFeedback(strong: true);
         setState(() => _spinning = false);
       }
     });
@@ -132,7 +129,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
 
   void _addOptionField() {
     if (_controllers.length >= QuickSpinHelper.maxOptions) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() {
       _newChoice = TextEditingController();
       _controllers.add(_newChoice!);
@@ -141,7 +138,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
 
   void _removeOptionField(int index) {
     if (_controllers.length <= QuickSpinHelper.minOptions) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     late final TextEditingController removed;
     setState(() => removed = _controllers.removeAt(index));
     // Let the outgoing TextField detach its listeners first.
@@ -149,6 +146,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
   }
 
   void _onSpinTick() {
+    if (!context.ultraMotion) return;
     if (!_spinning || _wheelOptions.isEmpty) return;
     final angle = _angleAnim?.value ?? _currentAngle;
     final sweep = (2 * math.pi) / _wheelOptions.length;
@@ -156,7 +154,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
     final idx = (norm / sweep).floor() % _wheelOptions.length;
     if (idx != _lastTickSlice) {
       _lastTickSlice = idx;
-      HapticFeedback.selectionClick();
+      context.selectionFeedback();
     }
   }
 
@@ -183,7 +181,7 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
     final fullSpins = reduceMotion ? 0 : 3;
     final targetAngle = _currentAngle + (fullSpins * 2 * math.pi) + delta;
 
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
 
     if (reduceMotion) {
       setState(() {

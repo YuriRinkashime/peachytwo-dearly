@@ -97,15 +97,20 @@ class CoupleRepository {
     required String userId,
     required String nickname,
     required String avatarUrl,
+    String? bio,
     DateTime? birthday,
+    BirthdayVisibility birthdayVisibility = BirthdayVisibility.private,
     required DearlyThemeId themeId,
   }) async {
+    final cleanBio = bio?.trim();
     final row = await _client
         .from('profiles')
         .update({
           'nickname': nickname.trim(),
           'avatar_url': avatarUrl,
+          'bio': (cleanBio == null || cleanBio.isEmpty) ? null : cleanBio,
           'birthday': birthday != null ? formatSqlDate(birthday) : null,
+          'birthday_visibility': birthdayVisibility.dbValue,
           'theme_id': themeId.id,
           'onboarding_completed': true,
         })

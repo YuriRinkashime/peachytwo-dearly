@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,20 +8,31 @@ import '../../domain/memory_models.dart';
 import '../memories_providers.dart';
 
 class MemoryCommentsSheet extends ConsumerStatefulWidget {
-  const MemoryCommentsSheet({super.key, required this.post});
+  const MemoryCommentsSheet({
+    super.key,
+    required this.post,
+    this.highlightCommentId,
+  });
 
   final MemoryPost post;
+  final String? highlightCommentId;
 
-  static Future<void> show(BuildContext context, {required MemoryPost post}) {
+  static Future<void> show(
+    BuildContext context, {
+    required MemoryPost post,
+    String? highlightCommentId,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
-      builder: (_) => MemoryCommentsSheet(post: post),
+      builder: (_) => MemoryCommentsSheet(
+        post: post,
+        highlightCommentId: highlightCommentId,
+      ),
     );
   }
 
@@ -34,8 +44,31 @@ class MemoryCommentsSheet extends ConsumerStatefulWidget {
 class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
+  final _highlightKey = GlobalKey();
   MemoryComment? _replyingTo;
   bool _sending = false;
+  bool _didScrollToHighlight = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToHighlight());
+  }
+
+  void _scrollToHighlight() {
+    if (_didScrollToHighlight || widget.highlightCommentId == null) return;
+    final ctx = _highlightKey.currentContext;
+    if (ctx != null) {
+      _didScrollToHighlight = true;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: context.reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        alignment: 0.3,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -47,7 +80,7 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
   Future<void> _send() async {
     final text = _controller.text.trim();
     if (text.isEmpty || _sending) return;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() => _sending = true);
     try {
       await ref
@@ -99,6 +132,12 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
     final text = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
+    if (!_didScrollToHighlight &&
+        widget.highlightCommentId != null &&
+        comments.any((c) => c.id == widget.highlightCommentId)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToHighlight());
+    }
+
     String authorName(String userId) {
       if (userId == myUserId) {
         return authors[userId]?.displayName ?? 'You';
@@ -146,7 +185,7 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                               Text('No comments yet', style: text.titleMedium),
                               const SizedBox(height: 4),
                               Text(
-                                'Leave a sweet note on this memory!',
+                                'Leave a sweet note on this post!',
                                 style: text.bodySmall,
                                 textAlign: TextAlign.center,
                               ),
@@ -160,13 +199,19 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                         separatorBuilder: (_, _) => const SizedBox(height: 14),
                         itemBuilder: (context, index) {
                           final thread = threads[index];
+                          final isRootHighlighted =
+                              widget.highlightCommentId == thread.root.id;
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _CommentRow(
+                                key: isRootHighlighted
+                                    ? _highlightKey
+                                    : ValueKey(thread.root.id),
                                 comment: thread.root,
                                 author: authors[thread.root.authorId],
                                 authorName: authorName(thread.root.authorId),
+                                highlighted: isRootHighlighted,
                                 canDelete: thread.root.canDelete(
                                   userId: myUserId,
                                   postAuthorId: widget.post.authorId,
@@ -203,6 +248,11 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                       ) ...[
                                         if (i > 0) const SizedBox(height: 10),
                                         _CommentRow(
+                                          key:
+                                              widget.highlightCommentId ==
+                                                  thread.replies[i].id
+                                              ? _highlightKey
+                                              : ValueKey(thread.replies[i].id),
                                           comment: thread.replies[i],
                                           author:
                                               authors[thread
@@ -212,6 +262,9 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                             thread.replies[i].authorId,
                                           ),
                                           isReply: true,
+                                          highlighted:
+                                              widget.highlightCommentId ==
+                                              thread.replies[i].id,
                                           canDelete: thread.replies[i]
                                               .canDelete(
                                                 userId: myUserId,
@@ -325,6 +378,7 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
 
 class _CommentRow extends StatelessWidget {
   const _CommentRow({
+    super.key,
     required this.comment,
     required this.author,
     required this.authorName,
@@ -332,6 +386,7 @@ class _CommentRow extends StatelessWidget {
     required this.onReply,
     required this.onDelete,
     this.isReply = false,
+    this.highlighted = false,
   });
 
   final MemoryComment comment;
@@ -341,6 +396,7 @@ class _CommentRow extends StatelessWidget {
   final VoidCallback onReply;
   final VoidCallback onDelete;
   final bool isReply;
+  final bool highlighted;
 
   @override
   Widget build(BuildContext context) {
@@ -360,11 +416,16 @@ class _CommentRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
             decoration: BoxDecoration(
-              color: isReply
+              color: highlighted
+                  ? Color.alphaBlend(palette.selectionGlow, palette.surfaceSoft)
+                  : isReply
                   ? palette.surfaceSoft.withValues(alpha: 0.48)
                   : palette.surfaceSoft.withValues(alpha: 0.72),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: palette.cardBorder),
+              border: Border.all(
+                color: highlighted ? palette.primaryDeep : palette.cardBorder,
+                width: highlighted ? 1.8 : 1.0,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

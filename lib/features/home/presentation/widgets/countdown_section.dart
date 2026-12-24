@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,9 +49,10 @@ class CountdownSection extends StatelessWidget {
   Future<void> _openAnniversaryEditor(BuildContext context) async {
     final onUpdate = onUpdateAnniversary;
     if (onUpdate == null) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _AnniversaryEditorSheet(
@@ -67,9 +67,10 @@ class CountdownSection extends StatelessWidget {
     BuildContext context, {
     CoupleCountdown? existing,
   }) async {
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _CountdownEditorSheet(
@@ -644,7 +645,7 @@ class _CountdownEditorSheetState extends State<_CountdownEditorSheet> {
                     label: Text(emoji, style: const TextStyle(fontSize: 18)),
                     selected: _iconEmoji == emoji,
                     onSelected: (_) {
-                      HapticFeedback.selectionClick();
+                      context.selectionFeedback();
                       setState(() => _iconEmoji = emoji);
                     },
                     selectedColor: palette.surfaceSoft,

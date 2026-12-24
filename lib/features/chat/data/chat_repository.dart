@@ -9,6 +9,38 @@ class ChatRepository {
 
   final SupabaseClient _client;
 
+  /// Builds the exact insert payload for `couple_messages` (exposed for testing).
+  static Map<String, dynamic> buildSendMessagePayload({
+    required String coupleId,
+    required String senderId,
+    required String body,
+    String? photoPath,
+    String? replyToId,
+    String? sharedPostId,
+    String? quotedNoteText,
+  }) {
+    final cleanPhoto = photoPath?.trim();
+    final cleanReply = replyToId?.trim();
+    final cleanShared = sharedPostId?.trim();
+    final cleanQuoted = quotedNoteText?.trim();
+    final truncatedQuoted = cleanQuoted != null && cleanQuoted.isNotEmpty
+        ? (cleanQuoted.length > CoupleMessage.maxQuotedNoteLength
+              ? cleanQuoted.substring(0, CoupleMessage.maxQuotedNoteLength)
+              : cleanQuoted)
+        : null;
+
+    return {
+      'couple_id': coupleId,
+      'sender_id': senderId,
+      'body': body.trim(),
+      if (cleanPhoto != null && cleanPhoto.isNotEmpty) 'photo_path': cleanPhoto,
+      if (cleanReply != null && cleanReply.isNotEmpty) 'reply_to_id': cleanReply,
+      if (cleanShared != null && cleanShared.isNotEmpty)
+        'shared_post_id': cleanShared,
+      'quoted_note_text': ?truncatedQuoted,
+    };
+  }
+
   Future<List<CoupleMessage>> fetchMessages(
     String coupleId, {
     int limit = 120,
@@ -28,16 +60,22 @@ class ChatRepository {
     required String body,
     String? photoPath,
     String? replyToId,
+    String? sharedPostId,
+    String? quotedNoteText,
   }) async {
     final row = await _client
         .from('couple_messages')
-        .insert({
-          'couple_id': coupleId,
-          'sender_id': senderId,
-          'body': body.trim(),
-          'photo_path': ?photoPath,
-          'reply_to_id': ?replyToId,
-        })
+        .insert(
+          buildSendMessagePayload(
+            coupleId: coupleId,
+            senderId: senderId,
+            body: body,
+            photoPath: photoPath,
+            replyToId: replyToId,
+            sharedPostId: sharedPostId,
+            quotedNoteText: quotedNoteText,
+          ),
+        )
         .select()
         .single();
     return CoupleMessage.fromJson(row);

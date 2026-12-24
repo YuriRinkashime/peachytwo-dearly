@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,7 +29,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     FocusScope.of(context).unfocus();
 
     final ok = await ref
@@ -173,9 +172,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         )
                         .animate(
                           autoPlay: !context.reduceMotion,
-                          value: context.reduceMotion
-                              ? 1
-                              : 0,
+                          value: context.reduceMotion ? 1 : 0,
                         )
                         .fadeIn(duration: 340.ms, curve: Curves.easeOutCubic)
                         .slideY(

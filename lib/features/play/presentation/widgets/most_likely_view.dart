@@ -1,4 +1,5 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -24,6 +25,7 @@ class MostLikelyView extends StatefulWidget {
     required this.onCreateCustomRound,
     required this.onSubmitVote,
     required this.onDeleteRound,
+    this.nowProvider,
   });
 
   final List<LikelyRound> rounds;
@@ -44,6 +46,7 @@ class MostLikelyView extends StatefulWidget {
   })
   onSubmitVote;
   final Future<void> Function(String roundId) onDeleteRound;
+  final DateTime Function()? nowProvider;
 
   @override
   State<MostLikelyView> createState() => _MostLikelyViewState();
@@ -52,10 +55,55 @@ class MostLikelyView extends StatefulWidget {
 class _MostLikelyViewState extends State<MostLikelyView> {
   bool _creating = false;
   final Set<String> _votingRoundIds = <String>{};
+  Timer? _cooldownTimer;
+
+  DateTime _currentTime() => (widget.nowProvider ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _syncCooldownTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant MostLikelyView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncCooldownTimer();
+  }
+
+  void _syncCooldownTimer() {
+    final remaining = likelyPresetCooldownRemaining(
+      widget.rounds,
+      now: _currentTime(),
+    );
+    if (remaining > Duration.zero && _cooldownTimer == null) {
+      _cooldownTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+        if (!mounted) return;
+        final next = likelyPresetCooldownRemaining(
+          widget.rounds,
+          now: _currentTime(),
+        );
+        if (next <= Duration.zero) {
+          _cooldownTimer?.cancel();
+          _cooldownTimer = null;
+        }
+        setState(() {});
+      });
+    } else if (remaining <= Duration.zero && _cooldownTimer != null) {
+      _cooldownTimer?.cancel();
+      _cooldownTimer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _handlePresetRound() async {
     if (_creating) return;
-    HapticFeedback.mediumImpact();
+    context.impactFeedback(strong: true);
     setState(() => _creating = true);
     try {
       await widget.onCreatePresetRound();
@@ -81,7 +129,7 @@ class _MostLikelyViewState extends State<MostLikelyView> {
     bool isNobody = false,
   }) async {
     if (_votingRoundIds.contains(roundId)) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() => _votingRoundIds.add(roundId));
     try {
       await widget.onSubmitVote(
@@ -103,12 +151,17 @@ class _MostLikelyViewState extends State<MostLikelyView> {
     final summary = LikelyAgreementSummary.fromRounds(widget.rounds);
     final openCount = countOpenLikelyRounds(widget.rounds);
     final atOpenLimit = !canCreateLikelyRound(widget.rounds);
+    final presetCooldown = likelyPresetCooldownRemaining(
+      widget.rounds,
+      now: _currentTime(),
+    );
+    final presetCoolingDown = presetCooldown > Duration.zero;
 
     return SliverList.list(
       children: [
         const PlayHowItWorksBanner(
-          text:
-              'Vote secretly — both picks unlock together once you both choose!',
+          tipId: 'play_likely_tip',
+          text: 'Vote secretly — both picks unlock together once you both choose!',
         ),
         const SizedBox(height: 8),
         PastelCard(
@@ -156,6 +209,38 @@ class _MostLikelyViewState extends State<MostLikelyView> {
                     ],
                   ),
                 ),
+              ] else if (presetCoolingDown) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: palette.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.schedule_rounded,
+                        size: 18,
+                        color: palette.emphasis,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Fresh preset drop in ${PlayDropWindow.formatCountdown(presetCooldown)} — write a Custom prompt anytime!',
+                          style: text.bodySmall?.copyWith(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               const SizedBox(height: 10),
               OverflowBar(
@@ -171,16 +256,22 @@ class _MostLikelyViewState extends State<MostLikelyView> {
                         vertical: 14,
                       ),
                     ),
-                    onPressed: (_creating || atOpenLimit)
+                    onPressed: (_creating || atOpenLimit || presetCoolingDown)
                         ? null
                         : _handlePresetRound,
                     icon: Icon(
                       _creating
                           ? Icons.hourglass_top_rounded
+                          : presetCoolingDown
+                          ? Icons.schedule_rounded
                           : Icons.auto_awesome_rounded,
                       size: 18,
                     ),
-                    label: const Text('New Round'),
+                    label: Text(
+                      presetCoolingDown
+                          ? 'In ${PlayDropWindow.formatCountdown(presetCooldown)}'
+                          : 'New Round',
+                    ),
                   ),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
@@ -598,9 +689,8 @@ class _AvatarTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.labelLarge?.copyWith(color: p.textPrimary),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: p.textPrimary),
           ),
         ],
       ),
@@ -614,11 +704,9 @@ class _CustomLikelyPromptSheet extends StatefulWidget {
   static Future<String?> show(BuildContext context) {
     return showModalBottomSheet<String>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       showDragHandle: true,
       builder: (_) => const _CustomLikelyPromptSheet(),
     );

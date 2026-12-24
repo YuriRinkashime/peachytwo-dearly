@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -113,17 +112,14 @@ class DecideMatchesView extends StatelessWidget {
           const SizedBox(height: 16),
         ],
         if (active.isNotEmpty) ...[
-          Text(
-            'Ready to Enjoy (${active.length})',
-            style: text.titleMedium,
-          ),
+          Text('Ready to Enjoy (${active.length})', style: text.titleMedium),
           const SizedBox(height: 10),
           for (final entry in active) ...[
             _MatchRowCard(
               key: ValueKey(entry.id),
               entry: entry,
               onToggleCompleted: () {
-                HapticFeedback.selectionClick();
+                context.selectionFeedback();
                 onToggleCompleted(entry.match);
               },
               onRemove: () => onRemoveMatch(entry.match),
@@ -143,7 +139,7 @@ class DecideMatchesView extends StatelessWidget {
               key: ValueKey(entry.id),
               entry: entry,
               onToggleCompleted: () {
-                HapticFeedback.selectionClick();
+                context.selectionFeedback();
                 onToggleCompleted(entry.match);
               },
               onRemove: () => onRemoveMatch(entry.match),
@@ -206,8 +202,9 @@ class _MatchRowCard extends StatelessWidget {
                   card.title,
                   style: text.titleMedium?.copyWith(
                     color: done ? palette.textSecondary : palette.textPrimary,
-                    decoration:
-                        done ? TextDecoration.lineThrough : TextDecoration.none,
+                    decoration: done
+                        ? TextDecoration.lineThrough
+                        : TextDecoration.none,
                   ),
                 ),
                 if (card.hasSubtitle) ...[

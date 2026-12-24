@@ -1,16 +1,18 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
+import '../../core/widgets/swipe_section.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import 'domain/play_models.dart';
 import 'presentation/play_providers.dart';
 import 'presentation/widgets/daily_question_view.dart';
+import 'presentation/widgets/finish_sentence_view.dart';
 import 'presentation/widgets/know_me_trivia_view.dart';
 import 'presentation/widgets/most_likely_view.dart';
+import 'presentation/widgets/this_or_that_view.dart';
 
 class PlayScreen extends ConsumerStatefulWidget {
   const PlayScreen({super.key});
@@ -20,17 +22,31 @@ class PlayScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayScreenState extends ConsumerState<PlayScreen> {
+  static const int _tabCount = 5;
+
   RefreshIndicatorStatus? _refreshStatus;
-  int _activeTab = 0; // 0 = Daily, 1 = Most Likely, 2 = Trivia
+  // 0 = Daily, 1 = This or That, 2 = Finish It, 3 = Most Likely, 4 = Trivia
+  int _activeTab = 0;
 
   Future<void> _refreshAll() async {
     await Future.wait([
       ref.read(dailyPromptProvider.notifier).refresh(),
       ref.read(coupleStreakProvider.notifier).refresh(),
       ref.read(pastDailyPromptsProvider.notifier).refresh(),
+      ref.read(totSessionProvider.notifier).refresh(),
+      ref.read(pastTotSessionsProvider.notifier).refresh(),
+      ref.read(sentenceRoundProvider.notifier).refresh(),
+      ref.read(pastSentenceRoundsProvider.notifier).refresh(),
       ref.read(likelyRoundsProvider.notifier).refresh(),
       ref.read(coupleTriviaProvider.notifier).refresh(),
     ]);
+  }
+
+  void _selectTab(int nextIndex) {
+    final clamped = nextIndex.clamp(0, _tabCount - 1);
+    if (clamped == _activeTab) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _activeTab = clamped);
   }
 
   void _showSnack(String message) {
@@ -53,6 +69,22 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     }
   }
 
+  Future<void> _handleTotSubmit(Map<String, String> answers) async {
+    try {
+      await ref.read(totSessionProvider.notifier).submitAnswers(answers);
+    } catch (_) {
+      _showSnack('Couldn’t seal your picks right now. Try again!');
+    }
+  }
+
+  Future<void> _handleSentenceSubmit(String answerText) async {
+    try {
+      await ref.read(sentenceRoundProvider.notifier).submitAnswer(answerText);
+    } catch (_) {
+      _showSnack('Couldn’t seal your ending right now. Try again!');
+    }
+  }
+
   Future<void> _handleCreateLikelyRound({String? customPrompt}) async {
     try {
       await ref
@@ -62,10 +94,16 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       final msg = error is PostgrestException
           ? error.message
           : error.toString();
-      if (msg.contains('TOO_MANY_OPEN_ROUNDS')) {
-        _showSnack(
-          'Finish your open rounds first before starting a new one!',
+      final cooldownSeconds = parseLikelyPresetCooldownSeconds(msg);
+      if (cooldownSeconds != null) {
+        final label = PlayDropWindow.formatCountdown(
+          Duration(seconds: cooldownSeconds),
         );
+        _showSnack(
+          'Fresh preset drop in $label — try a Custom prompt meanwhile!',
+        );
+      } else if (msg.contains('TOO_MANY_OPEN_ROUNDS')) {
+        _showSnack('Finish your open rounds first before starting a new one!');
       } else {
         _showSnack('Couldn’t start a new round right now.');
       }
@@ -122,7 +160,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       await ref
           .read(coupleTriviaProvider.notifier)
           .submitGuess(triviaId: triviaId, guessedIndex: guessedIndex);
-      if (mounted && _activeTab == 2) HapticFeedback.lightImpact();
+      if (mounted && _activeTab == 4) context.impactFeedback();
     } catch (_) {
       _showSnack('Couldn’t submit your guess right now.');
     }
@@ -174,50 +212,58 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       RefreshIndicatorStatus.refresh => 'Refreshing…',
       _ => 'With $partnerName',
     };
-    final header = SliverToBoxAdapter(
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Play Together', style: text.headlineSmall),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodySmall,
-                    ),
-                  ],
+          if (MediaQuery.viewInsetsOf(context).bottom == 0)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Play Together', style: text.headlineSmall),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                fit: FlexFit.loose,
-                child: _StreakFlamePill(
-                  key: ValueKey(streak.coupleId),
-                  currentStreak: liveStreak,
-                  bestStreak: streak.longestStreak,
+                const SizedBox(width: 8),
+                Flexible(
+                  fit: FlexFit.loose,
+                  child: _StreakFlamePill(
+                    key: ValueKey(streak.coupleId),
+                    currentStreak: liveStreak,
+                    bestStreak: streak.longestStreak,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 16),
-          _PlayTabs(
+          ScrollingSegments(
+            labels: const [
+              'Daily',
+              'This or That',
+              'Finish It',
+              'Most Likely',
+              'Trivia',
+            ],
             index: _activeTab,
-            onChanged: (index) => setState(() => _activeTab = index),
+            onChanged: _selectTab,
           ),
           const SizedBox(height: 18),
         ],
       ),
     );
     final slivers = <Widget>[
-      header,
       if (_activeTab == 0)
         _buildAsyncBody(
           context: context,
@@ -245,6 +291,57 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
           ),
         )
       else if (_activeTab == 1)
+        _buildAsyncBody(
+          context: context,
+          asyncValue: ref.watch(totSessionProvider),
+          loadingLabel: 'Opening your 2-hour pack…',
+          errorLabel: 'Couldn’t load This or That',
+          builder: (totSession) => SliverToBoxAdapter(
+            child: ThisOrThatView(
+              key: ValueKey(totSession?.id),
+              session: totSession,
+              pastSessions:
+                  ref.watch(pastTotSessionsProvider).asData?.value ?? const [],
+              myUserId: myUserId,
+              partnerAId: couple?.partnerAId,
+              partnerBId: couple?.partnerBId,
+              myName: myName,
+              partnerName: partnerName,
+              onSubmitAnswers: _handleTotSubmit,
+              onRefreshDrop: () =>
+                  ref.read(totSessionProvider.notifier).refresh(),
+            ),
+          ),
+        )
+      else if (_activeTab == 2)
+        _buildAsyncBody(
+          context: context,
+          asyncValue: ref.watch(sentenceRoundProvider),
+          loadingLabel: 'Fetching your sentence prompt…',
+          errorLabel: 'Couldn’t load Finish My Sentence',
+          builder: (sentenceRound) => SliverToBoxAdapter(
+            child: FinishSentenceView(
+              key: ValueKey(sentenceRound?.id),
+              currentRound: sentenceRound,
+              pastRounds:
+                  ref.watch(pastSentenceRoundsProvider).asData?.value ??
+                  const [],
+              myUserId: myUserId,
+              partnerAId: couple?.partnerAId,
+              partnerBId: couple?.partnerBId,
+              myName: myName,
+              partnerName: partnerName,
+              myAvatarEmoji: myAvatarEmoji,
+              partnerAvatarEmoji: partnerAvatarEmoji,
+              myAvatarUrl: session?.profile?.avatarUrl,
+              partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
+              onSubmitAnswer: _handleSentenceSubmit,
+              onRefreshDrop: () =>
+                  ref.read(sentenceRoundProvider.notifier).refresh(),
+            ),
+          ),
+        )
+      else if (_activeTab == 3)
         _buildAsyncBody(
           context: context,
           asyncValue: ref.watch(likelyRoundsProvider),
@@ -289,20 +386,33 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       ambient: true,
       child: SafeArea(
         bottom: false,
-        child: RefreshIndicator.noSpinner(
-          onRefresh: _refreshAll,
-          onStatusChange: (status) {
-            if (mounted) setState(() => _refreshStatus = status);
-          },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 116),
-                sliver: SliverMainAxisGroup(slivers: slivers),
+        child: Column(
+          children: [
+            header,
+            Expanded(
+              child: SwipeSection(
+                index: _activeTab,
+                length: _tabCount,
+                onChanged: _selectTab,
+                child: RefreshIndicator.noSpinner(
+                  onRefresh: _refreshAll,
+                  onStatusChange: (status) {
+                    if (mounted) setState(() => _refreshStatus = status);
+                  },
+                  child: CustomScrollView(
+                    key: PageStorageKey(_activeTab),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 116),
+                        sliver: SliverMainAxisGroup(slivers: slivers),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -361,77 +471,6 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   }
 }
 
-// Slide a painted tab by its own width without laying out the row each frame.
-class _PlayTabs extends StatelessWidget {
-  const _PlayTabs({required this.index, required this.onChanged});
-  final int index;
-  final ValueChanged<int> onChanged;
-  static const _labels = ['Daily', 'Most Likely', 'Trivia'];
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.dearlyPalette;
-    return Container(
-      decoration: ShapeDecoration(
-        color: p.surfaceSoft,
-        shape: StadiumBorder(side: BorderSide(color: p.cardBorder)),
-      ),
-      padding: const EdgeInsets.all(5),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: FractionallySizedBox(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1 / _labels.length,
-              child: AnimatedSlide(
-                offset: Offset(index.toDouble(), 0),
-                duration: context.reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 240),
-                curve: Curves.easeOutCubic,
-                child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: p.cardSurface,
-                    shape: const StadiumBorder(),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Row(
-            children: [
-              for (var i = 0; i < _labels.length; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: index == i,
-                    inMutuallyExclusiveGroup: true,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: index == i
-                            ? p.emphasis
-                            : p.textPrimary,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        animationDuration: Duration.zero,
-                        splashFactory: NoSplash.splashFactory,
-                        overlayColor: Colors.transparent,
-                      ),
-                      onPressed: () {
-                        if (index == i) return;
-                        HapticFeedback.selectionClick();
-                        onChanged(i);
-                      },
-                      child: Text(_labels[i], textAlign: TextAlign.center),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _StreakFlamePill extends StatefulWidget {
   const _StreakFlamePill({
     super.key,
@@ -473,7 +512,7 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
     super.didUpdateWidget(oldWidget);
     if (widget.currentStreak != oldWidget.currentStreak ||
         widget.bestStreak != oldWidget.bestStreak) {
-      if (!context.reduceMotion) _bounce.forward(from: 0);
+      if (context.ultraMotion) _bounce.forward(from: 0);
     }
   }
 
@@ -536,7 +575,7 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
         ],
       ),
     );
-    if (context.reduceMotion) return pill;
+    if (!context.ultraMotion) return pill;
     return ScaleTransition(
       scale: _scale,
       child: RepaintBoundary(child: pill),

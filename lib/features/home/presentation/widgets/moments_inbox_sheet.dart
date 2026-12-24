@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/notifications/notification_models.dart';
@@ -14,6 +15,7 @@ class MomentsInboxSheet extends ConsumerWidget {
     required VoidCallback onOpenUnlink,
   }) => showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: context.sheetMotion,
     isScrollControlled: true,
     showDragHandle: true,
     useRootNavigator: true,
@@ -24,6 +26,8 @@ class MomentsInboxSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final feed = ref.watch(coupleNotificationsProvider);
     final unread = ref.watch(unreadNotificationCountProvider);
+    final items = feed.asData?.value ?? const <CoupleNotification>[];
+    final readCount = items.where((n) => n.isRead).length;
     final controller = ref.read(coupleNotificationsProvider.notifier);
     final text = Theme.of(context).textTheme;
 
@@ -35,12 +39,25 @@ class MomentsInboxSheet extends ConsumerWidget {
           await controller.markAsRead(item.id);
         }
       } catch (_) {
-        // The controller updates optimistically. Reconcile after a failed write.
         await controller.refresh();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Couldn’t save read status. Please try again.'),
+            ),
+          );
+        }
+      }
+    }
+
+    Future<void> clearRead() async {
+      try {
+        await controller.clearReadNotifications();
+      } catch (_) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Couldn’t clear read notifications right now.'),
             ),
           );
         }
@@ -58,22 +75,35 @@ class MomentsInboxSheet extends ConsumerWidget {
           shrinkWrap: true,
           children: [
             Text('Little Moments Inbox', style: text.titleLarge),
-            if (unread > 0) ...[
-              Row(
+            if (unread > 0 || readCount > 0) ...[
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text('$unread unread', style: text.titleSmall),
+                  Text(
+                    unread > 0 ? '$unread unread' : 'All caught up 💕',
+                    style: unread > 0 ? text.titleSmall : text.bodySmall,
                   ),
-                  TextButton(
-                    onPressed: () => markRead(),
-                    child: const Text('Mark all read'),
-                  ),
+                  if (unread > 0)
+                    TextButton(
+                      onPressed: () => markRead(),
+                      child: const Text('Mark all read'),
+                    ),
+                  if (readCount > 0)
+                    TextButton.icon(
+                      onPressed: clearRead,
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                      label: const Text('Clear Read'),
+                    ),
                 ],
               ),
-              Text(
-                'Tap or swipe a moment to mark it as read.',
-                style: text.bodySmall,
-              ),
+              if (unread > 0)
+                Text(
+                  'Tap or swipe a moment to mark it as read.',
+                  style: text.bodySmall,
+                ),
             ] else if (feed.hasValue)
               Text('All caught up 💕', style: text.bodySmall),
             const SizedBox(height: 16),
@@ -84,7 +114,7 @@ class MomentsInboxSheet extends ConsumerWidget {
               )
             else if (!feed.hasValue)
               const Center(child: CircularProgressIndicator())
-            else if (feed.requireValue.isEmpty) ...[
+            else if (items.isEmpty) ...[
               const Text(
                 '🍑',
                 textAlign: TextAlign.center,
@@ -97,12 +127,12 @@ class MomentsInboxSheet extends ConsumerWidget {
                 textAlign: TextAlign.center,
               ),
               Text(
-                'Your partner’s boops and check-ins will appear here.',
+                'Your partner’s boops, messages, and comments will appear here.',
                 style: text.bodySmall,
                 textAlign: TextAlign.center,
               ),
             ] else
-              for (final item in feed.requireValue)
+              for (final item in items)
                 _MomentTile(
                   key: ValueKey(item.id),
                   item: item,
@@ -112,6 +142,18 @@ class MomentsInboxSheet extends ConsumerWidget {
                     if (item.type == CoupleNotificationType.unlinkRequest) {
                       Navigator.of(context).pop();
                       onOpenUnlink();
+                      return;
+                    }
+                    final target = NotificationDeepLink.fromNotification(item);
+                    final router = GoRouter.maybeOf(context);
+                    if (target != null && router != null) {
+                      Navigator.of(context).pop();
+                      final loc = target.toLocation();
+                      if (target.isShellTabRoute) {
+                        router.go(loc);
+                      } else {
+                        router.push(loc);
+                      }
                     }
                   },
                 ),

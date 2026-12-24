@@ -115,7 +115,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
 
   Future<void> _createOrRefreshSpace() async {
     if (_creatingSpace) return;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() {
       _creatingSpace = true;
       _createError = null;
@@ -143,7 +143,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final error = InviteCodeValidator.validate(code);
     setState(() => _joinError = error);
     if (error != null) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     _codeController.value = TextEditingValue(
       text: code,
       selection: TextSelection.collapsed(offset: code.length),
@@ -161,7 +161,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       return;
     }
 
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() {
       _joiningSpace = true;
       _joinError = null;

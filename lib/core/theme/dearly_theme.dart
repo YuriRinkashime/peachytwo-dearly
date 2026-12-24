@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,18 +59,30 @@ enum DearlyThemeId {
 
   ThemeData toThemeData({
     GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
-  }) => DearlyTheme.build(this, graphicsQuality: graphicsQuality);
+    bool hapticsEnabled = true,
+  }) => DearlyTheme.build(
+    this,
+    graphicsQuality: graphicsQuality,
+    hapticsEnabled: hapticsEnabled,
+  );
 }
 
 @immutable
 class DearlyGraphicsTheme extends ThemeExtension<DearlyGraphicsTheme> {
-  const DearlyGraphicsTheme({required this.quality});
+  const DearlyGraphicsTheme({
+    required this.quality,
+    this.hapticsEnabled = true,
+  });
+  final bool hapticsEnabled;
 
   final GraphicsQuality quality;
 
   @override
   DearlyGraphicsTheme copyWith({GraphicsQuality? quality}) {
-    return DearlyGraphicsTheme(quality: quality ?? this.quality);
+    return DearlyGraphicsTheme(
+      quality: quality ?? this.quality,
+      hapticsEnabled: hapticsEnabled,
+    );
   }
 
   @override
@@ -256,6 +270,45 @@ extension DearlyThemeContextX on BuildContext {
   DearlyPalette get dearlyPalette =>
       Theme.of(this).extension<DearlyPalette>() ?? DearlyPalette.strawberryMilk;
 
+  void selectionFeedback() {
+    if (!dearlyGraphicsQuality.reduceMotion && _hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
+
+  void impactFeedback({bool strong = false}) {
+    if (dearlyGraphicsQuality.reduceMotion || !_hapticsEnabled) return;
+    if (strong && ultraMotion) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.lightImpact();
+    }
+  }
+
+  bool get _hapticsEnabled =>
+      Theme.of(this).extension<DearlyGraphicsTheme>()?.hapticsEnabled ?? true;
+
+  bool get ultraMotion =>
+      dearlyGraphicsQuality == GraphicsQuality.high && !reduceMotion;
+
+  Curve get motionCurve =>
+      ultraMotion ? const DearlySpring() : Curves.easeOutCubic;
+
+  Duration get switchDuration => reduceMotion
+      ? Duration.zero
+      : Duration(milliseconds: ultraMotion ? 440 : 230);
+
+  AnimationStyle? get sheetMotion => reduceMotion
+      ? AnimationStyle.noAnimation
+      : ultraMotion
+      ? const AnimationStyle(
+          duration: Duration(milliseconds: 460),
+          reverseDuration: Duration(milliseconds: 230),
+          curve: DearlySpring(),
+          reverseCurve: Curves.easeOutCubic,
+        )
+      : null;
+
   bool get reduceMotion =>
       dearlyGraphicsQuality.reduceMotion ||
       MediaQuery.disableAnimationsOf(this);
@@ -265,10 +318,90 @@ extension DearlyThemeContextX on BuildContext {
       GraphicsQuality.balanced;
 }
 
+/// Sample the same damped spring for implicit animations and modal routes.
+class DearlySpring extends Curve {
+  const DearlySpring();
+  static final _simulation = SpringSimulation(
+    SpringDescription.withDurationAndBounce(
+      duration: const Duration(milliseconds: 420),
+      bounce: .24,
+    ),
+    0,
+    1,
+    0,
+  );
+
+  @override
+  double transformInternal(double t) => _simulation.x(t * .48);
+}
+
+class _DearlyTransitions extends PageTransitionsBuilder {
+  const _DearlyTransitions(this.quality);
+
+  // Reuse Material's built-in CupertinoPageTransitionsBuilder on Android.
+  static final _cupertino =
+      const PageTransitionsTheme().builders[TargetPlatform.iOS]!;
+  final GraphicsQuality quality;
+
+  @override
+  Duration get transitionDuration => switch (quality) {
+    GraphicsQuality.lite => Duration.zero,
+    GraphicsQuality.balanced => const Duration(milliseconds: 210),
+    GraphicsQuality.high => _cupertino.transitionDuration,
+  };
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (context.reduceMotion) return child;
+    if (context.ultraMotion) {
+      // Use the actual MaterialPageRoute controller so a cancelled edge drag
+      // restores the current go_router page, including its form state.
+      return _cupertino.buildTransitions(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
+    return FadeTransition(opacity: animation, child: child);
+  }
+}
+
+Future<T?> showDearlyDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) => showDialog<T>(
+  context: context,
+  animationStyle: context.reduceMotion
+      ? AnimationStyle.noAnimation
+      : AnimationStyle(duration: context.switchDuration),
+  builder: (context) {
+    final child = builder(context);
+    if (!context.ultraMotion) return child;
+    return ScaleTransition(
+      scale: ModalRoute.of(context)!.animation!.drive(
+        Tween(
+          begin: .91,
+          end: 1.0,
+        ).chain(CurveTween(curve: const DearlySpring())),
+      ),
+      child: child,
+    );
+  },
+);
+
 abstract final class DearlyTheme {
   static ThemeData build(
     DearlyThemeId themeId, {
     GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
+    bool hapticsEnabled = true,
   }) {
     final p = themeId.palette;
     final isDark = p.brightness == Brightness.dark;
@@ -340,6 +473,22 @@ abstract final class DearlyTheme {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: PageTransitionsTheme(
+        builders: {TargetPlatform.android: _DearlyTransitions(graphicsQuality)},
+      ),
+      splashFactory: graphicsQuality.reduceMotion
+          ? NoSplash.splashFactory
+          : null,
+      dialogTheme: DialogThemeData(
+        elevation: graphicsQuality.enableShadows ? 4 : 0,
+        shadowColor: p.shadow,
+        backgroundColor: p.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+          side: BorderSide(color: p.cardBorder, width: 1.2),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: p.cardBorder, thickness: 1),
       brightness: p.brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: p.background,
@@ -354,7 +503,10 @@ abstract final class DearlyTheme {
       ),
       extensions: [
         p,
-        DearlyGraphicsTheme(quality: graphicsQuality),
+        DearlyGraphicsTheme(
+          quality: graphicsQuality,
+          hapticsEnabled: hapticsEnabled,
+        ),
       ],
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,

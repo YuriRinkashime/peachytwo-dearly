@@ -11,6 +11,8 @@ import '../../features/decide/decide_screen.dart';
 import '../../features/goals/goals_placeholder_screen.dart';
 import '../../features/home/home_shell_screen.dart';
 import '../../features/home/home_tab_screen.dart';
+import '../../features/home/presentation/boop_received_screen.dart';
+import '../../features/memories/community_screen.dart';
 import '../../features/memories/memories_screen.dart';
 import '../../features/monthsary/presentation/monthsary_hub_screen.dart';
 import '../../features/onboarding/presentation/couple_state_provider.dart';
@@ -81,10 +83,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/decide',
         '/play',
         '/memories',
+        '/community',
         '/goals',
         '/monthsary',
         '/chat',
         '/pet',
+        '/boop',
         '/settings',
         '/settings/unlink',
       };
@@ -139,6 +143,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CouplePetScreen(),
       ),
       GoRoute(
+        path: '/community',
+        builder: (context, state) => CommunityScreen(
+          initialPostId: state.uri.queryParameters['postId'],
+          highlightCommentId: state.uri.queryParameters['commentId'],
+        ),
+      ),
+      GoRoute(
+        path: '/boop',
+        builder: (context, state) => BoopReceivedScreen(
+          senderName: state.uri.queryParameters['sender'],
+          message: state.uri.queryParameters['message'],
+          sentAtIso: state.uri.queryParameters['sentAt'],
+        ),
+      ),
+      GoRoute(
         path: '/settings',
         builder: (context, state) => const SettingsScreen(),
         routes: [
@@ -148,12 +167,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) {
-          return HomeShellScreen(navigationShell: navigationShell);
-        },
+      StatefulShellRoute(
+        builder: (_, _, shell) => shell,
+        navigatorContainerBuilder: (_, shell, branches) =>
+            HomeShellScreen(navigationShell: shell, branches: branches),
         branches: [
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/home',
@@ -162,6 +182,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/decide',
@@ -170,6 +191,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/play',
@@ -178,14 +200,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/memories',
-                builder: (context, state) => const MemoriesScreen(),
+                builder: (context, state) => MemoriesScreen(
+                  initialPostId: state.uri.queryParameters['postId'],
+                  highlightCommentId: state.uri.queryParameters['commentId'],
+                ),
               ),
             ],
           ),
           StatefulShellBranch(
+            preload: true,
             routes: [
               GoRoute(
                 path: '/goals',

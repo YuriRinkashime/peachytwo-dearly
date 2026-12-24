@@ -61,14 +61,7 @@ class GraphicsQualityPicker extends ConsumerWidget {
                             style: text.titleSmall,
                           ),
                           const SizedBox(height: 3),
-                          Text(switch (tier) {
-                            GraphicsQuality.lite =>
-                              'Flat colors, quick taps, no blur.',
-                            GraphicsQuality.balanced =>
-                              'Soft shadows and springy taps.',
-                            GraphicsQuality.high =>
-                              'Ultra Cozy · Glass, glow and drifting petals.',
-                          }, style: text.bodySmall),
+                          Text(tier.subtitle, style: text.bodySmall),
                         ],
                       ),
                     ),
@@ -119,7 +112,10 @@ class _PreviewBadge extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [p.accentGlow, p.primary]),
+                  color: p.accentGlow,
+                  gradient: context.reduceMotion
+                      ? null
+                      : LinearGradient(colors: [p.accentGlow, p.primary]),
                 ),
                 child: const SizedBox.expand(),
               ),

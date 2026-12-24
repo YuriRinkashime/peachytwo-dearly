@@ -139,7 +139,10 @@ void main() {
     tester,
   ) async {
     await _open(tester, const OnboardingWizardScreen());
-    await tester.enterText(find.byType(TextField), 'Berry');
+    await tester.enterText(
+      find.byKey(const ValueKey('onboarding-nickname')),
+      'Berry',
+    );
     await _tap(tester, 'Continue');
     for (final theme in DearlyThemeId.values) {
       await _tap(tester, theme.label);
@@ -151,6 +154,9 @@ void main() {
     await _tap(tester, 'Continue');
     // Graphics Quality step right after Theme Picker.
     expect(find.text('Balanced (Recommended)'), findsOneWidget);
+    await _tap(tester, 'Continue');
+    // Notifications & Privacy step before Story.
+    expect(find.text('Nudges & Privacy'), findsOneWidget);
     await _tap(tester, 'Continue');
     for (final type in CoupleType.values) {
       await _tap(tester, type.label);
@@ -338,12 +344,14 @@ void main() {
       final router = GoRouter(
         initialLocation: '/Home',
         routes: [
-          StatefulShellRoute.indexedStack(
-            builder: (context, state, shell) =>
-                HomeShellScreen(navigationShell: shell),
+          StatefulShellRoute(
+            builder: (_, _, shell) => shell,
+            navigatorContainerBuilder: (_, shell, branches) =>
+                HomeShellScreen(navigationShell: shell, branches: branches),
             branches: [
               for (final label in labels)
                 StatefulShellBranch(
+                  preload: true,
                   routes: [
                     GoRoute(
                       path: '/$label',
@@ -361,19 +369,39 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(storage)],
-          child: MaterialApp.router(
-            routerConfig: router,
-            theme: DearlyThemeId.midnightLavender.toThemeData(),
+          child: Consumer(
+            builder: (context, ref, _) => MaterialApp.router(
+              routerConfig: router,
+              themeAnimationDuration: Duration.zero,
+              theme: DearlyThemeId.midnightLavender.toThemeData(
+                graphicsQuality: ref.watch(graphicsQualityProvider),
+              ),
+            ),
           ),
         ),
       );
       await tester.pumpAndSettle();
+      await tester.drag(find.text('Home body'), const Offset(-260, 0));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/Decide');
+      expect(find.text('Decide body'), findsOneWidget);
+      await tester.drag(find.text('Decide body'), const Offset(260, 0));
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/Home');
       final prefs = ProviderScope.containerOf(
         tester.element(find.byType(HomeShellScreen)),
       ).read(devicePreferencesProvider.notifier);
       await prefs.setGraphicsQuality(GraphicsQuality.high);
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsOneWidget);
+      double pageStiffness() => tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!
+          .position
+          .physics
+          .spring
+          .stiffness;
+      final highStiffness = pageStiffness();
       final indicator = find.descendant(
         of: find.byType(PastelSelector),
         matching: find.byType(FractionallySizedBox),
@@ -389,6 +417,7 @@ void main() {
       await prefs.setGraphicsQuality(GraphicsQuality.lite);
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsNothing);
+      expect(pageStiffness(), greaterThan(highStiffness));
       await tester.tap(find.text('Home'));
       await tester.pump();
       expect(tester.getCenter(indicator).dx, closeTo(start, .01));

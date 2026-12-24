@@ -1,13 +1,19 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/notifications/notification_providers.dart';
+import '../../../core/preferences/device_preferences.dart';
+import '../../../core/preferences/device_preferences_provider.dart';
+import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
+import '../../settings/presentation/widgets/pin_lock_overlay.dart';
 import '../domain/couple_models.dart';
 import 'couple_state_provider.dart';
 import 'couple_type_picker.dart';
@@ -22,12 +28,18 @@ class OnboardingWizardScreen extends ConsumerStatefulWidget {
 
 class _OnboardingWizardScreenState
     extends ConsumerState<OnboardingWizardScreen> {
+  static const int _lastStep = 4;
+
   final _nicknameController = TextEditingController();
+  final _bioController = TextEditingController();
   final _scroll = ScrollController();
 
   int _step = 0;
   AvatarPreset _selectedAvatar = AvatarPreset.presets.first;
+  String? _customAvatarPath;
+  bool _uploadingAvatar = false;
   DateTime? _birthday;
+  BirthdayVisibility _birthdayVisibility = BirthdayVisibility.private;
   DearlyThemeId _selectedTheme = DearlyThemeId.strawberryMilk;
   CoupleType _selectedCoupleType = CoupleType.dating;
   DateTime? _anniversaryDate;
@@ -45,10 +57,17 @@ class _OnboardingWizardScreenState
     if (profile?.nickname != null && profile!.nickname!.isNotEmpty) {
       _nicknameController.text = profile.nickname!;
     }
-    if (profile?.avatarUrl != null) {
+    if (profile?.bio != null && profile!.bio!.isNotEmpty) {
+      _bioController.text = profile.bio!;
+    }
+    if (DearlyMediaService.isCustomStoragePath(profile?.avatarUrl)) {
+      _customAvatarPath = profile!.avatarUrl;
+    } else if (profile?.avatarUrl != null) {
       _selectedAvatar = AvatarPreset.fromStorageValue(profile!.avatarUrl);
     }
     _birthday = profile?.birthday;
+    _birthdayVisibility =
+        profile?.birthdayVisibility ?? BirthdayVisibility.private;
     _selectedTheme = ref.read(themeControllerProvider);
     _selectedCoupleType = draft.coupleType;
     _anniversaryDate = draft.anniversaryDate;
@@ -58,8 +77,46 @@ class _OnboardingWizardScreenState
   @override
   void dispose() {
     _nicknameController.dispose();
+    _bioController.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  Future<void> _uploadCustomAvatar() async {
+    if (_uploadingAvatar || _saving) return;
+    final userId =
+        ref.read(coupleSessionProvider).asData?.value.profile?.id ??
+        ref.read(currentUserProvider)?.id;
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (userId == null || media == null) {
+      setState(
+        () =>
+            _errorMessage = 'Photo upload requires an active cloud connection.',
+      );
+      return;
+    }
+    final picked = await media.pickCompressedImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _uploadingAvatar = true;
+      _errorMessage = null;
+    });
+    try {
+      final path = await media.uploadAvatar(userId: userId, file: picked);
+      if (!mounted) return;
+      setState(() {
+        _customAvatarPath = path;
+        _uploadingAvatar = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingAvatar = false;
+        _errorMessage = e is StateError
+            ? e.message
+            : 'Couldn’t upload your photo right now.';
+      });
+    }
   }
 
   Future<void> _pickBirthday() async {
@@ -92,9 +149,44 @@ class _OnboardingWizardScreenState
 
   void _selectTheme(DearlyThemeId theme) {
     if (theme == _selectedTheme) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() => _selectedTheme = theme);
     ref.read(themeControllerProvider.notifier).setTheme(theme);
+  }
+
+  Future<void> _toggleNotifications(bool enabled) async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    final service = ref.read(notificationServiceProvider);
+    final prefsNotifier = ref.read(devicePreferencesProvider.notifier);
+    if (enabled) {
+      final granted = await service.requestPermission();
+      await prefsNotifier.setNotificationsEnabled(granted);
+      await prefsNotifier.setHasAskedNotificationPermission(true);
+      if (granted) {
+        final prefs = ref.read(devicePreferencesProvider);
+        await service.scheduleSweetNudges(
+          frequency: prefs.nudgeFrequency,
+          quietStartHour: prefs.quietStartHour,
+          quietEndHour: prefs.quietEndHour,
+          enabled: true,
+        );
+      }
+    } else {
+      await prefsNotifier.setNotificationsEnabled(false);
+      await service.cancelAllNudges();
+    }
+  }
+
+  Future<void> _setupPin() async {
+    final hasPin = ref.read(devicePreferencesProvider).hasPin;
+    final newPin = await PinPadSheet.show(
+      context,
+      mode: PinPadMode.create,
+      title: hasPin ? 'Change Privacy PIN' : 'Set a 4-Digit Privacy PIN',
+      subtitle: 'Stored locally on this phone only — never synced.',
+    );
+    if (newPin == null || !mounted) return;
+    await ref.read(pinLockControllerProvider.notifier).enablePin(newPin);
   }
 
   void _nextStep() {
@@ -111,8 +203,15 @@ class _OnboardingWizardScreenState
         );
         return;
       }
+      if (_bioController.text.trim().length > UserProfile.maxBioLength) {
+        setState(
+          () => _errorMessage =
+              'Keep your bio under ${UserProfile.maxBioLength} characters.',
+        );
+        return;
+      }
     }
-    if (_step < 3) {
+    if (_step < _lastStep) {
       _showStep(_step + 1);
     } else {
       _finishSetup();
@@ -121,7 +220,7 @@ class _OnboardingWizardScreenState
 
   void _showStep(int step) {
     FocusScope.of(context).unfocus();
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() {
       _errorMessage = null;
       _step = step;
@@ -135,23 +234,25 @@ class _OnboardingWizardScreenState
 
   Future<void> _finishSetup() async {
     if (_saving) return;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() {
       _saving = true;
       _errorMessage = null;
     });
     try {
+      final bio = _bioController.text.trim();
       await ref
           .read(coupleSessionProvider.notifier)
           .completeOnboarding(
             nickname: _nicknameController.text.trim(),
-            avatarUrl: _selectedAvatar.storageValue,
+            avatarUrl: _customAvatarPath ?? _selectedAvatar.storageValue,
+            bio: bio.isEmpty ? null : bio,
             birthday: _birthday,
+            birthdayVisibility: _birthdayVisibility,
             themeId: _selectedTheme,
             coupleType: _selectedCoupleType,
             anniversaryDate: _anniversaryDate,
-            celebrateMonthsary:
-                _anniversaryDate != null && _celebrateMonthsary,
+            celebrateMonthsary: _anniversaryDate != null && _celebrateMonthsary,
           );
     } catch (_) {
       if (!mounted) return;
@@ -229,6 +330,10 @@ class _OnboardingWizardScreenState
                                     0 => _buildProfileStep(palette, text),
                                     1 => _buildThemeStep(palette, text),
                                     2 => _buildGraphicsStep(palette, text),
+                                    3 => _buildNotificationsAndPrivacyStep(
+                                      palette,
+                                      text,
+                                    ),
                                     _ => _buildCoupleStep(palette, text),
                                   },
                                 ),
@@ -291,7 +396,7 @@ class _OnboardingWizardScreenState
                                               ),
                                             )
                                           : Text(
-                                              _step < 3
+                                              _step < _lastStep
                                                   ? 'Continue'
                                                   : 'Save & Pair Up',
                                               textAlign: TextAlign.center,
@@ -321,27 +426,93 @@ class _OnboardingWizardScreenState
   }
 
   Widget _buildProfileStep(DearlyPalette palette, TextTheme text) {
+    final activeAvatarUrl = _customAvatarPath ?? _selectedAvatar.storageValue;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Tell us about you', style: text.headlineSmall),
         const SizedBox(height: 4),
         Text(
-          'Choose a nickname and a little face to go with it.',
+          'Personalize your profile upfront before pairing with your partner.',
           style: text.bodyMedium,
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            DearlyAvatar(
+              avatarUrl: activeAvatarUrl,
+              fallbackPreset: _selectedAvatar,
+              size: 62,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _uploadingAvatar || _saving
+                        ? null
+                        : _uploadCustomAvatar,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 42),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    icon: _uploadingAvatar
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add_a_photo_outlined, size: 17),
+                    label: Text(
+                      _uploadingAvatar
+                          ? 'Uploading…'
+                          : _customAvatarPath != null
+                          ? 'Change Photo'
+                          : 'Upload Photo',
+                    ),
+                  ),
+                  if (_customAvatarPath != null)
+                    TextButton(
+                      onPressed: () => setState(() => _customAvatarPath = null),
+                      child: const Text('Use Preset'),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
         TextFormField(
+          key: const ValueKey('onboarding-nickname'),
           controller: _nicknameController,
           textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.done,
+          textInputAction: TextInputAction.next,
           decoration: const InputDecoration(
             labelText: 'Nickname',
             hintText: 'e.g. Peachy, Honey, Mochi',
             prefixIcon: Icon(Icons.face_retouching_natural_rounded),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        TextFormField(
+          key: const ValueKey('onboarding-bio'),
+          controller: _bioController,
+          maxLength: UserProfile.maxBioLength,
+          minLines: 2,
+          maxLines: 3,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            labelText: 'Short bio (optional)',
+            hintText: 'Matcha lover, sunset walks & cozy nights…',
+            prefixIcon: Icon(Icons.notes_rounded),
+          ),
+        ),
+        const SizedBox(height: 12),
         _DatePickerTile(
           icon: Icons.cake_rounded,
           label: 'Birthday (optional)',
@@ -352,9 +523,40 @@ class _OnboardingWizardScreenState
           onTap: _pickBirthday,
           onClear: () => setState(() => _birthday = null),
         ),
-        const SizedBox(height: 20),
-        Text('Choose your avatar', style: text.titleMedium),
-        const SizedBox(height: 12),
+        if (_birthday != null) ...[
+          const SizedBox(height: 12),
+          Text('Birthday Visibility', style: text.titleSmall),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (final vis in BirthdayVisibility.values) ...[
+                if (vis != BirthdayVisibility.values.first)
+                  const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(vis.label),
+                    selected: _birthdayVisibility == vis,
+                    onSelected: (_) {
+                      context.selectionFeedback();
+                      setState(() => _birthdayVisibility = vis);
+                    },
+                    selectedColor: palette.surfaceSoft,
+                    side: BorderSide(
+                      color: _birthdayVisibility == vis
+                          ? palette.primary
+                          : palette.cardBorder,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+        const SizedBox(height: 18),
+        Text('Or choose a preset avatar', style: text.titleMedium),
+        const SizedBox(height: 10),
         GridView.builder(
           padding: EdgeInsets.zero,
           shrinkWrap: true,
@@ -368,13 +570,16 @@ class _OnboardingWizardScreenState
           ),
           itemBuilder: (context, index) {
             final preset = AvatarPreset.presets[index];
-            final selected = _selectedAvatar.id == preset.id;
+            final selected =
+                _customAvatarPath == null && _selectedAvatar.id == preset.id;
             return InkWell(
               borderRadius: BorderRadius.circular(20),
               onTap: () {
-                if (selected) return;
-                HapticFeedback.selectionClick();
-                setState(() => _selectedAvatar = preset);
+                context.selectionFeedback();
+                setState(() {
+                  _customAvatarPath = null;
+                  _selectedAvatar = preset;
+                });
               },
               child: AnimatedContainer(
                 duration: context.reduceMotion
@@ -469,6 +674,151 @@ class _OnboardingWizardScreenState
     );
   }
 
+  Widget _buildNotificationsAndPrivacyStep(
+    DearlyPalette palette,
+    TextTheme text,
+  ) {
+    final prefs = ref.watch(devicePreferencesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Nudges & Privacy', style: text.headlineSmall),
+        const SizedBox(height: 4),
+        Text(
+          'Configure sweet reminders and an optional 4-digit PIN lock on this phone.',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: palette.surfaceSoft.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: palette.cardBorder),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Notifications & Sweet Nudges',
+                      style: text.titleSmall,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Partner boops, chat messages & warm reminders',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Switch.adaptive(
+                value: prefs.notificationsEnabled,
+                activeThumbColor: palette.primaryDeep,
+                onChanged: _toggleNotifications,
+              ),
+            ],
+          ),
+        ),
+        if (prefs.notificationsEnabled) ...[
+          const SizedBox(height: 14),
+          Text('Sweet Nudge Pace', style: text.titleSmall),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final freq in NudgeFrequency.values) ...[
+                if (freq != NudgeFrequency.values.first)
+                  const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    showCheckmark: false,
+                    label: Text(freq.label),
+                    selected: prefs.nudgeFrequency == freq,
+                    onSelected: (_) {
+                      ref
+                          .read(devicePreferencesProvider.notifier)
+                          .setNudgeFrequency(freq);
+                    },
+                    selectedColor: palette.surfaceSoft,
+                    side: BorderSide(
+                      color: prefs.nudgeFrequency == freq
+                          ? palette.primary
+                          : palette.cardBorder,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(prefs.nudgeFrequency.subtitle, style: text.bodySmall),
+        ],
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: palette.surfaceSoft.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: palette.cardBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.lock_outline_rounded, color: palette.primaryDeep),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '4-Digit Privacy PIN (optional)',
+                          style: text.titleSmall,
+                        ),
+                        Text(
+                          prefs.hasPin
+                              ? 'PIN lock is enabled on this device 🔒'
+                              : 'Lock Dearly when returning to the app',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _setupPin,
+                      child: Text(
+                        prefs.hasPin ? 'Change PIN' : 'Set Privacy PIN',
+                      ),
+                    ),
+                  ),
+                  if (prefs.hasPin) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(pinLockControllerProvider.notifier)
+                          .removePin(),
+                      child: const Text('Remove'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildCoupleStep(DearlyPalette palette, TextTheme text) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,7 +868,7 @@ class _StepProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const steps = ['Profile', 'Theme', 'Visuals', 'Story'];
+    const steps = ['Profile', 'Theme', 'Visuals', 'Care', 'Story'];
     final p = context.dearlyPalette;
     final duration = context.reduceMotion ? Duration.zero : 320.ms;
     return Semantics(
@@ -533,44 +883,50 @@ class _StepProgressBar extends StatelessWidget {
             if (i > 0)
               AnimatedContainer(
                 duration: duration,
-                width: 14,
+                width: 10,
                 height: 4,
                 color: i <= currentStep ? p.primary : p.cardBorder,
               ),
             AnimatedContainer(
               duration: duration,
               curve: Curves.easeOutCubic,
-              width: i == currentStep ? 94 : 34,
-              height: 34,
+              width: i == currentStep ? 86 : 30,
+              height: 32,
               decoration: ShapeDecoration(
                 shape: const StadiumBorder(),
                 color: i == currentStep ? p.primary : p.surfaceSoft,
               ),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Row(
-                  children: [
-                    AnimatedScale(
-                      scale: i == currentStep ? 1.1 : .88,
-                      duration: duration,
-                      curve: Curves.easeOutBack,
-                      child: Icon(
-                        i <= currentStep
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 18,
-                        color: i == currentStep ? p.onPrimary : p.primaryDeep,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    children: [
+                      AnimatedScale(
+                        scale: i == currentStep ? 1.1 : .88,
+                        duration: duration,
+                        curve: context.motionCurve,
+                        child: Icon(
+                          i <= currentStep
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 16,
+                          color: i == currentStep ? p.onPrimary : p.primaryDeep,
+                        ),
                       ),
-                    ),
-                    if (i == currentStep) ...[
-                      const SizedBox(width: 7),
-                      Text(
-                        steps[i],
-                        style: Theme.of(context).textTheme.labelLarge
-                            ?.copyWith(color: p.onPrimary),
-                      ),
+                      if (i == currentStep) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          steps[i],
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: p.onPrimary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),

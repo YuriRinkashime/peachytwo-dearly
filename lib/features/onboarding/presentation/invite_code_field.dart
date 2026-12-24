@@ -107,7 +107,7 @@ class _InviteCodeFieldState extends State<InviteCodeField> {
                     }),
                   ],
                   onChanged: (value) {
-                    HapticFeedback.selectionClick();
+                    context.selectionFeedback();
                     widget.onChanged();
                   },
                   onSubmitted: (_) => widget.onSubmitted(),

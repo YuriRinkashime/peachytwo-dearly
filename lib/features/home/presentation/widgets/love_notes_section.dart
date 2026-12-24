@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +28,7 @@ class LoveNotesSection extends StatelessWidget {
   Future<void> _openComposer(BuildContext context) async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _LoveNoteComposerSheet(
@@ -123,7 +123,7 @@ class LoveNotesSection extends StatelessWidget {
                       onToggleHeart: isMine
                           ? null
                           : () {
-                              HapticFeedback.lightImpact();
+                              context.impactFeedback();
                               onToggleHeart(note);
                             },
                       onDelete: isMine ? () => onDeleteNote(note.id) : null,
@@ -240,7 +240,7 @@ class _StickyNoteCard extends StatelessWidget {
                         foregroundColor: palette.emphasis,
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
-                      icon: note.isHearted && !context.reduceMotion
+                      icon: note.isHearted && context.ultraMotion
                           ? heart.animate().scaleXY(
                               begin: .35,
                               end: 1,
@@ -387,7 +387,7 @@ class _LoveNoteComposerSheetState extends State<_LoveNoteComposerSheet> {
                 for (final tint in LoveNoteTint.values) ...[
                   GestureDetector(
                     onTap: () {
-                      HapticFeedback.selectionClick();
+                      context.selectionFeedback();
                       setState(() => _selectedTint = tint);
                     },
                     child: Container(

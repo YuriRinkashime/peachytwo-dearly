@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,7 +112,7 @@ class _SharedListSectionState extends State<SharedListSection> {
                   label: const Text('All'),
                   selected: _selectedFilter == null,
                   onSelected: (_) {
-                    HapticFeedback.selectionClick();
+                    context.selectionFeedback();
                     setState(() => _selectedFilter = null);
                   },
                   selectedColor: palette.surfaceSoft,
@@ -130,7 +129,7 @@ class _SharedListSectionState extends State<SharedListSection> {
                     label: Text('${category.emoji} ${category.label}'),
                     selected: _selectedFilter == category,
                     onSelected: (_) {
-                      HapticFeedback.selectionClick();
+                      context.selectionFeedback();
                       setState(() => _selectedFilter = category);
                     },
                     selectedColor: palette.surfaceSoft,
@@ -213,11 +212,11 @@ class _SharedListSectionState extends State<SharedListSection> {
                     child: _QuickListRow(
                       item: item,
                       onToggle: () {
-                        HapticFeedback.selectionClick();
+                        context.selectionFeedback();
                         widget.onToggleItem(item);
                       },
                       onDelete: () {
-                        HapticFeedback.lightImpact();
+                        context.impactFeedback();
                         return widget.onDeleteItem(item.id);
                       },
                     ),
@@ -311,7 +310,7 @@ class _QuickListRow extends StatelessWidget {
                                 begin: .4,
                                 end: 1,
                                 duration: duration,
-                                curve: Curves.easeOutBack,
+                                curve: context.motionCurve,
                               ),
                   ),
                 ),

@@ -17,7 +17,7 @@ enum MemoryVisibility {
   public(
     dbValue: 'public',
     label: 'Public',
-    subtitle: 'Shared warmly on the Community feed',
+    subtitle: 'Shared warmly on the Social Community feed',
   );
 
   const MemoryVisibility({
@@ -34,6 +34,42 @@ enum MemoryVisibility {
     if (value == 'public') return MemoryVisibility.public;
     return MemoryVisibility.private;
   }
+}
+
+/// Community-only post category (never applied to private Our Memories).
+enum CommunityCategory {
+  moments(dbValue: 'moments', label: 'Moments', emoji: '✨'),
+  dates(dbValue: 'dates', label: 'Dates', emoji: '🍓'),
+  longDistance(dbValue: 'long_distance', label: 'Long-Distance', emoji: '✈️'),
+  milestones(dbValue: 'milestones', label: 'Milestones', emoji: '🎉'),
+  funny(dbValue: 'funny', label: 'Funny', emoji: '😂');
+
+  const CommunityCategory({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+  });
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+
+  String get chipLabel => '$emoji $label';
+
+  static CommunityCategory fromDbValue(String? value) {
+    for (final c in CommunityCategory.values) {
+      if (c.dbValue == value) return c;
+    }
+    return CommunityCategory.moments;
+  }
+}
+
+enum CommunitySort {
+  latest(label: 'Latest'),
+  mostLoved(label: 'Most Loved');
+
+  const CommunitySort({required this.label});
+  final String label;
 }
 
 @immutable
@@ -71,6 +107,7 @@ class MemoryPost {
     required this.caption,
     this.photoPath,
     required this.visibility,
+    this.category = CommunityCategory.moments,
     required this.memoryDate,
     required this.createdAt,
   });
@@ -84,15 +121,18 @@ class MemoryPost {
   final String caption;
   final String? photoPath;
   final MemoryVisibility visibility;
+  final CommunityCategory category;
   final DateTime memoryDate;
   final DateTime createdAt;
 
   bool get isPublic => visibility == MemoryVisibility.public;
+  bool get isPrivate => visibility == MemoryVisibility.private;
   bool get hasPhoto => photoPath != null && photoPath!.trim().isNotEmpty;
   bool isOwnedBy(String? userId) => userId != null && userId == authorId;
 
   static bool isValidDraft({required String caption, String? photoPath}) {
-    final hasText = caption.trim().isNotEmpty && caption.length <= maxCaptionLength;
+    final hasText =
+        caption.trim().isNotEmpty && caption.length <= maxCaptionLength;
     final hasImage = photoPath != null && photoPath.trim().isNotEmpty;
     if (caption.length > maxCaptionLength) return false;
     return hasText || hasImage;
@@ -111,6 +151,7 @@ class MemoryPost {
       caption: (json['caption'] as String?) ?? '',
       photoPath: json['photo_path'] as String?,
       visibility: MemoryVisibility.fromDbValue(json['visibility'] as String?),
+      category: CommunityCategory.fromDbValue(json['category'] as String?),
       memoryDate: parsedDate ?? created.toLocal(),
       createdAt: created,
     );
@@ -120,6 +161,7 @@ class MemoryPost {
     String? caption,
     String? photoPath,
     MemoryVisibility? visibility,
+    CommunityCategory? category,
     DateTime? memoryDate,
   }) {
     return MemoryPost(
@@ -129,6 +171,7 @@ class MemoryPost {
       caption: caption ?? this.caption,
       photoPath: photoPath ?? this.photoPath,
       visibility: visibility ?? this.visibility,
+      category: category ?? this.category,
       memoryDate: memoryDate ?? this.memoryDate,
       createdAt: createdAt,
     );
@@ -214,22 +257,62 @@ class MemoryCommentThread {
   final List<MemoryComment> replies;
 }
 
-/// Pure helpers for visibility filtering, reaction aggregation, and nested
-/// comment threading.
+/// Pure helpers for strict Private vs Community filtering, Community sorting,
+/// reaction aggregation, and nested comment threading.
 abstract final class MemoryFeedLogic {
+  /// Returns ONLY `visibility == private` posts belonging to [coupleId].
+  static List<MemoryPost> filterPrivateMemories({
+    required List<MemoryPost> posts,
+    required String? coupleId,
+  }) {
+    if (coupleId == null) return const [];
+    final filtered = posts
+        .where((p) => p.coupleId == coupleId && p.isPrivate)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return filtered;
+  }
+
+  /// Returns ONLY `visibility == public` posts, optionally filtered by
+  /// [category] (`null` = All) and sorted by [sort].
+  static List<MemoryPost> filterCommunityPosts({
+    required List<MemoryPost> posts,
+    CommunityCategory? category,
+    CommunitySort sort = CommunitySort.latest,
+    Map<String, List<MemoryReaction>> reactionsByPost = const {},
+  }) {
+    final filtered = posts.where((p) {
+      if (!p.isPublic) return false;
+      if (category != null && p.category != category) return false;
+      return true;
+    }).toList();
+
+    switch (sort) {
+      case CommunitySort.latest:
+        filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      case CommunitySort.mostLoved:
+        filtered.sort((a, b) {
+          final countA = reactionsByPost[a.id]?.length ?? 0;
+          final countB = reactionsByPost[b.id]?.length ?? 0;
+          if (countA != countB) return countB.compareTo(countA);
+          return b.createdAt.compareTo(a.createdAt);
+        });
+    }
+    return filtered;
+  }
+
   static List<MemoryPost> filterForTab({
     required List<MemoryPost> posts,
     required MemoryFeedTab tab,
     required String? coupleId,
   }) {
-    final filtered = switch (tab) {
-      MemoryFeedTab.ourMemories => posts
-          .where((p) => coupleId != null && p.coupleId == coupleId)
-          .toList(),
-      MemoryFeedTab.community => posts.where((p) => p.isPublic).toList(),
+    return switch (tab) {
+      MemoryFeedTab.ourMemories => filterPrivateMemories(
+        posts: posts,
+        coupleId: coupleId,
+      ),
+      MemoryFeedTab.community => filterCommunityPosts(posts: posts),
     };
-    filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return filtered;
   }
 
   /// Organizes flat comments into chronological top-level threads with nested

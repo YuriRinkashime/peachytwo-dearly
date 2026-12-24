@@ -208,6 +208,9 @@ void main() {
       expect(find.byType(AmbientPetals), findsOneWidget);
       expect(find.byIcon(Icons.card_giftcard_rounded), findsOneWidget);
       expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
+      await tester.drag(find.text('Gifts & Surprises'), const Offset(-170, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 650));
       expect(find.byTooltip('Delete photo'), findsOneWidget);
       expect(find.text('Proof Photo'), findsOneWidget);
       expect(tester.takeException(), isNull);

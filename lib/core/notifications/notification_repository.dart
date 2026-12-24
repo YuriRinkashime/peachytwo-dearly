@@ -33,6 +33,13 @@ class NotificationRepository {
         .eq('is_read', false);
   }
 
+  Future<int> clearReadNotifications() async {
+    final raw = await _client.rpc<Object?>('clear_read_notifications');
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return 0;
+  }
+
   Future<BoopSendResult> sendPartnerBoop({String? message}) async {
     final raw = await _client.rpc<Object?>(
       'send_partner_boop',
@@ -54,6 +61,7 @@ class NotificationRepository {
     required String userId,
     required void Function(CoupleNotification notification) onInsert,
     required void Function(CoupleNotification notification) onUpdate,
+    void Function(String deletedId)? onDelete,
   }) {
     final channel = _client.channel('couple-notifications-$userId');
     channel
@@ -84,6 +92,17 @@ class NotificationRepository {
           callback: (payload) {
             if (payload.newRecord.isNotEmpty) {
               onUpdate(CoupleNotification.fromJson(payload.newRecord));
+            }
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.delete,
+          schema: 'public',
+          table: 'couple_notifications',
+          callback: (payload) {
+            final oldId = payload.oldRecord['id'] as String?;
+            if (oldId != null) {
+              onDelete?.call(oldId);
             }
           },
         )

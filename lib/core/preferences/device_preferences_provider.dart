@@ -25,6 +25,7 @@ abstract final class DevicePreferenceKeys {
       'dearly.has_asked_notification_permission';
   static const cachedThemeId = 'dearly.cached_theme_id';
   static const dismissedDecideExplainer = 'dearly.dismissed_decide_explainer';
+  static const dismissedTips = 'dearly.dismissed_tips';
   static const boopCooldownUntilMs = 'dearly.boop_cooldown_until_ms';
   static const privacyPinHash = 'dearly.privacy_pin_hash';
 }
@@ -76,7 +77,8 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
           .clamp(0, 23),
       quietEndHour: (prefs.getInt(DevicePreferenceKeys.quietEndHour) ?? 8)
           .clamp(0, 23),
-      hapticsEnabled: prefs.getBool(DevicePreferenceKeys.hapticsEnabled) ?? true,
+      hapticsEnabled:
+          prefs.getBool(DevicePreferenceKeys.hapticsEnabled) ?? true,
       notificationsEnabled:
           prefs.getBool(DevicePreferenceKeys.notificationsEnabled) ?? true,
       hasAskedNotificationPermission:
@@ -87,6 +89,10 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
           'strawberry_milk',
       dismissedDecideExplainer:
           prefs.getBool(DevicePreferenceKeys.dismissedDecideExplainer) ?? false,
+      dismissedTips: Set<String>.unmodifiable(
+        prefs.getStringList(DevicePreferenceKeys.dismissedTips) ??
+            const <String>[],
+      ),
       boopCooldownUntilMs: prefs.getInt(
         DevicePreferenceKeys.boopCooldownUntilMs,
       ),
@@ -154,12 +160,55 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
   }
 
   Future<void> setDismissedDecideExplainer(bool dismissed) async {
-    state = state.copyWith(dismissedDecideExplainer: dismissed);
+    final nextTips = Set<String>.from(state.dismissedTips);
+    if (dismissed) {
+      nextTips.add('decide_explainer');
+    } else {
+      nextTips.remove('decide_explainer');
+    }
+    state = state.copyWith(
+      dismissedDecideExplainer: dismissed,
+      dismissedTips: Set<String>.unmodifiable(nextTips),
+    );
     final prefs = await _ensurePrefs();
     await prefs?.setBool(
       DevicePreferenceKeys.dismissedDecideExplainer,
       dismissed,
     );
+    await prefs?.setStringList(
+      DevicePreferenceKeys.dismissedTips,
+      nextTips.toList(),
+    );
+  }
+
+  Future<void> dismissTip(String tipId) async {
+    if (state.isTipDismissed(tipId)) return;
+    final nextTips = Set<String>.from(state.dismissedTips)..add(tipId);
+    final isDecide = tipId == 'decide_explainer';
+    state = state.copyWith(
+      dismissedTips: Set<String>.unmodifiable(nextTips),
+      dismissedDecideExplainer: isDecide
+          ? true
+          : state.dismissedDecideExplainer,
+    );
+    final prefs = await _ensurePrefs();
+    await prefs?.setStringList(
+      DevicePreferenceKeys.dismissedTips,
+      nextTips.toList(),
+    );
+    if (isDecide) {
+      await prefs?.setBool(DevicePreferenceKeys.dismissedDecideExplainer, true);
+    }
+  }
+
+  Future<void> resetAllTips() async {
+    state = state.copyWith(
+      dismissedTips: const <String>{},
+      dismissedDecideExplainer: false,
+    );
+    final prefs = await _ensurePrefs();
+    await prefs?.remove(DevicePreferenceKeys.dismissedTips);
+    await prefs?.setBool(DevicePreferenceKeys.dismissedDecideExplainer, false);
   }
 
   Future<void> setBoopCooldownUntil(DateTime? until) async {
@@ -189,13 +238,13 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
   }
 
   void hapticSelection() {
-    if (state.hapticsEnabled) {
+    if (state.hapticsEnabled && !state.graphicsQuality.reduceMotion) {
       HapticFeedback.selectionClick();
     }
   }
 
   void hapticLight() {
-    if (state.hapticsEnabled) {
+    if (state.hapticsEnabled && !state.graphicsQuality.reduceMotion) {
       HapticFeedback.lightImpact();
     }
   }
@@ -207,7 +256,8 @@ final devicePreferencesProvider =
     );
 
 final graphicsQualityProvider = Provider<GraphicsQuality>(
-  (ref) => ref.watch(devicePreferencesProvider.select((p) => p.graphicsQuality)),
+  (ref) =>
+      ref.watch(devicePreferencesProvider.select((p) => p.graphicsQuality)),
 );
 
 @immutable
@@ -222,11 +272,7 @@ class PinLockState {
   final bool isLocked;
   final int failedAttempts;
 
-  PinLockState copyWith({
-    bool? hasPin,
-    bool? isLocked,
-    int? failedAttempts,
-  }) {
+  PinLockState copyWith({bool? hasPin, bool? isLocked, int? failedAttempts}) {
     return PinLockState(
       hasPin: hasPin ?? this.hasPin,
       isLocked: isLocked ?? this.isLocked,
@@ -240,17 +286,12 @@ class PinLockController extends Notifier<PinLockState> {
 
   @override
   PinLockState build() {
-    final hasPin = ref.watch(
-      devicePreferencesProvider.select((p) => p.hasPin),
-    );
+    final hasPin = ref.watch(devicePreferencesProvider.select((p) => p.hasPin));
     if (!hasPin) {
       _hasUnlockedThisSession = false;
       return const PinLockState(hasPin: false, isLocked: false);
     }
-    return PinLockState(
-      hasPin: true,
-      isLocked: !_hasUnlockedThisSession,
-    );
+    return PinLockState(hasPin: true, isLocked: !_hasUnlockedThisSession);
   }
 
   Future<void> enablePin(String pin) async {

@@ -41,7 +41,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     _emblemScale = Tween<double>(begin: 0.72, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.0, 0.40, curve: Curves.easeOutBack),
+        curve: const Interval(0.0, 0.40, curve: Curves.easeOutCubic),
       ),
     );
     _emblemOpacity = CurvedAnimation(

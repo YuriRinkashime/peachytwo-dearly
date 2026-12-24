@@ -151,6 +151,7 @@ class MemoriesController extends AsyncNotifier<MemoriesFeedState> {
     required String caption,
     XFile? photoFile,
     required MemoryVisibility visibility,
+    CommunityCategory category = CommunityCategory.moments,
     required DateTime memoryDate,
   }) async {
     final coupleId = ref.read(activeCoupleIdProvider);
@@ -179,6 +180,7 @@ class MemoriesController extends AsyncNotifier<MemoriesFeedState> {
         caption: caption,
         photoPath: uploadedPath,
         visibility: visibility,
+        category: category,
         memoryDate: memoryDate,
       );
       final current = state.asData?.value ?? const MemoriesFeedState();

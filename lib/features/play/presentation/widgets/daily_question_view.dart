@@ -1,7 +1,7 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../../onboarding/domain/couple_models.dart';
@@ -59,7 +59,7 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
         previous.id == next.id &&
         !previous.isRevealed &&
         next.isRevealed) {
-      HapticFeedback.mediumImpact();
+      context.impactFeedback(strong: true);
     }
   }
 
@@ -93,11 +93,7 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
       return PastelCard(
         child: Column(
           children: [
-            Icon(
-              Icons.auto_stories_rounded,
-              size: 36,
-              color: palette.primaryDeep,
-            ),
+            const DearlyDuo(symbol: Icons.auto_stories_rounded, width: 96),
             const SizedBox(height: 10),
             Text('Today’s question is on its way', style: text.titleLarge),
             const SizedBox(height: 6),
@@ -211,8 +207,8 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PlayHowItWorksBanner(
-          text:
-              'Answer today’s question secretly — replies unlock together & grow your streak!',
+          tipId: 'play_daily_tip',
+          text: 'Answer today’s question secretly — replies unlock together & grow your streak!',
         ),
         const SizedBox(height: 12),
         heroCard,
@@ -224,7 +220,7 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
           myName: widget.myName,
           partnerName: widget.partnerName,
           onToggle: () {
-            HapticFeedback.selectionClick();
+            context.selectionFeedback();
             setState(() => _archiveExpanded = !_archiveExpanded);
           },
         ),

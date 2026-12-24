@@ -40,13 +40,14 @@ class PastelSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
-    final high = quality.enableSparklesAndGlow;
-    final glass = high && !MediaQuery.disableAnimationsOf(context);
+    final high =
+        quality.enableSparklesAndGlow &&
+        !MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(pill ? 999 : 28);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        color: glass ? p.cardSurface.withValues(alpha: .8) : p.cardSurface,
+        color: high ? p.cardSurface.withValues(alpha: .8) : p.cardSurface,
         border: Border.all(
           color: high
               ? Color.lerp(p.cardBorder, p.primary, .32)!
@@ -80,7 +81,7 @@ class PastelSurface extends StatelessWidget {
       child: Stack(
         fit: StackFit.passthrough,
         children: [
-          if (glass)
+          if (high)
             Positioned.fill(
               child: ClipRRect(
                 borderRadius: radius,
@@ -140,7 +141,9 @@ class DearlyBackground extends StatelessWidget {
     final palette = context.dearlyPalette;
     final quality = context.dearlyGraphicsQuality;
 
-    final high = quality.enableSparklesAndGlow;
+    final high =
+        quality.enableSparklesAndGlow &&
+        !MediaQuery.disableAnimationsOf(context);
     Widget glow(Color color) => SizedBox.square(
       dimension: 240,
       child: DecoratedBox(
@@ -174,7 +177,7 @@ class DearlyBackground extends StatelessWidget {
               left: -50,
               child: glow(palette.primary.withValues(alpha: .22)),
             ),
-            if (ambient && !MediaQuery.disableAnimationsOf(context))
+            if (ambient)
               const IgnorePointer(
                 child: RepaintBoundary(child: AmbientPetals()),
               ),

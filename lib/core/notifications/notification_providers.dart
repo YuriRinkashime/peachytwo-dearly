@@ -68,6 +68,13 @@ class CoupleNotificationsController
             if (item.id == updated.id) updated else item,
         ]);
       },
+      onDelete: (deletedId) {
+        final current = state.asData?.value;
+        if (current == null) return;
+        state = AsyncData(
+          current.where((item) => item.id != deletedId).toList(),
+        );
+      },
     );
   }
 
@@ -119,6 +126,25 @@ class CoupleNotificationsController
     final repo = ref.read(notificationRepositoryProvider);
     if (user == null || repo == null) return;
     await repo.markAllAsRead(user.id);
+  }
+
+  Future<int> clearReadNotifications() async {
+    final previous = state.asData?.value;
+    if (previous != null) {
+      state = AsyncData(previous.where((item) => !item.isRead).toList());
+    }
+    final repo = ref.read(notificationRepositoryProvider);
+    if (repo == null) {
+      return previous == null ? 0 : previous.where((i) => i.isRead).length;
+    }
+    try {
+      return await repo.clearReadNotifications();
+    } catch (_) {
+      if (previous != null) {
+        state = AsyncData(previous);
+      }
+      rethrow;
+    }
   }
 
   Future<BoopSendResult?> sendBoop({String? message}) async {

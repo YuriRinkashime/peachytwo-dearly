@@ -723,7 +723,10 @@ void main() {
         await tester.pumpAndSettle();
 
         // Step 0: Profile
-        await tester.enterText(find.byType(TextField), 'Peachy');
+        await tester.enterText(
+          find.byKey(const ValueKey('onboarding-nickname')),
+          'Peachy',
+        );
         await tester.ensureVisible(find.text('Continue'));
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
@@ -738,16 +741,20 @@ void main() {
         expect(find.text('Visuals & smoothness'), findsOneWidget);
         expect(find.text('Lite (Smooth & Battery Friendly)'), findsOneWidget);
         expect(find.text('Balanced (Recommended)'), findsOneWidget);
-        expect(find.text('High (Frosted Glass & Sparkles)'), findsOneWidget);
+        expect(find.text('High / Ultra'), findsOneWidget);
 
-        await tester.ensureVisible(
-          find.text('High (Frosted Glass & Sparkles)'),
-        );
-        await tester.tap(find.text('High (Frosted Glass & Sparkles)'));
+        await tester.ensureVisible(find.text('High / Ultra'));
+        await tester.tap(find.text('High / Ultra'));
         await tester.pumpAndSettle();
         expect(prefs.getString(DevicePreferenceKeys.graphicsQuality), 'high');
 
-        // Step 3: Story
+        // Step 3: Nudges & Privacy
+        await tester.ensureVisible(find.text('Continue'));
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nudges & Privacy'), findsOneWidget);
+
+        // Step 4: Story
         await tester.ensureVisible(find.text('Continue'));
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();

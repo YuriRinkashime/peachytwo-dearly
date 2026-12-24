@@ -821,13 +821,13 @@ void main() {
           );
           if (!reduced) {
             expect(find.text('1 day streak'), findsOneWidget);
-            final bounce = find.ancestor(
-              of: find.text('1 day streak'),
-              matching: find.byType(ScaleTransition),
-            );
+            // Balanced reveals the new streak without an Ultra bounce.
             expect(
-              tester.widget<ScaleTransition>(bounce.first).scale.value,
-              greaterThan(1),
+              find.ancestor(
+                of: find.text('1 day streak'),
+                matching: find.byType(ScaleTransition),
+              ),
+              findsNothing,
             );
             expect(
               find.ancestor(
@@ -846,7 +846,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Best 1'), findsOneWidget);
           expect(
-            haptics.where((e) => e == 'HapticFeedbackType.mediumImpact'),
+            haptics.where((e) => e == 'HapticFeedbackType.lightImpact'),
             hasLength(1),
           );
           await tapVisible(find.text('Most Likely'));
@@ -1093,6 +1093,8 @@ void main() {
         // 2) Switch to Most Likely tab.
         await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Most Likely'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Most Likely'));
         await tester.pumpAndSettle();
 
@@ -1116,6 +1118,8 @@ void main() {
 
         // 3) Switch to Trivia tab.
         await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Trivia'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Trivia'));
         await tester.pumpAndSettle();

@@ -42,6 +42,7 @@ class DashboardRepository {
             'status_note': (cleanNote == null || cleanNote.isEmpty)
                 ? null
                 : cleanNote,
+            'partner_reaction': null,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           },
           onConflict: 'user_id',
@@ -49,6 +50,20 @@ class DashboardRepository {
         .select()
         .single();
     return PartnerStatus.fromJson(row);
+  }
+
+  Future<PartnerStatus> reactToPartnerStatus({
+    required String targetUserId,
+    required String? reaction,
+  }) async {
+    final raw = await _client.rpc<Map<String, dynamic>>(
+      'react_to_partner_status',
+      params: {
+        'p_target_user_id': targetUserId,
+        'p_reaction': reaction?.trim().isEmpty == true ? null : reaction?.trim(),
+      },
+    );
+    return PartnerStatus.fromJson(raw);
   }
 
   RealtimeChannel subscribeToStatuses({

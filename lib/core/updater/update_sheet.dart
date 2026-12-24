@@ -16,12 +16,10 @@ class UpdateSheet extends ConsumerStatefulWidget {
     final palette = context.dearlyPalette;
     return showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       backgroundColor: palette.cardSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(32)),

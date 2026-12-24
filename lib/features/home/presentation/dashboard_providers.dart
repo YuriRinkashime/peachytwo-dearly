@@ -84,6 +84,32 @@ class CoupleStatusesController extends AsyncNotifier<List<PartnerStatus>> {
     state = AsyncData(_upsertInList(current, saved));
   }
 
+  Future<void> reactToPartnerStatus({
+    required PartnerStatus targetStatus,
+    required String emoji,
+  }) async {
+    final repo = ref.read(dashboardRepositoryProvider);
+    if (repo == null) return;
+    final nextEmoji = targetStatus.partnerReaction == emoji ? null : emoji;
+    final previous = state.asData?.value ?? const <PartnerStatus>[];
+    final optimistic = nextEmoji == null
+        ? targetStatus.copyWith(clearPartnerReaction: true)
+        : targetStatus.copyWith(partnerReaction: nextEmoji);
+    state = AsyncData(_upsertInList(previous, optimistic));
+
+    try {
+      final saved = await repo.reactToPartnerStatus(
+        targetUserId: targetStatus.userId,
+        reaction: nextEmoji,
+      );
+      final latest = state.asData?.value ?? previous;
+      state = AsyncData(_upsertInList(latest, saved));
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
+    }
+  }
+
   List<PartnerStatus> _upsertInList(
     List<PartnerStatus> list,
     PartnerStatus item,

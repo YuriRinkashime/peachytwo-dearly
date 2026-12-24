@@ -128,6 +128,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final currentHour = isStart ? prefs.quietStartHour : prefs.quietEndHour;
     final picked = await showModalBottomSheet<int>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       showDragHandle: true,
       builder: (context) => _HourPickerSheet(
         title: isStart ? 'Quiet Hours Start' : 'Quiet Hours End',
@@ -180,7 +181,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Future<void> _confirmSignOut() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showDearlyDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Sign out?'),
@@ -259,6 +260,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _openEditProfileSheet(UserProfile profile) async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _EditProfileSheet(
@@ -289,6 +291,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _openEditCoupleSheet(CoupleSpace couple) async {
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _EditCoupleSheet(
@@ -823,6 +826,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         isCheckingUpdate ? 'Checking…' : 'Check for Updates',
                       ),
                     ),
+                    const Divider(height: 22),
+                    _SettingsActionRow(
+                      icon: Icons.tips_and_updates_outlined,
+                      title: 'Show Tips Again',
+                      subtitle: 'Restore dismissed helper hints across Home, Play, Decide & Monthsary',
+                      trailing: Icon(
+                        Icons.refresh_rounded,
+                        size: 20,
+                        color: palette.emphasis,
+                      ),
+                      onTap: () async {
+                        await ref
+                            .read(devicePreferencesProvider.notifier)
+                            .resetAllTips();
+                        _showSnack('All helper tips restored ✨');
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -878,17 +898,17 @@ class _SettingsGroup extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
             child: Semantics(
               header: true,
               child: Row(
                 children: [
-                  Icon(icon, size: 18, color: context.dearlyPalette.emphasis),
+                  Icon(icon, size: 20, color: context.dearlyPalette.emphasis),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       title.toUpperCase(),
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: context.dearlyPalette.emphasis,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.9,
@@ -899,7 +919,10 @@ class _SettingsGroup extends StatelessWidget {
               ),
             ),
           ),
-          PastelCard(padding: const EdgeInsets.all(18), child: child),
+          PastelCard(
+            padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+            child: child,
+          ),
         ],
       ),
     );
@@ -972,35 +995,38 @@ class _SettingsActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: palette.surfaceSoft,
-                shape: BoxShape.circle,
+    return CozyPressScale(
+      enabled: onTap != null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: palette.surfaceSoft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, size: 21, color: palette.emphasis),
               ),
-              child: Icon(icon, size: 20, color: palette.primaryDeep),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: text.titleSmall),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: text.bodySmall),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: text.bodySmall),
+                  ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          ],
+              if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+            ],
+          ),
         ),
       ),
     );

@@ -193,6 +193,47 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
     note: note,
   );
 
+  Future<MonthsaryItem> addGiftSurprise({
+    required String entryId,
+    required MonthsaryItemType itemType,
+    required String title,
+    String? url,
+    XFile? photoFile,
+    String? note,
+  }) async {
+    if (itemType == MonthsaryItemType.giftPhoto && photoFile != null) {
+      final coupleId = ref.read(activeCoupleIdProvider);
+      final media = ref.read(dearlyMediaServiceProvider);
+      if (coupleId == null || media == null) {
+        throw StateError('Media upload is unavailable right now.');
+      }
+      final storagePath = await media.uploadMonthsaryPhoto(
+        coupleId: coupleId,
+        entryId: entryId,
+        file: photoFile,
+      );
+      try {
+        return await _addItem(
+          entryId: entryId,
+          itemType: MonthsaryItemType.giftPhoto,
+          title: title,
+          storagePath: storagePath,
+          note: note,
+        );
+      } catch (_) {
+        unawaited(media.deleteObject(storagePath).catchError((_) {}));
+        rethrow;
+      }
+    }
+    return _addItem(
+      entryId: entryId,
+      itemType: itemType,
+      title: title,
+      url: url,
+      note: note,
+    );
+  }
+
   Future<MonthsaryItem> addTodo({
     required String entryId,
     required String title,

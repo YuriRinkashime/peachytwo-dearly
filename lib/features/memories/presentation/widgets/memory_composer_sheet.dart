@@ -1,4 +1,5 @@
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ typedef MemoryPostSubmitCallback = Future<void> Function({
   required String caption,
   XFile? photoFile,
   required MemoryVisibility visibility,
+  required CommunityCategory category,
   required DateTime memoryDate,
 });
 
@@ -21,27 +23,33 @@ class MemoryComposerSheet extends ConsumerStatefulWidget {
     super.key,
     required this.onSubmit,
     this.initialVisibility = MemoryVisibility.private,
+    this.lockedVisibility,
+    this.initialCategory = CommunityCategory.moments,
   });
 
   final MemoryPostSubmitCallback onSubmit;
   final MemoryVisibility initialVisibility;
+  final MemoryVisibility? lockedVisibility;
+  final CommunityCategory initialCategory;
 
   static Future<void> show(
     BuildContext context, {
     required MemoryPostSubmitCallback onSubmit,
     MemoryVisibility initialVisibility = MemoryVisibility.private,
+    MemoryVisibility? lockedVisibility,
+    CommunityCategory initialCategory = CommunityCategory.moments,
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       builder: (_) => MemoryComposerSheet(
         onSubmit: onSubmit,
-        initialVisibility: initialVisibility,
+        initialVisibility: lockedVisibility ?? initialVisibility,
+        lockedVisibility: lockedVisibility,
+        initialCategory: initialCategory,
       ),
     );
   }
@@ -53,7 +61,9 @@ class MemoryComposerSheet extends ConsumerStatefulWidget {
 
 class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
   final _captionController = TextEditingController();
-  late MemoryVisibility _visibility = widget.initialVisibility;
+  late MemoryVisibility _visibility =
+      widget.lockedVisibility ?? widget.initialVisibility;
+  late CommunityCategory _category = widget.initialCategory;
   DateTime _memoryDate = DateTime.now();
   XFile? _pickedFile;
   Uint8List? _previewBytes;
@@ -120,6 +130,9 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
         caption: caption,
         photoFile: _pickedFile,
         visibility: _visibility,
+        category: _visibility == MemoryVisibility.public
+            ? _category
+            : CommunityCategory.moments,
         memoryDate: _memoryDate,
       );
       if (mounted) Navigator.of(context).pop();
@@ -129,7 +142,7 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
         _submitting = false;
         _error = e is StateError
             ? e.message
-            : 'Couldn’t share this memory right now. Please try again.';
+            : 'Couldn’t share this right now. Please try again.';
       });
     }
   }
@@ -139,6 +152,8 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final isPublic = _visibility == MemoryVisibility.public;
+    final isLocked = widget.lockedVisibility != null;
 
     return SafeArea(
       top: false,
@@ -148,34 +163,67 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Share a Memory', style: text.titleLarge),
+            Text(
+              isLocked
+                  ? (isPublic
+                        ? 'Post to Social Community'
+                        : 'Add to Our Memories')
+                  : 'Share a Memory',
+              style: text.titleLarge,
+            ),
             const SizedBox(height: 4),
             Text(
-              'Save a little snapshot for just the two of you, or share warmly with couples.',
+              isPublic
+                  ? 'Visible warmly to couples browsing the Social Community.'
+                  : 'Private & cozy — only you and your partner can see this.',
               style: text.bodySmall,
             ),
-            const SizedBox(height: 16),
-            PastelSelector(
-              labels: const ['Private · Just Us', 'Public · Community'],
-              selectedIndex: _visibility == MemoryVisibility.private ? 0 : 1,
-              onChanged: _submitting
-                  ? null
-                  : (idx) {
-                      setState(() {
-                        _visibility = idx == 0
-                            ? MemoryVisibility.private
-                            : MemoryVisibility.public;
-                      });
-                    },
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _visibility == MemoryVisibility.private
-                  ? '🔒 Only you and your partner can see this memory.'
-                  : '🌸 Visible to couples browsing the Community feed.',
-              style: text.bodySmall?.copyWith(color: palette.emphasis),
-              textAlign: TextAlign.center,
-            ),
+            if (!isLocked) ...[
+              const SizedBox(height: 14),
+              PastelSelector(
+                labels: const ['Private · Just Us', 'Public · Community'],
+                selectedIndex: isPublic ? 1 : 0,
+                onChanged: _submitting
+                    ? null
+                    : (idx) {
+                        setState(() {
+                          _visibility = idx == 0
+                              ? MemoryVisibility.private
+                              : MemoryVisibility.public;
+                        });
+                      },
+              ),
+            ],
+            if (isPublic) ...[
+              const SizedBox(height: 14),
+              Text('Category', style: text.titleSmall),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final cat in CommunityCategory.values)
+                    ChoiceChip(
+                      showCheckmark: false,
+                      label: Text(cat.chipLabel),
+                      selected: _category == cat,
+                      onSelected: _submitting
+                          ? null
+                          : (_) {
+                              context.selectionFeedback();
+                              setState(() => _category = cat);
+                            },
+                      selectedColor: palette.surfaceSoft,
+                      side: BorderSide(
+                        color: _category == cat
+                            ? palette.primary
+                            : palette.cardBorder,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             if (_previewBytes != null) ...[
               Stack(
@@ -247,7 +295,9 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
               minLines: 2,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'Write a little story about this moment… 📸',
+                hintText: isPublic
+                    ? 'Share a sweet story, date tip, or funny moment… 🌸'
+                    : 'Write a little story about this moment… 📸',
                 errorText: _error,
               ),
             ),
@@ -292,7 +342,7 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
               onPressed: _submitting
                   ? null
                   : () {
-                      HapticFeedback.lightImpact();
+                      context.impactFeedback();
                       _submit();
                     },
               icon: Icon(
@@ -303,10 +353,10 @@ class _MemoryComposerSheetState extends ConsumerState<MemoryComposerSheet> {
               ),
               label: Text(
                 _submitting
-                    ? 'Saving memory…'
-                    : _visibility == MemoryVisibility.private
-                    ? 'Save to Our Memories'
-                    : 'Share with Community',
+                    ? 'Saving…'
+                    : isPublic
+                    ? 'Post to Community'
+                    : 'Save to Our Memories',
               ),
             ),
           ],

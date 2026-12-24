@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
+import '../../core/widgets/pastel_selector.dart';
+import '../../core/widgets/swipe_section.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import 'domain/decide_models.dart';
 import 'presentation/decide_providers.dart';
@@ -92,7 +93,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
   }
 
   Future<void> _openQuickSpinWheel() async {
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     final winner = await QuickSpinWheelModal.show(context);
     if (winner != null && mounted) {
       _showSnack('Quick Spin picked: $winner 🎯');
@@ -371,15 +372,18 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
               const SizedBox(height: 12),
 
               // Top switcher: Swipe vs Matches (with count badge)
-              _DecideModeSwitcher(
-                selectedIndex: _activeTab,
-                activeMatchCount: activeMatches.length,
-                onChanged: (index) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _activeTab = index);
-                },
+              SwipeSection(
+                index: _activeTab,
+                length: 2,
+                onChanged: (i) => setState(() => _activeTab = i),
+                child: PastelSelector(
+                  selectedIndex: _activeTab,
+                  labels: const ['Swipe', 'Matches'],
+                  counts: [0, activeMatches.length],
+                  onChanged: (i) => setState(() => _activeTab = i),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
 
               // Main content
               if (cardsAsync.isLoading && !cardsAsync.hasValue)
@@ -419,173 +423,41 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                     ],
                   ),
                 )
-              else if (_activeTab == 0)
-                DecideSwipeDeck(
-                  queue: queue,
-                  selectedCategory: selectedCategory,
-                  passedCount: passedCount,
-                  canUndo: undoStack.isNotEmpty,
-                  myUserId: myUserId,
-                  partnerName: partnerName,
-                  partnerSwipedCardIds: partnerSwipedIds,
-                  onSelectCategory: (cat) => ref
-                      .read(decideCategoryFilterProvider.notifier)
-                      .select(cat),
-                  onSwipe: _handleSwipe,
-                  onUndo: _handleUndo,
-                  onAddIdea: _openAddIdeaSheet,
-                  onResetPassed: _handleResetPassed,
-                  onArchiveCard: _handleArchiveCard,
-                  onDeleteCard: _handleDeleteCard,
-                )
               else
-                DecideMatchesView(
-                  entries: matchEntries,
-                  onToggleCompleted: _handleToggleMatchDone,
-                  onRemoveMatch: _handleRemoveMatch,
-                  onSpinWheel: () => _openTiebreakerWheel(activeMatches),
-                  onStartSwiping: () => setState(() => _activeTab = 0),
+                SwipeSection(
+                  index: _activeTab,
+                  length: 2,
+                  onChanged: (i) => setState(() => _activeTab = i),
+                  child: _activeTab == 0
+                      ? DecideSwipeDeck(
+                          queue: queue,
+                          selectedCategory: selectedCategory,
+                          passedCount: passedCount,
+                          canUndo: undoStack.isNotEmpty,
+                          myUserId: myUserId,
+                          partnerName: partnerName,
+                          partnerSwipedCardIds: partnerSwipedIds,
+                          onSelectCategory: (cat) => ref
+                              .read(decideCategoryFilterProvider.notifier)
+                              .select(cat),
+                          onSwipe: _handleSwipe,
+                          onUndo: _handleUndo,
+                          onAddIdea: _openAddIdeaSheet,
+                          onResetPassed: _handleResetPassed,
+                          onArchiveCard: _handleArchiveCard,
+                          onDeleteCard: _handleDeleteCard,
+                        )
+                      : DecideMatchesView(
+                          entries: matchEntries,
+                          onToggleCompleted: _handleToggleMatchDone,
+                          onRemoveMatch: _handleRemoveMatch,
+                          onSpinWheel: () =>
+                              _openTiebreakerWheel(activeMatches),
+                          onStartSwiping: () => setState(() => _activeTab = 0),
+                        ),
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DecideModeSwitcher extends StatelessWidget {
-  const _DecideModeSwitcher({
-    required this.selectedIndex,
-    required this.activeMatchCount,
-    required this.onChanged,
-  });
-
-  final int selectedIndex;
-  final int activeMatchCount;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.dearlyPalette;
-    final text = Theme.of(context).textTheme;
-    final duration = context.reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 240);
-
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: StadiumBorder(
-          side: BorderSide(color: palette.cardBorder, width: 1.2),
-        ),
-        color: palette.surfaceSoft,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(5),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: AnimatedAlign(
-                alignment: selectedIndex == 0
-                    ? AlignmentDirectional.centerStart
-                    : AlignmentDirectional.centerEnd,
-                duration: duration,
-                curve: Curves.easeOutCubic,
-                child: FractionallySizedBox(
-                  widthFactor: 0.5,
-                  heightFactor: 1,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: const StadiumBorder(),
-                      color: palette.cardSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Material(
-              type: MaterialType.transparency,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: selectedIndex == 0,
-                      child: InkWell(
-                        customBorder: const StadiumBorder(),
-                        onTap: () => onChanged(0),
-                        child: SizedBox(
-                          height: 48,
-                          child: Center(
-                            child: Text(
-                              'Swipe',
-                              style: text.labelLarge?.copyWith(
-                                color: selectedIndex == 0
-                                    ? palette.emphasis
-                                    : palette.textSecondary,
-                                fontWeight: selectedIndex == 0
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: selectedIndex == 1,
-                      child: InkWell(
-                        customBorder: const StadiumBorder(),
-                        onTap: () => onChanged(1),
-                        child: SizedBox(
-                          height: 48,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                'Matches',
-                                style: text.labelLarge?.copyWith(
-                                  color: selectedIndex == 1
-                                      ? palette.emphasis
-                                      : palette.textSecondary,
-                                  fontWeight: selectedIndex == 1
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                ),
-                              ),
-                              if (activeMatchCount > 0) ...[
-                                const SizedBox(width: 6),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: palette.primary,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    '$activeMatchCount',
-                                    style: text.labelSmall?.copyWith(
-                                      color: palette.onPrimary,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       ),
     );

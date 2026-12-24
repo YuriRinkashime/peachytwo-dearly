@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/dearly_theme.dart';
 import '../theme/strawberry_milk_theme.dart';
+import 'companion_art.dart';
 
 /// Two little companions with a different keepsake above each scene.
 class DearlyDuo extends StatelessWidget {
@@ -26,131 +27,110 @@ class DearlyDuo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
-    final sticker = RepaintBoundary(
+    // Separate boxes guarantee a minimum 10% gap even at peak bounce.
+    final sticker = FittedBox(
+      fit: BoxFit.scaleDown,
       child: SizedBox(
         width: width,
-        height: width * .8,
-        child: CustomPaint(
-          painter: _DuoPainter(p, apart, farewellProgress),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Icon(symbol, size: width * .27, color: p.primaryDeep),
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              key: const ValueKey('duo-badge'),
+              width: width * .28,
+              height: width * .28,
+              decoration: BoxDecoration(
+                color: p.surfaceSoft,
+                shape: BoxShape.circle,
+                border: Border.all(color: p.cardBorder, width: 1.2),
+              ),
+              child: Icon(symbol, size: width * .18, color: p.emphasis),
+            ),
+            SizedBox(height: width * .1),
+            RepaintBoundary(
+              child: CustomPaint(
+                key: const ValueKey('duo-characters'),
+                size: Size(width, width * .56),
+                painter: _DuoPainter(
+                  p,
+                  apart,
+                  farewellProgress,
+                  context.reduceMotion,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
     return ExcludeSemantics(
-      child: !animate || context.reduceMotion
+      child: !animate || !context.ultraMotion
           ? sticker
           : sticker
                 .animate(key: ValueKey(symbol))
                 .scaleXY(
-                  begin: .83,
+                  begin: .82,
                   end: 1,
-                  duration: 400.ms,
-                  curve: Curves.easeOutBack,
+                  duration: 440.ms,
+                  curve: const DearlySpring(),
                 )
-                .fadeIn(duration: 250.ms),
+                .fadeIn(duration: 230.ms),
     );
   }
 }
 
 class _DuoPainter extends CustomPainter {
-  const _DuoPainter(this.palette, this.apart, this.progress);
-
+  const _DuoPainter(this.palette, this.apart, this.progress, this.flat);
   final DearlyPalette palette;
   final double? progress;
   final bool apart;
+  final bool flat;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 100);
-    final ink = Paint()
-      ..color = StrawberryMilkColors.warmCocoa
-      ..strokeCap = StrokeCap.round;
-    final paint = Paint();
-    void oval(double x, double y, double w, double h, Color color) {
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(x, y), width: w, height: h),
-        paint..color = color,
-      );
-    }
-
+    canvas.save();
+    canvas.scale(size.width / 250);
     final t = progress ?? (apart ? 1.0 : 0.0);
-    final lift = 4 * math.sin(t * math.pi);
-    if (progress != null) {
-      canvas.translate(50, 40);
-      canvas.scale(.84);
-      canvas.translate(-50, -40);
-    }
-    oval(50, 69, 92, 12, palette.selectionGlow);
-    for (final x in [12.0, 86.0]) {
-      final y = x < 50 ? 20.0 : 29.0;
-      canvas.drawPath(
-        Path()
-          ..moveTo(x, y - 7)
-          ..quadraticBezierTo(x + 1, y, x + 6, y)
-          ..quadraticBezierTo(x, y + 1, x, y + 7)
-          ..quadraticBezierTo(x - 1, y, x - 6, y)
-          ..quadraticBezierTo(x, y - 1, x, y - 7),
-        paint..color = palette.primary,
+    final wave = math.sin(t * math.pi);
+    canvas.drawOval(
+      const Rect.fromLTWH(13, 116, 224, 20),
+      Paint()..color = palette.selectionGlow,
+    );
+    for (final side in [-1.0, 1.0]) {
+      final bunny = side < 0;
+      final art = CompanionArt(
+        canvas,
+        bunny ? CompanionShape.bunny : CompanionShape.bear,
+        bunny
+            ? StrawberryMilkColors.creamyWhite
+            : StrawberryMilkColors.peachGlow,
+        bunny
+            ? StrawberryMilkColors.cardBorder
+            : StrawberryMilkColors.strawberryPrimary,
+        flat: flat,
       );
-    }
-
-    void face(double x, {required bool bunny}) {
-      final fur = bunny
-          ? StrawberryMilkColors.creamyWhite
-          : StrawberryMilkColors.peachGlow;
       canvas.save();
-      canvas.translate(x, (bunny ? 54 : 55) - lift);
-      canvas.rotate(bunny ? .12 : -.12);
-      final edge = Color.lerp(fur, StrawberryMilkColors.warmCocoa, .24)!;
-      for (final side in [-1, 1]) {
-        final ear = side * (bunny ? 9.0 : 15.0);
-        final top = bunny ? -21.0 : -13.0;
-        oval(ear, top, bunny ? 12 : 16, bunny ? 30 : 16, edge);
-        oval(ear, top, bunny ? 9 : 13, bunny ? 27 : 13, fur);
-        oval(
-          ear,
-          top,
-          bunny ? 4 : 8,
-          bunny ? 20 : 8,
-          StrawberryMilkColors.cardBorder,
-        );
-      }
-      oval(0, 0, 47, 37, edge);
-      oval(0, 0, 44, 34, fur);
-      for (final side in [-1, 1]) {
-        oval(side * 14, 5, 8, 5, StrawberryMilkColors.strawberryPrimary);
-        oval(side * 8, -1, 3.5, 5, ink.color);
-      }
-      canvas.drawPath(
-        Path()
-          ..moveTo(-3, 3)
-          ..quadraticBezierTo(0, 7, 3, 3),
-        ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
+      canvas.translate(125 + side * (53 + 12 * t), 79 - 4 * wave);
+      canvas.scale(1 - .12 * t);
+      canvas.rotate(-side * .08);
+      canvas.translate(0, -76);
+      art.head();
+      art.paw(side * 31, 115, angle: -side * .22);
+      art.paw(
+        -side * (20 + 18 * wave),
+        116 - 19 * wave,
+        angle: side * wave * math.sin(4 * math.pi * t),
+        wave: progress != null,
       );
-      if (progress != null) {
-        // A small wave from the paw facing the other companion.
-        final side = bunny ? 1 : -1;
-        canvas.translate(side * 17, 15);
-        canvas.rotate(side * (.3 + math.sin(t * 4 * math.pi) * lift * .12));
-        oval(0, -4, 11, 14, edge);
-        oval(0, -4, 9, 12, fur);
-        oval(0, -4, 4, 4, StrawberryMilkColors.cardBorder);
-      }
       canvas.restore();
     }
-
-    face(29 - t * (progress == null ? 5 : 11), bunny: true);
-    face(70 + t * (progress == null ? 6 : 12), bunny: false);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_DuoPainter oldDelegate) =>
-      palette != oldDelegate.palette ||
-      apart != oldDelegate.apart ||
-      progress != oldDelegate.progress;
+  bool shouldRepaint(_DuoPainter old) =>
+      old.palette != palette ||
+      old.apart != apart ||
+      old.progress != progress ||
+      old.flat != flat;
 }

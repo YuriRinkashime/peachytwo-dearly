@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -23,11 +22,9 @@ class TiebreakerWheelModal extends StatefulWidget {
   }) {
     return showModalBottomSheet<DecideMatchEntry>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       showDragHandle: true,
       builder: (_) =>
           TiebreakerWheelModal(activeMatches: activeMatches, random: random),
@@ -96,7 +93,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
     _controller.addListener(_handleSpinTick);
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) {
-        HapticFeedback.mediumImpact();
+        if (context.ultraMotion) context.impactFeedback(strong: true);
         setState(() {
           _spinning = false;
           _revealGeneration++;
@@ -112,6 +109,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
   }
 
   void _handleSpinTick() {
+    if (!context.ultraMotion) return;
     if (!_spinning || _wheelEntries.isEmpty) return;
     final angle = _angleAnimation?.value ?? _currentAngle;
     final sliceSweep = (2 * math.pi) / _wheelEntries.length;
@@ -120,7 +118,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
     final sliceIndex = (normalized / sliceSweep).floor() % _wheelEntries.length;
     if (sliceIndex != _lastTickSliceIndex) {
       _lastTickSliceIndex = sliceIndex;
-      HapticFeedback.selectionClick();
+      context.selectionFeedback();
     }
   }
 
@@ -148,7 +146,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
     final fullSpins = reduceMotion ? 0 : 5;
     final targetAngle = _currentAngle + (fullSpins * 2 * math.pi) + delta;
 
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
 
     if (reduceMotion) {
       setState(() {
@@ -295,7 +293,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
                   Expanded(
                     child: FilledButton(
                       onPressed: () {
-                        HapticFeedback.selectionClick();
+                        context.selectionFeedback();
                         Navigator.of(context).pop(_winner);
                       },
                       child: const Text('Pick This One!'),
@@ -418,7 +416,7 @@ class _WinnerRevealCard extends StatelessWidget {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 340),
-      curve: Curves.easeOutBack,
+      curve: context.motionCurve,
       child: content,
       builder: (context, value, child) {
         final scale = 0.86 + (0.14 * value);

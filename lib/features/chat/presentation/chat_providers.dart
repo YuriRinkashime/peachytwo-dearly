@@ -62,6 +62,8 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
     required String body,
     XFile? photoFile,
     String? replyToId,
+    String? sharedPostId,
+    String? quotedNoteText,
   }) async {
     final coupleId = ref.read(activeCoupleIdProvider);
     final userId = ref.read(chatCurrentUserIdProvider);
@@ -89,6 +91,8 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
         body: body,
         photoPath: uploadedPath,
         replyToId: replyToId,
+        sharedPostId: sharedPostId,
+        quotedNoteText: quotedNoteText,
       );
       final current = state.asData?.value ?? const <CoupleMessage>[];
       state = AsyncData(_mergeAndSort(current, sent));

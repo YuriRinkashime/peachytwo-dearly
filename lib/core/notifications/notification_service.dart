@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:math';
 
@@ -28,7 +29,7 @@ class NotificationService {
   static const _partnerChannelId = 'dearly_partner_events';
   static const _partnerChannelName = 'Partner Activity';
   static const _partnerChannelDesc =
-      'Boops, mood check-ins, love notes, and important couple updates.';
+      'Boops, mood check-ins, chat messages, comments, and couple updates.';
 
   static const _monthsaryChannelId = 'dearly_monthsary_reminders';
   static const _monthsaryChannelName = 'Monthsary Reminders';
@@ -38,12 +39,18 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
   bool _tzInitialized = false;
+  void Function(String? payload)? _onNotificationTap;
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
 
   bool get supportsRuntimePermissionPrompt => _isAndroid;
 
-  Future<bool> initialize() async {
+  Future<bool> initialize({
+    void Function(String? payload)? onNotificationTap,
+  }) async {
+    if (onNotificationTap != null) {
+      _onNotificationTap = onNotificationTap;
+    }
     if (_initialized) return true;
     await _ensureTimezoneInitialized();
     if (!_isAndroid) {
@@ -57,12 +64,30 @@ class NotificationService {
       );
       await _plugin.initialize(
         settings: const InitializationSettings(android: androidSettings),
+        onDidReceiveNotificationResponse: (response) {
+          _onNotificationTap?.call(response.payload);
+        },
       );
       _initialized = true;
       return true;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Checks if the app was cold-started by tapping an Android notification and
+  /// returns its raw payload string if so.
+  Future<String?> getLaunchNotificationPayload() async {
+    if (!_isAndroid) return null;
+    try {
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      if (details?.didNotificationLaunchApp == true) {
+        return details?.notificationResponse?.payload;
+      }
+    } catch (_) {
+      // Safe no-op in tests/unsupported environments.
+    }
+    return null;
   }
 
   Future<void> _ensureTimezoneInitialized() async {
@@ -118,11 +143,7 @@ class NotificationService {
   Future<void> cancelAllNudges() async {
     if (!_isAndroid) return;
     await initialize();
-    for (
-      var i = 0;
-      i < SweetNudgeScheduler.maxScheduledNudges;
-      i++
-    ) {
+    for (var i = 0; i < SweetNudgeScheduler.maxScheduledNudges; i++) {
       try {
         await _plugin.cancel(id: SweetNudgeScheduler.baseNotificationId + i);
       } catch (_) {
@@ -174,7 +195,7 @@ class NotificationService {
           scheduledDate: scheduledTz,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: 'sweet_nudge',
+          payload: jsonEncode({'route': '/home', 'type': 'system'}),
         );
       } catch (_) {
         // Ignore scheduling error in unsupported/test environments.
@@ -237,7 +258,7 @@ class NotificationService {
           scheduledDate: scheduledTz,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          payload: 'monthsary',
+          payload: jsonEncode({'route': '/monthsary', 'type': 'system'}),
         );
       } catch (_) {
         // Safe no-op in unsupported/test environments.
@@ -265,7 +286,7 @@ class NotificationService {
             priority: Priority.high,
           ),
         ),
-        payload: 'test_nudge',
+        payload: jsonEncode({'route': '/home', 'type': 'system'}),
       );
     } catch (_) {
       // Safe no-op in tests.
@@ -294,7 +315,7 @@ class NotificationService {
             priority: Priority.high,
           ),
         ),
-        payload: notification.type.dbValue,
+        payload: NotificationDeepLink.serializePayload(notification),
       );
     } catch (_) {
       // Safe no-op in tests.

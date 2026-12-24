@@ -13,6 +13,9 @@ class PlayRepository {
   static const String _dailyPromptSelect =
       '*, daily_prompt_bank(*), daily_question_answers(*)';
 
+  static const String _sentenceRoundSelect =
+      '*, sentence_prompt_bank(*), couple_sentence_answers(*)';
+
   // ---------------------------------------------------------------------------
   // 1. Daily Question & Streaks
   // ---------------------------------------------------------------------------
@@ -281,6 +284,199 @@ class PlayRepository {
             column: 'couple_id',
             value: coupleId,
           ),
+          callback: onEvent,
+        )
+        .subscribe();
+    return channel;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. "This or That" — 2-Hour Sync Drop
+  // ---------------------------------------------------------------------------
+
+  Future<TotSession> getOrCreateTotSession() async {
+    final raw = await _client.rpc('get_or_create_tot_session');
+    final sessionRow = Map<String, dynamic>.from(raw as Map);
+    final sessionId = sessionRow['id'] as String;
+    return fetchTotSessionById(sessionId);
+  }
+
+  Future<TotSession> fetchTotSessionById(String sessionId) async {
+    final row = await _client
+        .from('couple_tot_sessions')
+        .select('*, couple_tot_answers(*)')
+        .eq('id', sessionId)
+        .single();
+    final hydrated = await _hydrateTotSessions([row]);
+    return hydrated.first;
+  }
+
+  Future<List<TotSession>> fetchTotSessions(
+    String coupleId, {
+    int limit = 15,
+  }) async {
+    final rows = await _client
+        .from('couple_tot_sessions')
+        .select('*, couple_tot_answers(*)')
+        .eq('couple_id', coupleId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return _hydrateTotSessions(rows);
+  }
+
+  Future<List<TotSession>> _hydrateTotSessions(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    if (rows.isEmpty) return const [];
+
+    final allPromptIds = <String>{};
+    for (final row in rows) {
+      final idsRaw = row['prompt_ids'];
+      if (idsRaw is List) {
+        for (final id in idsRaw) {
+          allPromptIds.add(id.toString());
+        }
+      }
+    }
+
+    final promptsById = <String, TotPrompt>{};
+    if (allPromptIds.isNotEmpty) {
+      final promptRows = await _client
+          .from('this_or_that_bank')
+          .select()
+          .inFilter('id', allPromptIds.toList());
+      for (final pRow in promptRows) {
+        final prompt = TotPrompt.fromJson(pRow);
+        promptsById[prompt.id] = prompt;
+      }
+    }
+
+    return rows.map((row) {
+      final orderedPrompts = <TotPrompt>[];
+      final idsRaw = row['prompt_ids'];
+      if (idsRaw is List) {
+        for (final id in idsRaw) {
+          final prompt = promptsById[id.toString()];
+          if (prompt != null) orderedPrompts.add(prompt);
+        }
+      }
+      return TotSession.fromJson(row, prompts: orderedPrompts);
+    }).toList();
+  }
+
+  Future<TotSession> submitTotAnswers({
+    required String sessionId,
+    required Map<String, String> answers,
+  }) async {
+    await _client.rpc(
+      'submit_tot_answers',
+      params: {
+        'p_session_id': sessionId,
+        'p_answers': answers,
+      },
+    );
+    return fetchTotSessionById(sessionId);
+  }
+
+  RealtimeChannel subscribeToTot({
+    required String coupleId,
+    required void Function(PostgresChangePayload payload) onEvent,
+  }) {
+    final channel = _client.channel('play-tot-$coupleId');
+    final filter = PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'couple_id',
+      value: coupleId,
+    );
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'couple_tot_sessions',
+          filter: filter,
+          callback: onEvent,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'couple_tot_answers',
+          filter: filter,
+          callback: onEvent,
+        )
+        .subscribe();
+    return channel;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. "Finish My Sentence" — 2-Hour Co-op Drop
+  // ---------------------------------------------------------------------------
+
+  Future<SentenceRound> getOrCreateSentenceRound() async {
+    final raw = await _client.rpc('get_or_create_sentence_round');
+    final roundRow = Map<String, dynamic>.from(raw as Map);
+    final roundId = roundRow['id'] as String;
+    return fetchSentenceRoundById(roundId);
+  }
+
+  Future<SentenceRound> fetchSentenceRoundById(String roundId) async {
+    final row = await _client
+        .from('couple_sentence_rounds')
+        .select(_sentenceRoundSelect)
+        .eq('id', roundId)
+        .single();
+    return SentenceRound.fromJson(row);
+  }
+
+  Future<List<SentenceRound>> fetchSentenceRounds(
+    String coupleId, {
+    int limit = 25,
+  }) async {
+    final rows = await _client
+        .from('couple_sentence_rounds')
+        .select(_sentenceRoundSelect)
+        .eq('couple_id', coupleId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return rows.map(SentenceRound.fromJson).toList();
+  }
+
+  Future<SentenceRound> submitSentenceAnswer({
+    required String roundId,
+    required String answerText,
+  }) async {
+    await _client.rpc(
+      'submit_sentence_answer',
+      params: {
+        'p_round_id': roundId,
+        'p_answer': answerText.trim(),
+      },
+    );
+    return fetchSentenceRoundById(roundId);
+  }
+
+  RealtimeChannel subscribeToSentenceRounds({
+    required String coupleId,
+    required void Function(PostgresChangePayload payload) onEvent,
+  }) {
+    final channel = _client.channel('play-sentence-$coupleId');
+    final filter = PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'couple_id',
+      value: coupleId,
+    );
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'couple_sentence_rounds',
+          filter: filter,
+          callback: onEvent,
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'couple_sentence_answers',
+          filter: filter,
           callback: onEvent,
         )
         .subscribe();

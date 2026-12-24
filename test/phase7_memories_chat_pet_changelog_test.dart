@@ -325,8 +325,11 @@ void main() {
       }
 
       await show(GraphicsQuality.balanced);
+      await tester.pumpAndSettle();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await show(GraphicsQuality.high);
       expect(tester.binding.hasScheduledFrame, isTrue);
-      await show(GraphicsQuality.balanced, count: 1);
+      await show(GraphicsQuality.high, count: 1);
       await tester.pump(const Duration(milliseconds: 240));
       expect(find.byIcon(Icons.favorite_rounded), findsWidgets);
       await tester.pump(const Duration(seconds: 1));
@@ -885,7 +888,7 @@ SHA-256: `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`
           tab: MemoryFeedTab.ourMemories,
           coupleId: 'couple-1',
         );
-        expect(ours.map((p) => p.id), ['p1', 'p2']);
+        expect(ours.map((p) => p.id), ['p1']);
 
         final community = MemoryFeedLogic.filterForTab(
           posts: all,
@@ -992,8 +995,9 @@ SHA-256: `bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`
         expect(find.text('Private · Just Us'), findsOneWidget);
         expect(find.text('Secret cozy pancake morning'), findsOneWidget);
         expect(find.text('Sunny botanical garden walk'), findsNothing);
+        expect(find.text('Social Community'), findsOneWidget);
 
-        await tester.tap(find.text('Community'));
+        await tester.tap(find.text('Social Community'));
         await tester.pumpAndSettle();
 
         expect(find.text('Sunny botanical garden walk'), findsOneWidget);

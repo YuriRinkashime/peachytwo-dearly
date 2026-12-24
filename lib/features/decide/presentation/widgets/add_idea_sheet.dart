@@ -1,15 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
 import '../../domain/decide_models.dart';
 
 class AddIdeaSheet extends StatefulWidget {
-  const AddIdeaSheet({
-    super.key,
-    this.initialCategory,
-    required this.onSubmit,
-  });
+  const AddIdeaSheet({super.key, this.initialCategory, required this.onSubmit});
 
   final DecideCategory? initialCategory;
   final Future<void> Function({
@@ -35,13 +30,12 @@ class AddIdeaSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<bool>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => AddIdeaSheet(
-        initialCategory: initialCategory,
-        onSubmit: onSubmit,
-      ),
+      builder: (_) =>
+          AddIdeaSheet(initialCategory: initialCategory, onSubmit: onSubmit),
     );
   }
 
@@ -75,7 +69,7 @@ class _AddIdeaSheetState extends State<AddIdeaSheet> {
 
   void _selectCategory(DecideCategory next) {
     if (_category == next) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     setState(() {
       _category = next;
       _emoji = DecidePresets.emojisFor(next).first;
@@ -170,7 +164,7 @@ class _AddIdeaSheetState extends State<AddIdeaSheet> {
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () {
-                          HapticFeedback.selectionClick();
+                          context.selectionFeedback();
                           setState(() => _emoji = icon);
                         },
                         child: Container(
@@ -243,7 +237,7 @@ class _AddIdeaSheetState extends State<AddIdeaSheet> {
                       label: Text(tag),
                       selected: _vibeTag == tag,
                       onSelected: (selected) {
-                        HapticFeedback.selectionClick();
+                        context.selectionFeedback();
                         setState(() => _vibeTag = selected ? tag : null);
                       },
                       selectedColor: palette.surfaceSoft,

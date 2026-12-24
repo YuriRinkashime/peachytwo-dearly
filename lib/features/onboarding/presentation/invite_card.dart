@@ -31,7 +31,7 @@ class _InviteCardState extends State<InviteCard> {
 
   Future<void> _copy() async {
     if (widget.couple.isInviteExpired) return;
-    HapticFeedback.selectionClick();
+    context.selectionFeedback();
     await Clipboard.setData(ClipboardData(text: widget.couple.inviteCode!));
     if (mounted) _message('Invite code copied');
   }
@@ -39,7 +39,7 @@ class _InviteCardState extends State<InviteCard> {
   Future<void> _share() async {
     if (_sharing || widget.couple.isInviteExpired) return;
     final code = widget.couple.inviteCode!;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     setState(() => _sharing = true);
     try {
       final boundary =

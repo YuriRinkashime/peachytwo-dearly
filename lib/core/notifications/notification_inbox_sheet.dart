@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/dearly_theme.dart';
@@ -6,19 +7,30 @@ import 'notification_models.dart';
 import 'notification_providers.dart';
 
 class NotificationInboxSheet extends ConsumerWidget {
-  const NotificationInboxSheet({super.key, this.onOpenUnlink});
+  const NotificationInboxSheet({
+    super.key,
+    this.onOpenUnlink,
+    this.onNavigateTarget,
+  });
 
   final VoidCallback? onOpenUnlink;
+  final ValueChanged<NotificationRouteTarget>? onNavigateTarget;
 
   static Future<void> show(
     BuildContext context, {
     VoidCallback? onOpenUnlink,
+    ValueChanged<NotificationRouteTarget>? onNavigateTarget,
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
-      builder: (_) => NotificationInboxSheet(onOpenUnlink: onOpenUnlink),
+      builder: (_) => NotificationInboxSheet(
+        onOpenUnlink: onOpenUnlink,
+        onNavigateTarget: onNavigateTarget,
+      ),
     );
   }
 
@@ -35,8 +47,10 @@ class NotificationInboxSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notificationsAsync = ref.watch(coupleNotificationsProvider);
-    final items = notificationsAsync.asData?.value ?? const <CoupleNotification>[];
+    final items =
+        notificationsAsync.asData?.value ?? const <CoupleNotification>[];
     final unreadCount = items.where((n) => !n.isRead).length;
+    final readCount = items.where((n) => n.isRead).length;
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
 
@@ -69,15 +83,47 @@ class NotificationInboxSheet extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (unreadCount > 0)
-                    TextButton(
-                      onPressed: () => ref
-                          .read(coupleNotificationsProvider.notifier)
-                          .markAllAsRead(),
-                      child: const Text('Mark all read'),
-                    ),
                 ],
               ),
+              if (unreadCount > 0 || readCount > 0) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (unreadCount > 0)
+                      TextButton.icon(
+                        onPressed: () => ref
+                            .read(coupleNotificationsProvider.notifier)
+                            .markAllAsRead(),
+                        icon: const Icon(Icons.done_all_rounded, size: 17),
+                        label: const Text('Mark all read'),
+                      ),
+                    if (readCount > 0)
+                      TextButton.icon(
+                        onPressed: () async {
+                          try {
+                            await ref
+                                .read(coupleNotificationsProvider.notifier)
+                                .clearReadNotifications();
+                          } catch (_) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Couldn’t clear read notifications right now.',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                        label: const Text('Clear Read'),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               if (items.isEmpty)
                 Padding(
@@ -102,7 +148,7 @@ class NotificationInboxSheet extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Boops, gentle check-ins, and partner activity will appear here.',
+                        'Boops, chat alerts, comments, and partner activity will appear here.',
                         style: text.bodySmall,
                         textAlign: TextAlign.center,
                       ),
@@ -126,11 +172,31 @@ class NotificationInboxSheet extends ConsumerWidget {
                                 .markAsRead(item.id);
                           }
                           if (!context.mounted) return;
+                          final target = NotificationDeepLink.fromNotification(
+                            item,
+                          );
                           if (item.type ==
                                   CoupleNotificationType.unlinkRequest &&
                               onOpenUnlink != null) {
                             Navigator.of(context).pop();
                             onOpenUnlink!();
+                            return;
+                          }
+                          if (target != null) {
+                            Navigator.of(context).pop();
+                            if (onNavigateTarget != null) {
+                              onNavigateTarget!(target);
+                            } else {
+                              final router = GoRouter.maybeOf(context);
+                              if (router != null) {
+                                final loc = target.toLocation();
+                                if (target.isShellTabRoute) {
+                                  router.go(loc);
+                                } else {
+                                  router.push(loc);
+                                }
+                              }
+                            }
                           }
                         },
                         child: Container(

@@ -1,7 +1,12 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/preferences/device_preferences_provider.dart';
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/cozy_motion.dart';
+import '../../domain/play_models.dart';
 
 /// Keep the contents still while the whole layer moves. An existing result
 /// mounted from history is already at its final scale.
@@ -65,6 +70,7 @@ class PlayPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill ?? p.surfaceSoft,
+        border: Border.all(color: p.cardBorder),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Padding(
@@ -72,7 +78,7 @@ class PlayPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: p.textPrimary, size: 17),
+            Icon(icon, color: p.emphasis, size: 17),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -92,46 +98,153 @@ class PlayPill extends StatelessWidget {
   }
 }
 
-/// Concise 1-line "How it works" tip banner for each Play mini-game.
-class PlayHowItWorksBanner extends StatelessWidget {
+/// Concise dismissible "How it works" tip banner for each Play mini-game.
+class PlayHowItWorksBanner extends StatefulWidget {
   const PlayHowItWorksBanner({
     super.key,
     required this.text,
+    this.tipId,
     this.icon = Icons.tips_and_updates_outlined,
   });
 
   final String text;
+  final String? tipId;
   final IconData icon;
 
   @override
+  State<PlayHowItWorksBanner> createState() => _PlayHowItWorksBannerState();
+}
+
+class _PlayHowItWorksBannerState extends State<PlayHowItWorksBanner> {
+  bool _localDismissed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final effectiveId = widget.tipId ?? 'play_tip_${widget.text.hashCode}';
+    // Check if inside a ProviderScope so standalone widget tests also render cleanly.
+    final hasScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+        null;
+    if (hasScope) {
+      return Consumer(
+        builder: (context, ref, _) {
+          final dismissed = ref.watch(
+            devicePreferencesProvider.select(
+              (p) => p.isTipDismissed(effectiveId),
+            ),
+          );
+          if (dismissed) return const SizedBox.shrink();
+          return _buildBanner(
+            context,
+            onDismiss: () {
+              ref.read(devicePreferencesProvider.notifier)
+                ..hapticSelection()
+                ..dismissTip(effectiveId);
+            },
+          );
+        },
+      );
+    }
+
+    if (_localDismissed) return const SizedBox.shrink();
+    return _buildBanner(
+      context,
+      onDismiss: () => setState(() => _localDismissed = true),
+    );
+  }
+
+  Widget _buildBanner(BuildContext context, {required VoidCallback onDismiss}) {
     final p = context.dearlyPalette;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
         color: p.surfaceSoft.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: p.cardBorder, width: 1.1),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 15, color: p.emphasis),
+          Icon(widget.icon, size: 18, color: p.emphasis),
           const SizedBox(width: 7),
           Expanded(
             child: Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              widget.text,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12,
+                fontSize: 13,
                 color: p.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
             ),
           ),
+          IconButton(
+            tooltip: 'Dismiss tip',
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(Icons.close_rounded, size: 18, color: p.textSecondary),
+            onPressed: onDismiss,
+          ),
         ],
       ),
     );
+  }
+}
+
+/// Live 2-hour drop countdown chip (e.g. `"Next fresh pack in 1h 24m"`).
+/// Triggers [onWindowRolledOver] automatically when a new 2-hour slot begins.
+class PlayDropCountdownPill extends StatefulWidget {
+  const PlayDropCountdownPill({
+    super.key,
+    this.prefix = 'Next fresh pack in',
+    this.nowProvider,
+    this.onWindowRolledOver,
+  });
+
+  final String prefix;
+  final DateTime Function()? nowProvider;
+  final VoidCallback? onWindowRolledOver;
+
+  @override
+  State<PlayDropCountdownPill> createState() => _PlayDropCountdownPillState();
+}
+
+class _PlayDropCountdownPillState extends State<PlayDropCountdownPill> {
+  Timer? _timer;
+  late DateTime _now;
+  late String _slotKey;
+
+  DateTime _currentTime() => (widget.nowProvider ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _now = _currentTime();
+    _slotKey = PlayDropWindow.slotKeyFor(_now);
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted) return;
+      final nextNow = _currentTime();
+      final nextSlot = PlayDropWindow.slotKeyFor(nextNow);
+      setState(() {
+        _now = nextNow;
+      });
+      if (nextSlot != _slotKey) {
+        _slotKey = nextSlot;
+        widget.onWindowRolledOver?.call();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = PlayDropWindow.timeUntilNextDrop(_now);
+    final label =
+        '${widget.prefix} ${PlayDropWindow.formatCountdown(remaining)}';
+    return PlayPill(label: label, icon: Icons.schedule_rounded);
   }
 }
 

@@ -54,7 +54,7 @@
   <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
 </p>
 
-Tap any illustration for a closer look. [Read the v0.8.0 highlights](docs/releases/v0.8.0.md).
+Tap any illustration for a closer look. [Read the v0.9.0 highlights](docs/releases/v0.9.0.md).
 
 ## Install Peachytwo Dearly (Android)
 
@@ -81,7 +81,14 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v0.8.0 · Shipped
+### New in v0.9.0 · Shipped
+
+- **Swipe navigation** connects all five main tabs. Play and Decide have swipeable modes, and Monthsary groups gifts, photos and plans by month.
+- **This or That** and **Finish My Sentence** join Daily, Most Likely and Trivia. New packs and sentence prompts arrive every two hours.
+- **Us Right Now** adds custom moods, note reactions and quoted replies. Open a Boop to respond directly, or send a public Community post to your partner in private chat.
+- **New character art** brings Bunny, Bear and four growing pets to all four themes. High / Ultra adds spring motion, interactive back gestures and pull-down photo dismissal.
+
+### Introduced in v0.8.0
 
 - **Private Partner Chat** lets you exchange texts and photo updates, reply to a specific message, react, and see when your partner has read it.
 - **Shared Couple Pet** gives you a Peach Cat, Mochi Bunny, Matcha Bear, or Lavender Puppy to raise together. Earn Peach Treats through Daily Questions, Love Notes, and Monthsary tasks. Care for your pet to unlock accessories.
@@ -94,11 +101,11 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 - **Decide Together** lets you type 2–6 choices into Quick Spin. Partner hints tell you who has swiped while keeping votes private.
 - **Play Together** adds 35+ Most Likely prompts, a Nobody vote, and a limit of three open rounds. Trivia fits narrow screens more comfortably.
 - **Profiles** support custom photos, a short bio, and a birthday you can keep private or share with your partner.
-- **High (Ultra Cozy)** adds drifting petals and sparkles across Home, Monthsary, Play, and Decide. The PIN screen uses your saved theme immediately, pairing transitions are smoother, and Boops have a five-minute cooldown.
+- **High / Ultra** adds drifting petals and sparkles across Home, Monthsary, Play, and Decide. The PIN screen uses your saved theme immediately, pairing transitions are smoother, and Boops have a five-minute cooldown.
 
 ### Settings and care
 
-- **Graphics Quality** lives in the Setup Wizard and Settings. Pick **Lite** for budget phones with reduced motion and no blur, **Balanced** for gentle motion and soft shadows, or **High** for frosted cards and sparkles. Each partner chooses independently.
+- **Graphics Quality** lives in the Setup Wizard and Settings. Pick **Lite** for budget phones with reduced motion and no blur, **Balanced** for gentle motion and soft shadows, or **High / Ultra** for frosted cards and sparkles. Each partner chooses independently.
 - **Dedicated Settings** brings profile edits, shared space details, personal themes, haptics and update checks together.
 - **Home Boop** sends a quick “thinking of you.” The **Little Moments Inbox** keeps partner notifications in one place with unread counts and swipe-to-read.
 - **Lively Notifications** let you choose Off, Cozy or Lively for Random Sweet Nudges and set quiet hours.
@@ -195,8 +202,10 @@ flowchart LR
   Celebrate each month, personalize your profile, and enjoy more Play Together prompts and livelier High graphics.
 - [x] **Phase 7 (`v0.8.0`) — Private Partner Chat, Shared Couple Pet & Memories Feed** · Shipped
   Send private messages, care for a pet together, and revisit shared moments in a feed.
-- [ ] **Phase 8 (`v0.9.0`) — Bucket List & Date Fund (`/goals`)** · Next
-- [ ] **Phase 9 (`v1.0.0`) — Public Launch**
+- [x] **Phase 8 (`v0.9.0`) — Community, Five Play Modes & Swipe Navigation** · Shipped
+  Share public moments, reply to partner notes, swipe through each month and meet the redesigned characters.
+- [ ] **Phase 9 (`v0.10.0`) — Bucket List & Date Fund (`/goals`)** · Next
+- [ ] **Phase 10 (`v1.0.0`) — Public Launch**
   Push reminders, offline-first caching, accessibility pass, and full `v1.0.0` production release.
 
 ---

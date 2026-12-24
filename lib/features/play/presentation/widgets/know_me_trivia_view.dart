@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -90,8 +89,8 @@ class _KnowMeTriviaViewState extends State<KnowMeTriviaView> {
     return SliverList.list(
       children: [
         const PlayHowItWorksBanner(
-          text:
-              'Write a 3-choice quiz about yourself and see if your partner nails it!',
+          tipId: 'play_trivia_tip',
+          text: 'Write a 3-choice quiz about yourself and see if your partner nails it!',
         ),
         const SizedBox(height: 8),
         // Running Couple Trivia Scoreboard
@@ -471,11 +470,9 @@ class _CreateTriviaSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<_TriviaDraft>(
       context: context,
+      sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: context.reduceMotion
-          ? AnimationStyle.noAnimation
-          : null,
       showDragHandle: true,
       builder: (_) => _CreateTriviaSheet(partnerName: partnerName),
     );
@@ -558,7 +555,7 @@ class _CreateTriviaSheetState extends State<_CreateTriviaSheet> {
                       label: 'Mark ${letters[i]} correct',
                       child: PlayChoice(
                         onPressed: () {
-                          HapticFeedback.selectionClick();
+                          context.selectionFeedback();
                           setState(() => _correctIndex = i);
                         },
                         child: Container(

@@ -1,6 +1,5 @@
 import 'dart:ui' show lerpDouble;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -96,7 +95,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
     final card = widget.queue.first;
     final reduceMotion = context.reduceMotion;
 
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
 
     if (reduceMotion) {
       _dragOffset.value = Offset.zero;
@@ -136,7 +135,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
     }
     _offsetAnim = Tween<Offset>(begin: _dragOffset.value, end: Offset.zero)
         .animate(
-          CurvedAnimation(parent: _animController, curve: Curves.easeOutBack),
+          CurvedAnimation(parent: _animController, curve: context.motionCurve),
         );
     _animController
       ..reset()
@@ -202,7 +201,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                 label: '✨ All',
                 selected: widget.selectedCategory == null,
                 onTap: () {
-                  HapticFeedback.selectionClick();
+                  context.selectionFeedback();
                   widget.onSelectCategory(null);
                 },
               ),
@@ -212,7 +211,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                   label: '${cat.emoji} ${cat.filterLabel}',
                   selected: widget.selectedCategory == cat,
                   onTap: () {
-                    HapticFeedback.selectionClick();
+                    context.selectionFeedback();
                     widget.onSelectCategory(cat);
                   },
                 ),
@@ -298,6 +297,8 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                   right: 0,
                   bottom: 26,
                   child: GestureDetector(
+                    // Own the entire card, including transparent corners.
+                    behavior: HitTestBehavior.opaque,
                     onHorizontalDragStart: _handleDragStart,
                     onHorizontalDragUpdate: _handleDragUpdate,
                     onHorizontalDragEnd: _handleDragEnd,
@@ -432,7 +433,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
               borderColor: palette.cardBorder,
               onPressed: widget.canUndo
                   ? () {
-                      HapticFeedback.selectionClick();
+                      context.selectionFeedback();
                       widget.onUndo();
                     }
                   : null,
@@ -472,7 +473,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
               foregroundColor: palette.emphasis,
               borderColor: palette.cardBorder,
               onPressed: () {
-                HapticFeedback.selectionClick();
+                context.selectionFeedback();
                 widget.onAddIdea();
               },
             ),

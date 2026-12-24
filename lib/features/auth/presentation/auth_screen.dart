@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +75,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    HapticFeedback.lightImpact();
+    context.impactFeedback();
     FocusScope.of(context).unfocus();
     setState(() => _infoMessage = null);
 
@@ -145,9 +144,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: PastelCard(
                   padding: const EdgeInsets.all(26),
                   child: AnimatedSize(
-                    duration: context.reduceMotion
-                        ? Duration.zero
-                        : 300.ms,
+                    duration: context.reduceMotion ? Duration.zero : 300.ms,
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.topCenter,
                     child: Form(
@@ -167,170 +164,159 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                               ),
                             ),
                           ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    'Peachytwo Dearly',
-                                    textAlign: TextAlign.center,
-                                    style: text.headlineMedium,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _isSignUp
-                                        ? 'Create an account for your shared space.'
-                                        : 'Welcome back to your little space for two.',
-                                    textAlign: TextAlign.center,
-                                    style: text.bodyMedium,
-                                  ),
-                                  const SizedBox(height: 22),
-                                  PastelSelector(
-                                    labels: const ['Sign In', 'Sign Up'],
-                                    flat: true,
-                                    selectedIndex: _isSignUp ? 1 : 0,
-                                    onChanged: isLoading
-                                        ? null
-                                        : (i) => _toggleMode(i == 1),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  if (errorMessage != null) ...[
-                                    _StatusBanner(
-                                      message: errorMessage,
-                                      isError: true,
+                          const SizedBox(height: 12),
+                          Text(
+                            'Peachytwo Dearly',
+                            textAlign: TextAlign.center,
+                            style: text.headlineMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _isSignUp
+                                ? 'Create an account for your shared space.'
+                                : 'Welcome back to your little space for two.',
+                            textAlign: TextAlign.center,
+                            style: text.bodyMedium,
+                          ),
+                          const SizedBox(height: 22),
+                          PastelSelector(
+                            labels: const ['Sign In', 'Sign Up'],
+                            flat: true,
+                            selectedIndex: _isSignUp ? 1 : 0,
+                            onChanged: isLoading
+                                ? null
+                                : (i) => _toggleMode(i == 1),
+                          ),
+                          const SizedBox(height: 20),
+                          if (errorMessage != null) ...[
+                            _StatusBanner(message: errorMessage, isError: true),
+                            const SizedBox(height: 14),
+                          ],
+                          if (_infoMessage != null) ...[
+                            _StatusBanner(
+                              message: _infoMessage!,
+                              isError: false,
+                            ),
+                            const SizedBox(height: 14),
+                          ],
+                          TextFormField(
+                            controller: _emailController,
+                            enabled: !isLoading,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Email',
+                              hintText: 'you@example.com',
+                              prefixIcon: Icon(Icons.mail_outline_rounded),
+                            ),
+                            validator: (value) {
+                              final email = (value ?? '').trim();
+                              if (email.isEmpty) {
+                                return 'Please enter your email.';
+                              }
+                              if (!email.contains('@') ||
+                                  !email.contains('.')) {
+                                return 'Please enter a valid email address.';
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _passwordController,
+                            enabled: !isLoading,
+                            obscureText: _obscurePassword,
+                            autofillHints: _isSignUp
+                                ? const [AutofillHints.newPassword]
+                                : const [AutofillHints.password],
+                            textInputAction: _isSignUp
+                                ? TextInputAction.next
+                                : TextInputAction.done,
+                            onFieldSubmitted: (_) {
+                              if (!_isSignUp) _submit();
+                            },
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              hintText: _isSignUp
+                                  ? 'At least 6 characters'
+                                  : null,
+                              prefixIcon: const Icon(
+                                Icons.lock_outline_rounded,
+                              ),
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Show password'
+                                    : 'Hide password',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                ),
+                              ),
+                            ),
+                            validator: (value) {
+                              final pw = value ?? '';
+                              if (pw.isEmpty) {
+                                return 'Please enter your password.';
+                              }
+                              if (pw.length < 6) {
+                                return 'Password must be at least 6 characters.';
+                              }
+                              return null;
+                            },
+                          ),
+                          if (_isSignUp) ...[
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _confirmPasswordController,
+                              enabled: !isLoading,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: const InputDecoration(
+                                labelText: 'Confirm Password',
+                                prefixIcon: Icon(Icons.verified_user_outlined),
+                              ),
+                              validator: (value) {
+                                if (value != _passwordController.text) {
+                                  return 'Passwords do not match.';
+                                }
+                                return null;
+                              },
+                            ),
+                          ],
+                          if (!_isSignUp)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: isLoading
+                                    ? null
+                                    : () =>
+                                          context.push('/auth/forgot-password'),
+                                child: const Text('Forgot password?'),
+                              ),
+                            )
+                          else
+                            const SizedBox(height: 18),
+                          FilledButton(
+                            onPressed: isLoading ? null : _submit,
+                            child: isLoading
+                                ? SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: palette.onPrimary,
                                     ),
-                                    const SizedBox(height: 14),
-                                  ],
-                                  if (_infoMessage != null) ...[
-                                    _StatusBanner(
-                                      message: _infoMessage!,
-                                      isError: false,
-                                    ),
-                                    const SizedBox(height: 14),
-                                  ],
-                                  TextFormField(
-                                    controller: _emailController,
-                                    enabled: !isLoading,
-                                    keyboardType: TextInputType.emailAddress,
-                                    autofillHints: const [AutofillHints.email],
-                                    textInputAction: TextInputAction.next,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Email',
-                                      hintText: 'you@example.com',
-                                      prefixIcon: Icon(
-                                        Icons.mail_outline_rounded,
-                                      ),
-                                    ),
-                                    validator: (value) {
-                                      final email = (value ?? '').trim();
-                                      if (email.isEmpty) {
-                                        return 'Please enter your email.';
-                                      }
-                                      if (!email.contains('@') ||
-                                          !email.contains('.')) {
-                                        return 'Please enter a valid email address.';
-                                      }
-                                      return null;
-                                    },
+                                  )
+                                : Text(
+                                    _isSignUp ? 'Create Account' : 'Sign In',
                                   ),
-                                  const SizedBox(height: 14),
-                                  TextFormField(
-                                    controller: _passwordController,
-                                    enabled: !isLoading,
-                                    obscureText: _obscurePassword,
-                                    autofillHints: _isSignUp
-                                        ? const [AutofillHints.newPassword]
-                                        : const [AutofillHints.password],
-                                    textInputAction: _isSignUp
-                                        ? TextInputAction.next
-                                        : TextInputAction.done,
-                                    onFieldSubmitted: (_) {
-                                      if (!_isSignUp) _submit();
-                                    },
-                                    decoration: InputDecoration(
-                                      labelText: 'Password',
-                                      hintText: _isSignUp
-                                          ? 'At least 6 characters'
-                                          : null,
-                                      prefixIcon: const Icon(
-                                        Icons.lock_outline_rounded,
-                                      ),
-                                      suffixIcon: IconButton(
-                                        tooltip: _obscurePassword
-                                            ? 'Show password'
-                                            : 'Hide password',
-                                        onPressed: () => setState(
-                                          () => _obscurePassword =
-                                              !_obscurePassword,
-                                        ),
-                                        icon: Icon(
-                                          _obscurePassword
-                                              ? Icons.visibility_off_outlined
-                                              : Icons.visibility_outlined,
-                                        ),
-                                      ),
-                                    ),
-                                    validator: (value) {
-                                      final pw = value ?? '';
-                                      if (pw.isEmpty) {
-                                        return 'Please enter your password.';
-                                      }
-                                      if (pw.length < 6) {
-                                        return 'Password must be at least 6 characters.';
-                                      }
-                                      return null;
-                                    },
-                                  ),
-                                  if (_isSignUp) ...[
-                                    const SizedBox(height: 14),
-                                    TextFormField(
-                                      controller: _confirmPasswordController,
-                                      enabled: !isLoading,
-                                      obscureText: _obscurePassword,
-                                      textInputAction: TextInputAction.done,
-                                      onFieldSubmitted: (_) => _submit(),
-                                      decoration: const InputDecoration(
-                                        labelText: 'Confirm Password',
-                                        prefixIcon: Icon(
-                                          Icons.verified_user_outlined,
-                                        ),
-                                      ),
-                                      validator: (value) {
-                                        if (value != _passwordController.text) {
-                                          return 'Passwords do not match.';
-                                        }
-                                        return null;
-                                      },
-                                    ),
-                                  ],
-                                  if (!_isSignUp)
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: isLoading
-                                            ? null
-                                            : () => context.push(
-                                                '/auth/forgot-password',
-                                              ),
-                                        child: const Text('Forgot password?'),
-                                      ),
-                                    )
-                                  else
-                                    const SizedBox(height: 18),
-                                  FilledButton(
-                                    onPressed: isLoading ? null : _submit,
-                                    child: isLoading
-                                        ? SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2.4,
-                                              color: palette.onPrimary,
-                                            ),
-                                          )
-                                        : Text(
-                                            _isSignUp
-                                                ? 'Create Account'
-                                                : 'Sign In',
-                                          ),
-                                  ),
+                          ),
                         ],
                       ),
                     ),

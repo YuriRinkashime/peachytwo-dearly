@@ -13,10 +13,37 @@ class MoodPreset {
     required this.label,
   });
 
+  static const int maxCustomLabelLength = 30;
+  static const List<String> customEmojiChoices = [
+    '💭',
+    '✨',
+    '🥰',
+    '🍓',
+    '🎵',
+    '🌧️',
+    '🔥',
+    '🌸',
+  ];
+
   final String emoji;
   final String label;
 
   String get displayText => '$label $emoji';
+
+  /// Validates a custom mood label (1..30 trimmed characters).
+  static String? validateCustomMood(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'Enter a mood up to 30 characters.';
+    if (trimmed.length > maxCustomLabelLength) {
+      return 'Keep custom mood within $maxCustomLabelLength characters.';
+    }
+    return null;
+  }
+
+  static bool isPresetLabel(String? label) {
+    if (label == null) return false;
+    return presets.any((p) => p.label == label);
+  }
 
   static const List<MoodPreset> presets = [
     MoodPreset(emoji: '🥺', label: 'Missing you'),
@@ -38,24 +65,30 @@ class PartnerStatus {
     required this.moodEmoji,
     required this.moodLabel,
     this.statusNote,
+    this.partnerReaction,
     required this.updatedAt,
   });
 
   static const int maxNoteLength = 80;
+  static const List<String> quickNoteReactions = ['❤️', '🥺', '🫂', '😂', '✨'];
 
   final String userId;
   final String coupleId;
   final String moodEmoji;
   final String moodLabel;
   final String? statusNote;
+  final String? partnerReaction;
   final DateTime updatedAt;
 
   String get moodPill => '$moodLabel $moodEmoji';
 
   bool get hasNote => statusNote != null && statusNote!.trim().isNotEmpty;
+  bool get hasPartnerReaction =>
+      partnerReaction != null && partnerReaction!.trim().isNotEmpty;
 
   factory PartnerStatus.fromJson(Map<String, dynamic> json) {
     final rawNote = json['status_note'] as String?;
+    final rawReaction = json['partner_reaction'] as String?;
     return PartnerStatus(
       userId: json['user_id'] as String,
       coupleId: json['couple_id'] as String,
@@ -66,6 +99,9 @@ class PartnerStatus {
           ? (json['mood_label'] as String).trim()
           : 'Happy & cozy',
       statusNote: rawNote?.trim().isEmpty == true ? null : rawNote?.trim(),
+      partnerReaction: rawReaction?.trim().isEmpty == true
+          ? null
+          : rawReaction?.trim(),
       updatedAt: _parseTimestamp(json['updated_at']),
     );
   }
@@ -75,6 +111,8 @@ class PartnerStatus {
     String? moodLabel,
     String? statusNote,
     bool clearStatusNote = false,
+    String? partnerReaction,
+    bool clearPartnerReaction = false,
     DateTime? updatedAt,
   }) {
     return PartnerStatus(
@@ -83,6 +121,9 @@ class PartnerStatus {
       moodEmoji: moodEmoji ?? this.moodEmoji,
       moodLabel: moodLabel ?? this.moodLabel,
       statusNote: clearStatusNote ? null : (statusNote ?? this.statusNote),
+      partnerReaction: clearPartnerReaction
+          ? null
+          : (partnerReaction ?? this.partnerReaction),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }

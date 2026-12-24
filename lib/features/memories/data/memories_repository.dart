@@ -10,13 +10,64 @@ class MemoriesRepository {
 
   final SupabaseClient _client;
 
-  Future<List<MemoryPost>> fetchVisiblePosts({int limit = 80}) async {
+  /// Builds the exact insert payload for `memory_posts` (exposed for testing).
+  static Map<String, dynamic> buildCreatePostPayload({
+    required String coupleId,
+    required String authorId,
+    required String caption,
+    String? photoPath,
+    required MemoryVisibility visibility,
+    CommunityCategory category = CommunityCategory.moments,
+    required DateTime memoryDate,
+  }) {
+    final cleanPhoto = photoPath?.trim();
+    return {
+      'couple_id': coupleId,
+      'author_id': authorId,
+      'caption': caption.trim(),
+      if (cleanPhoto != null && cleanPhoto.isNotEmpty) 'photo_path': cleanPhoto,
+      'visibility': visibility.dbValue,
+      // Category is only meaningful on public Community posts.
+      'category': visibility == MemoryVisibility.public
+          ? category.dbValue
+          : CommunityCategory.moments.dbValue,
+      'memory_date': formatSqlDate(memoryDate),
+    };
+  }
+
+  /// Builds the exact insert payload for `memory_comments` (exposed for testing).
+  static Map<String, dynamic> buildAddCommentPayload({
+    required String postId,
+    required String authorId,
+    required String body,
+    String? parentCommentId,
+  }) {
+    final cleanParent = parentCommentId?.trim();
+    return {
+      'post_id': postId,
+      'author_id': authorId,
+      'body': body.trim(),
+      if (cleanParent != null && cleanParent.isNotEmpty)
+        'parent_comment_id': cleanParent,
+    };
+  }
+
+  Future<List<MemoryPost>> fetchVisiblePosts({int limit = 120}) async {
     final rows = await _client
         .from('memory_posts')
         .select()
         .order('created_at', ascending: false)
         .limit(limit);
     return rows.map(MemoryPost.fromJson).toList();
+  }
+
+  Future<MemoryPost?> fetchPostById(String postId) async {
+    final row = await _client
+        .from('memory_posts')
+        .select()
+        .eq('id', postId)
+        .maybeSingle();
+    return row == null ? null : MemoryPost.fromJson(row);
   }
 
   Future<List<MemoryComment>> fetchCommentsForPosts(
@@ -66,18 +117,22 @@ class MemoriesRepository {
     required String caption,
     String? photoPath,
     required MemoryVisibility visibility,
+    CommunityCategory category = CommunityCategory.moments,
     required DateTime memoryDate,
   }) async {
     final row = await _client
         .from('memory_posts')
-        .insert({
-          'couple_id': coupleId,
-          'author_id': authorId,
-          'caption': caption.trim(),
-          'photo_path': photoPath,
-          'visibility': visibility.dbValue,
-          'memory_date': formatSqlDate(memoryDate),
-        })
+        .insert(
+          buildCreatePostPayload(
+            coupleId: coupleId,
+            authorId: authorId,
+            caption: caption,
+            photoPath: photoPath,
+            visibility: visibility,
+            category: category,
+            memoryDate: memoryDate,
+          ),
+        )
         .select()
         .single();
     return MemoryPost.fromJson(row);
@@ -108,12 +163,14 @@ class MemoriesRepository {
   }) async {
     final row = await _client
         .from('memory_comments')
-        .insert({
-          'post_id': postId,
-          'author_id': authorId,
-          'body': body.trim(),
-          'parent_comment_id': ?parentCommentId,
-        })
+        .insert(
+          buildAddCommentPayload(
+            postId: postId,
+            authorId: authorId,
+            body: body,
+            parentCommentId: parentCommentId,
+          ),
+        )
         .select()
         .single();
     return MemoryComment.fromJson(row);
@@ -158,7 +215,7 @@ class MemoriesRepository {
     required String coupleId,
     required void Function() onChange,
   }) {
-    final channel = _client.channel('memories-feed-$coupleId');
+    final channel = _client.channel('memories-community-feed-$coupleId');
     channel
         .onPostgresChanges(
           event: PostgresChangeEvent.all,

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +9,10 @@ import '../../../core/widgets/pastel_card.dart';
 /// The router immediately replaces /pair, so let the celebration travel
 /// across that transition in the root overlay.
 void celebratePairing(BuildContext context) {
-  HapticFeedback.lightImpact();
+  context.impactFeedback();
   final overlay = Overlay.of(context, rootOverlay: true);
   final reduced = context.reduceMotion;
-  final count = context.dearlyGraphicsQuality.enableSparklesAndGlow ? 14 : 6;
+  final count = context.ultraMotion ? 14 : 0;
   final p = context.dearlyPalette;
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -65,7 +64,7 @@ void celebratePairing(BuildContext context) {
                   )
                   .fadeIn(duration: reduced ? 0.ms : 240.ms)
                   .scaleXY(
-                    begin: reduced ? 1 : .8,
+                    begin: count == 0 ? 1 : .8,
                     end: 1,
                     duration: reduced ? 0.ms : 420.ms,
                     curve: Curves.easeOutBack,

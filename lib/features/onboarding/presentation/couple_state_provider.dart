@@ -118,7 +118,9 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
   Future<void> completeOnboarding({
     required String nickname,
     required String avatarUrl,
+    String? bio,
     DateTime? birthday,
+    BirthdayVisibility birthdayVisibility = BirthdayVisibility.private,
     required DearlyThemeId themeId,
     required CoupleType coupleType,
     DateTime? anniversaryDate,
@@ -139,7 +141,9 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
       userId: user.id,
       nickname: nickname,
       avatarUrl: avatarUrl,
+      bio: bio,
       birthday: birthday,
+      birthdayVisibility: birthdayVisibility,
       themeId: themeId,
     );
 

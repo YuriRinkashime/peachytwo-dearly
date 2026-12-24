@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../preferences/device_preferences.dart';
@@ -13,6 +12,8 @@ class PastelSelector extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.icons,
+    this.pages,
+    this.counts,
     this.flat = false,
     this.quality,
   });
@@ -21,6 +22,8 @@ class PastelSelector extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int>? onChanged;
   final List<(IconData, IconData)>? icons;
+  final PageController? pages;
+  final List<int>? counts;
   final bool flat;
   final GraphicsQuality? quality;
 
@@ -29,26 +32,42 @@ class PastelSelector extends StatelessWidget {
     final p = context.dearlyPalette;
     final navigation = icons != null;
     final tier = quality ?? context.dearlyGraphicsQuality;
-    final high = navigation && tier.enableSparklesAndGlow;
+    final high =
+        tier.enableSparklesAndGlow && !MediaQuery.disableAnimationsOf(context);
     final duration =
         tier.reduceMotion || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : Duration(milliseconds: high ? 410 : 280);
 
+    final curve = high ? const DearlySpring() : Curves.easeOutCubic;
     final content = Padding(
       padding: EdgeInsets.all(navigation ? 7 : 5),
       child: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedAlign(
-              alignment: AlignmentDirectional(
-                2 * selectedIndex / (labels.length - 1) - 1,
-                0,
-              ),
-              duration: duration,
-              curve: navigation
-                  ? const Cubic(.2, .85, .33, 1.09)
-                  : Curves.easeOutCubic,
+            child: ListenableBuilder(
+              listenable: pages ?? kAlwaysCompleteAnimation,
+              builder: (context, thumb) {
+                final controller = pages;
+                final tracking =
+                    controller != null &&
+                    controller.hasClients &&
+                    controller.position.hasContentDimensions &&
+                    !tier.reduceMotion &&
+                    !MediaQuery.disableAnimationsOf(context);
+                final index = tracking
+                    ? controller.page!
+                    : selectedIndex.toDouble();
+                return AnimatedAlign(
+                  alignment: AlignmentDirectional(
+                    2 * index / (labels.length - 1) - 1,
+                    0,
+                  ),
+                  duration: tracking ? Duration.zero : duration,
+                  curve: curve,
+                  child: thumb,
+                );
+              },
               child: FractionallySizedBox(
                 widthFactor: 1 / labels.length,
                 heightFactor: 1,
@@ -59,12 +78,12 @@ class PastelSelector extends StatelessWidget {
                           ? BorderSide(color: p.cardBorder)
                           : BorderSide.none,
                     ),
-                    color: high
+                    color: high && navigation
                         ? null
                         : navigation
                         ? p.surfaceSoft
                         : p.cardSurface,
-                    gradient: high
+                    gradient: high && navigation
                         ? LinearGradient(
                             colors: [
                               p.accentGlow,
@@ -107,7 +126,9 @@ class PastelSelector extends StatelessWidget {
                       onTap: onChanged == null
                           ? null
                           : () {
-                              if (!selected) HapticFeedback.selectionClick();
+                              if (!selected && !tier.reduceMotion) {
+                                context.selectionFeedback();
+                              }
                               onChanged!(i);
                             },
                       child: Container(
@@ -119,7 +140,7 @@ class PastelSelector extends StatelessWidget {
                             if (icons case final symbols?) ...[
                               AnimatedScale(
                                 scale: selected ? (high ? 1.18 : 1.09) : .96,
-                                curve: Curves.easeOutBack,
+                                curve: curve,
                                 duration: duration,
                                 child: Icon(
                                   selected ? symbols[i].$2 : symbols[i].$1,
@@ -132,17 +153,32 @@ class PastelSelector extends StatelessWidget {
                             Flexible(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
-                                child: Text(
-                                  labels[i],
-                                  maxLines: 1,
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: color,
-                                        fontSize: navigation ? 12 : 15,
-                                        fontWeight: selected
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      labels[i],
+                                      maxLines: 1,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelLarge
+                                          ?.copyWith(
+                                            color: color,
+                                            fontSize: navigation ? 12 : 15,
+                                            fontWeight: selected
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                          ),
+                                    ),
+                                    if ((counts?[i] ?? 0) > 0) ...[
+                                      const SizedBox(width: 8),
+                                      Badge(
+                                        backgroundColor: p.primary,
+                                        textColor: p.onPrimary,
+                                        label: Text(counts![i].toString()),
                                       ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ),

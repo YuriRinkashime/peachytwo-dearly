@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/theme/strawberry_milk_theme.dart';
+import '../../../../core/widgets/companion_art.dart';
 import '../../domain/pet_models.dart';
 
 class CouplePetIllustration extends StatelessWidget {
@@ -38,6 +39,7 @@ class CouplePetIllustration extends StatelessWidget {
           accessory,
           sleepy,
           context.dearlyPalette,
+          context.reduceMotion,
         ),
       ),
     );
@@ -50,7 +52,7 @@ class CouplePetIllustration extends StatelessWidget {
       ].join(', '),
       child: SizedBox.square(
         dimension: size,
-        child: animate && !context.reduceMotion
+        child: animate && context.ultraMotion
             ? _PetMotion(reaction: reaction, child: art)
             : art,
       ),
@@ -220,20 +222,22 @@ class _CouplePetPainter extends CustomPainter {
     this.accessory,
     this.sleepy,
     this.palette,
+    this.flat,
   );
   final PetSpecies species;
   final PetStage stage;
   final PetAccessory? accessory;
   final bool sleepy;
   final DearlyPalette palette;
+  final bool flat;
+  late CompanionArt _art;
 
   static const ink = StrawberryMilkColors.warmCocoa;
   static const cream = StrawberryMilkColors.creamyWhite;
   static const rose = StrawberryMilkColors.strawberryPrimary;
-  static const berry = StrawberryMilkColors.strawberryDeep;
+  Color get berry => palette.primaryDeep;
   Color get fur => species.bodyColor;
   Color get accent => species.earInnerColor;
-  final _fill = Paint();
   final _pen = Paint()
     ..color = ink
     ..style = PaintingStyle.stroke
@@ -241,8 +245,7 @@ class _CouplePetPainter extends CustomPainter {
     ..strokeJoin = StrokeJoin.round;
 
   void _shape(Canvas c, Path path, Color color, [double stroke = 3]) {
-    c.drawPath(path, _fill..color = color);
-    if (stroke > 0) c.drawPath(path, _pen..strokeWidth = stroke);
+    _art.fill(path, color, stroke);
   }
 
   void _oval(
@@ -253,19 +256,23 @@ class _CouplePetPainter extends CustomPainter {
     double ry,
     Color color, [
     double stroke = 0,
-  ]) {
-    final rect = Rect.fromCenter(
-      center: Offset(x, y),
-      width: rx * 2,
-      height: ry * 2,
-    );
-    c.drawOval(rect, _fill..color = color);
-    if (stroke > 0) c.drawOval(rect, _pen..strokeWidth = stroke);
-  }
+  ]) => _art.oval(x, y, rx, ry, color, stroke);
 
   // Design space is 160 by 160. The origin sits between the ears.
   @override
   void paint(Canvas c, Size size) {
+    _art = CompanionArt(
+      c,
+      switch (species) {
+        PetSpecies.mochiBunny => CompanionShape.bunny,
+        PetSpecies.peachCat => CompanionShape.cat,
+        PetSpecies.matchaBear => CompanionShape.bear,
+        PetSpecies.lavenderPuppy => CompanionShape.puppy,
+      },
+      fur,
+      accent,
+      flat: flat,
+    );
     c.save();
     c.scale(size.width / 160, size.height / 160);
     c.translate(80, 0);
@@ -275,26 +282,39 @@ class _CouplePetPainter extends CustomPainter {
     } else {
       final grown = stage == PetStage.companion;
       if (!grown) {
-        c.translate(0, 17);
-        c.scale(.89);
+        c.translate(0, 26);
+        c.scale(.81);
       } else {
         _star(c, -61, 35, 8);
         _star(c, 64, 28, 5);
         _tail(c);
       }
-      _oval(c, 0, 116, 39, 29, fur, 3);
+      _shape(
+        c,
+        Path()
+          ..moveTo(-32, 97)
+          ..cubicTo(-46, 131, -33, 147, 0, 147)
+          ..cubicTo(33, 147, 46, 131, 32, 97)
+          ..close(),
+        fur,
+      );
       _oval(c, 0, 124, 24, 18, cream);
       for (final side in [-1, 1]) {
         c.save();
         c.scale(side.toDouble(), 1);
         _oval(c, 31, 136, 14, 10, fur, 3);
         _oval(c, 31, 138, 6, 3.5, accent);
-        _oval(c, 23, 117, 9, 12, fur, 2.6);
         c.restore();
       }
-      if (!grown) c.translate(0, 7);
-      _head(c);
+      if (!grown) {
+        c.translate(0, -4);
+        c.scale(1.08);
+      }
+      _art.head(sleepy: sleepy);
       if (accessory == PetAccessory.scarf) _scarf(c);
+      for (final side in [-1.0, 1.0]) {
+        _art.paw(side * (grown ? 30 : 19), 119, angle: side * .42);
+      }
       _hat(c);
     }
     c.restore();
@@ -338,9 +358,10 @@ class _CouplePetPainter extends CustomPainter {
     _shape(
       c,
       Path()
-        ..moveTo(0, 24)
-        ..cubicTo(44, 24, 82, 146, 0, 146)
-        ..cubicTo(-82, 146, -44, 24, 0, 24),
+        ..moveTo(-45, 96)
+        ..cubicTo(-45, 62, -24, 24, 0, 24)
+        ..cubicTo(24, 24, 45, 62, 45, 96)
+        ..quadraticBezierTo(0, 137, -45, 96),
       fur,
     );
     _oval(c, -16, 49, 6, 9, cream);
@@ -349,7 +370,7 @@ class _CouplePetPainter extends CustomPainter {
     c.save();
     c.translate(0, 23);
     c.scale(.73);
-    _face(c);
+    _art.face(sleepy);
     c.restore();
     _shape(
       c,
@@ -374,123 +395,13 @@ class _CouplePetPainter extends CustomPainter {
       _scarf(c);
       c.restore();
     }
-    c.translate(0, -14);
+    for (final side in [-1.0, 1.0]) {
+      _art.paw(side * 27, 100, angle: side * .18);
+    }
+    // Scale the headwear to the egg crown, leaving room for the sprout.
+    c.translate(0, -5);
+    c.scale(.8);
     _hat(c);
-  }
-
-  void _head(Canvas c) {
-    for (final side in [-1, 1]) {
-      c.save();
-      c.scale(side.toDouble(), 1);
-      switch (species) {
-        case PetSpecies.peachCat:
-          _shape(
-            c,
-            Path()
-              ..moveTo(11, 44)
-              ..quadraticBezierTo(43, 5, 46, 29)
-              ..lineTo(50, 66)
-              ..close(),
-            fur,
-          );
-          _shape(
-            c,
-            Path()
-              ..moveTo(24, 43)
-              ..lineTo(39, 30)
-              ..lineTo(42, 55)
-              ..close(),
-            accent,
-            0,
-          );
-        case PetSpecies.mochiBunny:
-          c.translate(24, 33);
-          c.rotate(side < 0 ? -.06 : .27);
-          _oval(c, 0, 0, 13, 27, fur, 3);
-          _oval(c, 0, 1, 7, 19, accent);
-        case PetSpecies.matchaBear:
-          _oval(c, 40, 45, 18, 18, fur, 3);
-          _oval(c, 40, 45, 10, 10, accent);
-        case PetSpecies.lavenderPuppy:
-          _shape(
-            c,
-            Path()
-              ..moveTo(30, 43)
-              ..cubicTo(62, 27, 83, 106, 53, 99)
-              ..quadraticBezierTo(39, 95, 30, 43),
-            accent,
-          );
-      }
-      c.restore();
-    }
-    _shape(
-      c,
-      Path()
-        ..moveTo(0, 38)
-        ..cubicTo(38, 38, 46, 49, 53, 76)
-        ..cubicTo(60, 106, 32, 113, 0, 113)
-        ..cubicTo(-32, 113, -60, 106, -53, 76)
-        ..cubicTo(-46, 49, -38, 38, 0, 38),
-      fur,
-    );
-    if (species == PetSpecies.peachCat) {
-      for (final x in [-10.0, 0.0, 10.0]) {
-        _oval(c, x, 48, 3.5, x == 0 ? 8 : 6, accent);
-      }
-    } else if (species == PetSpecies.lavenderPuppy) {
-      _oval(c, -21, 72, 16, 20, accent);
-    } else {
-      _oval(c, -16, 47, 8, 3, cream);
-    }
-    _face(c);
-  }
-
-  void _face(Canvas c) {
-    final puppy = species == PetSpecies.lavenderPuppy;
-    final bear = species == PetSpecies.matchaBear;
-    if (puppy || bear) _oval(c, 0, 89, 17, 13, cream);
-    for (final side in [-1, 1]) {
-      c.save();
-      c.scale(side.toDouble(), 1);
-      _oval(c, 33, 89, 10, 5.5, rose.withValues(alpha: .66));
-      _oval(c, 30, 88, 2, 1.4, cream);
-      if (sleepy) {
-        c.drawPath(
-          Path()
-            ..moveTo(13, 75)
-            ..quadraticBezierTo(21, 84, 29, 74),
-          _pen..strokeWidth = 3.4,
-        );
-      } else {
-        _oval(c, 21, 76, 6.7, 8.5, ink);
-        _oval(c, 19, 73, 2.8, 2.8, cream);
-        _oval(c, 23, 79, 1.3, 1.3, cream);
-      }
-      if (species == PetSpecies.peachCat) {
-        c.drawPath(
-          Path()
-            ..moveTo(46, 85)
-            ..lineTo(59, 82)
-            ..moveTo(46, 91)
-            ..lineTo(58, 95),
-          _pen..strokeWidth = 2.2,
-        );
-      }
-      c.restore();
-    }
-    _oval(c, 0, 84, bear || puppy ? 5.5 : 3.8, 3.2, ink);
-    if (sleepy) {
-      _oval(c, 0, 93, 3, 3.6, ink);
-    } else {
-      if (puppy) _oval(c, 0, 95, 5, 6, rose, 2);
-      c.drawPath(
-        Path()
-          ..moveTo(-9, 90)
-          ..quadraticBezierTo(-5, 97, 0, 89)
-          ..quadraticBezierTo(5, 97, 9, 90),
-        _pen..strokeWidth = 2.6,
-      );
-    }
   }
 
   void _scarf(Canvas c) {
@@ -525,6 +436,7 @@ class _CouplePetPainter extends CustomPainter {
       rose,
     );
     _oval(c, 19, 1, 8, 7, berry, 2);
+    _oval(c, 17, -1, 2.4, 1.6, cream);
     c.restore();
   }
 
@@ -551,7 +463,8 @@ class _CouplePetPainter extends CustomPainter {
           );
           c.restore();
         }
-        _oval(c, 0, 0, 5, 5, berry, 2.5);
+        _oval(c, 0, 0, 5.5, 5.5, berry, 2.5);
+        _oval(c, -1.5, -2, 1.6, 1.2, cream);
       case PetAccessory.sprout:
         c.drawPath(
           Path()
@@ -603,5 +516,6 @@ class _CouplePetPainter extends CustomPainter {
       old.stage != stage ||
       old.accessory != accessory ||
       old.sleepy != sleepy ||
-      old.palette != palette;
+      old.palette != palette ||
+      old.flat != flat;
 }

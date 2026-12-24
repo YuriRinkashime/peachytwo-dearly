@@ -77,13 +77,10 @@ class CozyPressScale extends StatefulWidget {
 class _CozyPressScaleState extends State<CozyPressScale>
     with SingleTickerProviderStateMixin {
   AnimationController? _controller;
-  late final _scale = TweenSequence<double>([
+  Animation<double> _scale(Curve curve) => TweenSequence<double>([
     TweenSequenceItem(tween: Tween(begin: 1.0, end: .94), weight: 25),
     TweenSequenceItem(
-      tween: Tween(
-        begin: .94,
-        end: 1.0,
-      ).chain(CurveTween(curve: Curves.easeOutBack)),
+      tween: Tween(begin: .94, end: 1.0).chain(CurveTween(curve: curve)),
       weight: 75,
     ),
   ]).animate(_controller!);
@@ -118,7 +115,9 @@ class _CozyPressScaleState extends State<CozyPressScale>
       onPointerUp: animated ? (_) => _controller!.forward() : null,
       onPointerCancel: animated ? (_) => _controller!.reverse() : null,
       child: ScaleTransition(
-        scale: animated ? _scale : kAlwaysCompleteAnimation,
+        scale: animated
+            ? _scale(context.motionCurve)
+            : kAlwaysCompleteAnimation,
         child: widget.child,
       ),
     );

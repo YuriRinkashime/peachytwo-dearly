@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
@@ -42,10 +41,7 @@ class MatchCelebrationSheet extends StatefulWidget {
           ? Duration.zero
           : const Duration(milliseconds: 240),
       pageBuilder: (context, animation, secondaryAnimation) {
-        return MatchCelebrationSheet(
-          card: card,
-          partnerName: partnerName,
-        );
+        return MatchCelebrationSheet(card: card, partnerName: partnerName);
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         if (reduceMotion) return child;
@@ -54,7 +50,7 @@ class MatchCelebrationSheet extends StatefulWidget {
           curve: Curves.easeOutCubic,
         );
         final scale = Tween<double>(begin: 0.90, end: 1.0).animate(
-          CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+          CurvedAnimation(parent: animation, curve: context.motionCurve),
         );
         return FadeTransition(
           opacity: fade,
@@ -87,8 +83,8 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
-      HapticFeedback.mediumImpact();
-      if (!context.reduceMotion) {
+      context.impactFeedback(strong: true);
+      if (context.ultraMotion) {
         _burstController.forward();
       }
     }
@@ -128,7 +124,7 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
                         alignment: Alignment.center,
                         clipBehavior: Clip.none,
                         children: [
-                          if (!reduceMotion)
+                          if (context.ultraMotion)
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: RepaintBoundary(
@@ -248,10 +244,9 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       onPressed: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.of(
-                          context,
-                        ).pop(MatchCelebrationAction.letsDoIt);
+                        context.selectionFeedback();
+                        Navigator.of(context)
+                            .pop(MatchCelebrationAction.letsDoIt);
                       },
                       icon: const Icon(Icons.favorite_rounded, size: 18),
                       label: const Text("Let's do it!"),
@@ -259,10 +254,9 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
                     const SizedBox(height: 10),
                     OutlinedButton(
                       onPressed: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.of(
-                          context,
-                        ).pop(MatchCelebrationAction.keepSwiping);
+                        context.selectionFeedback();
+                        Navigator.of(context)
+                            .pop(MatchCelebrationAction.keepSwiping);
                       },
                       child: const Text('Keep swiping'),
                     ),
@@ -298,10 +292,8 @@ class _PreviewPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -328,10 +320,7 @@ class _BurstParticle {
 }
 
 class _MatchBurstPainter extends CustomPainter {
-  const _MatchBurstPainter({
-    required this.progress,
-    required this.palette,
-  });
+  const _MatchBurstPainter({required this.progress, required this.palette});
 
   final double progress;
   final DearlyPalette palette;

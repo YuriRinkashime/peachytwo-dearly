@@ -76,7 +76,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
 
   Future<void> _renamePet(CouplePet pet) async {
     final controller = TextEditingController(text: pet.name);
-    final newName = await showDialog<String>(
+    final newName = await showDearlyDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Rename Couple Pet'),
