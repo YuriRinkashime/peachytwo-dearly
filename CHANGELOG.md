@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.7.0...v0.7.1) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* resolve Android release lint crash and improve release changelogs ([7049bc0](https://github.com/YuriRinkashime/peachytwo-dearly/commit/7049bc08733700b76b2ff3dc3634a1958b50da8e))
+
 ## [0.7.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.6.1...v0.7.0) (2026-12-24)
 
 
