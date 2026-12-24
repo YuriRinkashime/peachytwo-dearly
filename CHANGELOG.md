@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.7.1...v0.8.0) (2026-12-24)
+
+
+### ✨ What's New
+
+* add Markdown changelog view, Private Partner Chat, Shared Couple Pet, and Memories Feed ([733c2d1](https://github.com/YuriRinkashime/peachytwo-dearly/commit/733c2d1b3eed6ebd5a80cfc86ec945b8242df8c9))
+
 ## [0.7.1](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.7.0...v0.7.1) (2026-12-24)
 
 
