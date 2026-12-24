@@ -66,6 +66,13 @@ android {
             signingConfig = signingConfigs.getByName(if (signingKeys == null) "debug" else "release")
         }
     }
+
+    // Work around AGP 9.3.1 internal AndroidLintWorkAction crash (CommentDetector/JavaDocParser
+    // calling Java 21's List.removeLast() while analyzing :image_picker_android on JDK 17).
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {

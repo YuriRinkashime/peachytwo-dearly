@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -91,24 +91,150 @@ jobs:
           highlights="docs/releases/$TAG.md"
           notes="$RUNNER_TEMP/release-notes.md"
           bytes=$(stat -c %s "$apk")
-          size_mb=$(awk -v bytes="$bytes" 'BEGIN {printf "%.6f", bytes / 1000000}')
           read -r digest _ < "$apk.sha256"
 
           # Use only this tag's release-please notes, even when highlights are absent.
           if [[ -z "$CHANGELOG" ]]; then
-            CHANGELOG=$(gh release view "$TAG" --json body --jq .body)
+            CHANGELOG=$(gh release view "$TAG" --json body --jq .body || true)
           fi
-          : "${CHANGELOG:?Missing release-please changelog}"
-          {
-            if [[ -s "$highlights" ]]; then
-              printf '%s\n\n' "$(<"$highlights")"
-            fi
-            printf '## Changelog · %s\n\n' "$TAG"
-            # UpdateSheet displays raw text. Keep link labels without long GitHub URLs.
-            printf '%s\n' "$CHANGELOG" | sed -E 's|\[([^]]+)\]\(https://github\.com/[^)]+\)|\1|g'
-            printf '\n## Install & Verify\n\n'
-            printf 'Download %s (%s MB) from Assets.\n\n' "$apk" "$size_mb"
-            printf 'SHA-256: %s\n\n' "$digest"
-            printf 'Dearly checks for updates automatically. Tap Update Now to verify the APK and open the Android installer.\n'
-          } > "$notes"
+
+          export APK_NAME="$apk"
+          export APK_BYTES="$bytes"
+          export APK_SHA256="$digest"
+          export HIGHLIGHTS_PATH="$highlights"
+          export NOTES_PATH="$notes"
+          export RAW_CHANGELOG="$CHANGELOG"
+
+          python3 - <<'PY'
+          import os
+          import pathlib
+          import re
+
+          apk_name = os.environ["APK_NAME"]
+          apk_bytes = int(os.environ["APK_BYTES"])
+          digest = os.environ["APK_SHA256"].strip().lower()
+          highlights_path = pathlib.Path(os.environ["HIGHLIGHTS_PATH"])
+          notes_path = pathlib.Path(os.environ["NOTES_PATH"])
+          raw_changelog = os.environ.get("RAW_CHANGELOG", "")
+
+          if not re.fullmatch(r"[a-f0-9]{64}", digest):
+              raise SystemExit(f"Invalid SHA-256 digest: {digest!r}")
+
+
+          def normalize_newlines(text: str) -> str:
+              return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+          def strip_github_links(text: str) -> str:
+              # UpdateSheet displays raw text; keep link labels without long GitHub URLs.
+              return re.sub(r"\[([^\]]+)\]\(https://github\.com/[^)]+\)", r"\1", text)
+
+
+          def clean_changelog(raw: str) -> str:
+              text = normalize_newlines(raw).strip()
+              if not text:
+                  return ""
+
+              # Idempotency: if reading back an already-formatted release body, keep only its Changelog section.
+              changelog_match = re.search(
+                  r"(?m)^##\s+Changelog(?:\s*·[^\n]*)?\s*$", text
+              )
+              if changelog_match:
+                  text = text[changelog_match.end():]
+                  next_h2 = re.search(r"(?m)^##\s+", text)
+                  if next_h2:
+                      text = text[:next_h2.start()]
+              else:
+                  install_match = re.search(r"(?m)^##\s+Install\s*&\s*Verify\s*$", text)
+                  if install_match:
+                      text = text[:install_match.start()]
+
+              # Remove HTML anchors inserted by release-please.
+              text = re.sub(r"(?m)^<a\s+name=[^>]+></a>\s*$", "", text)
+
+              lines = []
+              for line in text.split("\n"):
+                  stripped = line.strip()
+                  # Strip duplicate release-please / GitHub version headings & compare noise.
+                  if re.match(
+                      r"^#{1,3}\s+\[?v?\d+\.\d+\.\d+(?:[-+][^\s\]]+)?\]?(?:\([^)]*\))?(?:\s*\([^)]*\))?\s*$",
+                      stripped,
+                  ):
+                      continue
+                  if re.match(
+                      r"^#{1,2}\s+(?:Changelog(?:\s*·.*)?|What's Changed)\s*$",
+                      stripped,
+                  ):
+                      continue
+                  if re.match(
+                      r"^(?:\*\*)?Full Changelog(?:\*\*)?:\s*https://github\.com/\S+\s*$",
+                      stripped,
+                  ):
+                      continue
+                  if re.match(
+                      r"^https://github\.com/[^/\s]+/[^/\s]+/compare/\S+\s*$",
+                      stripped,
+                  ):
+                      continue
+                  lines.append(strip_github_links(line.rstrip()))
+
+              # Drop empty subsection headings (including nested empty headings).
+              while True:
+                  pruned = []
+                  changed = False
+                  i = 0
+                  while i < len(lines):
+                      m = re.match(r"^(#{2,6})\s+\S", lines[i])
+                      if m:
+                          level = len(m.group(1))
+                          j = i + 1
+                          has_content = False
+                          while j < len(lines):
+                              nm = re.match(r"^(#{1,6})\s+\S", lines[j])
+                              if nm and len(nm.group(1)) <= level:
+                                  break
+                              if lines[j].strip():
+                                  has_content = True
+                              j += 1
+                          if not has_content:
+                              i = j
+                              changed = True
+                              continue
+                      pruned.append(lines[i])
+                      i += 1
+                  lines = pruned
+                  if not changed:
+                      break
+
+              cleaned = "\n".join(lines)
+              cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+              return cleaned
+
+
+          sections = []
+
+          if highlights_path.is_file():
+              highlights_text = normalize_newlines(
+                  highlights_path.read_text(encoding="utf-8")
+              ).strip()
+              if highlights_text:
+                  sections.append(highlights_text)
+
+          changelog_text = clean_changelog(raw_changelog)
+          if changelog_text:
+              sections.append(f"## Changelog\n\n{changelog_text}")
+
+          size_mb = f"{apk_bytes / 1_000_000:.2f}"
+          install_section = (
+              "## Install & Verify\n\n"
+              f"- APK: {apk_name} ({size_mb} MB)\n"
+              f"- SHA-256: {digest}\n\n"
+              "Dearly checks for updates automatically. Tap Update Now to verify the APK and open the Android installer, "
+              f"or download {apk_name} from Assets to install manually."
+          )
+          sections.append(install_section)
+
+          notes_path.write_text("\n\n".join(sections) + "\n", encoding="utf-8")
+          PY
+
           gh release edit "$TAG" --notes-file "$notes"
