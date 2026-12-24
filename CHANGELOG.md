@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.6.1...v0.7.0) (2026-12-24)
+
+
+### ✨ What's New
+
+* add Monthsary Hub, custom profile PFP/bio, Decide Quick Spin, Play Nobody mode, and animation/bug fixes ([deef75a](https://github.com/YuriRinkashime/peachytwo-dearly/commit/deef75aa81b4e7099da1f33bf0e0ef504cf79459))
+
 ## [0.6.1](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.6.0...v0.6.1) (2026-12-23)
 
 
