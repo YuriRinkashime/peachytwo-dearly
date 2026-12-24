@@ -25,11 +25,12 @@ class TiebreakerWheelModal extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      sheetAnimationStyle: context.reduceMotion
+          ? AnimationStyle.noAnimation
+          : null,
       showDragHandle: true,
-      builder: (_) => TiebreakerWheelModal(
-        activeMatches: activeMatches,
-        random: random,
-      ),
+      builder: (_) =>
+          TiebreakerWheelModal(activeMatches: activeMatches, random: random),
     );
   }
 
@@ -143,7 +144,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
     var delta = desiredMod - currentMod;
     if (delta <= 0) delta += 2 * math.pi;
 
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     final fullSpins = reduceMotion ? 0 : 5;
     final targetAngle = _currentAngle + (fullSpins * 2 * math.pi) + delta;
 
@@ -181,7 +182,7 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     final entries = _wheelEntries;
     final isSampled = widget.activeMatches.length > entries.length;
 
@@ -220,12 +221,8 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
                       child: AnimatedBuilder(
                         animation: _controller,
                         builder: (context, child) {
-                          final angle =
-                              _angleAnimation?.value ?? _currentAngle;
-                          return Transform.rotate(
-                            angle: angle,
-                            child: child,
-                          );
+                          final angle = _angleAnimation?.value ?? _currentAngle;
+                          return Transform.rotate(angle: angle, child: child);
                         },
                         child: RepaintBoundary(
                           child: CustomPaint(
@@ -436,10 +433,7 @@ class _WinnerRevealCard extends StatelessWidget {
 }
 
 class _PastelWheelPainter extends CustomPainter {
-  _PastelWheelPainter({
-    required this.entries,
-    required this.palette,
-  });
+  _PastelWheelPainter({required this.entries, required this.palette});
 
   final List<DecideMatchEntry> entries;
   final DearlyPalette palette;
@@ -535,10 +529,7 @@ class _PastelWheelPainter extends CustomPainter {
 }
 
 class _WheelPointerPainter extends CustomPainter {
-  _WheelPointerPainter({
-    required this.fillColor,
-    required this.strokeColor,
-  });
+  _WheelPointerPainter({required this.fillColor, required this.strokeColor});
 
   final Color fillColor;
   final Color strokeColor;

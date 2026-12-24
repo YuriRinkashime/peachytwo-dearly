@@ -54,7 +54,7 @@
   <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
 </p>
 
-Tap any illustration for a closer look. [Read the v0.6.0 highlights](docs/releases/v0.6.0.md).
+Tap any illustration for a closer look. [Read the v0.7.0 highlights](docs/releases/v0.7.0.md).
 
 ## Install Peachytwo Dearly (Android)
 
@@ -81,7 +81,15 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v0.6.0
+### New in v0.7.0
+
+- **Monthsary Hub** brings the countdown, gift and appreciation links, proof photos, plans, and a shared prep list together. Turn on Monthsaries for reminders around your date.
+- **Decide Together** lets you type 2–6 choices into Quick Spin. Partner hints tell you who has swiped while keeping votes private.
+- **Play Together** adds 35+ Most Likely prompts, a Nobody vote, and a limit of three open rounds. Trivia fits narrow screens more comfortably.
+- **Profiles** support custom photos, a short bio, and a birthday you can keep private or share with your partner.
+- **High (Ultra Cozy)** adds drifting petals and sparkles across Home, Monthsary, Play, and Decide. The PIN screen uses your saved theme immediately, pairing transitions are smoother, and Boops have a five-minute cooldown.
+
+### Settings and care
 
 - **Graphics Quality** lives in the Setup Wizard and Settings. Pick **Lite** for budget phones with reduced motion and no blur, **Balanced** for gentle motion and soft shadows, or **High** for frosted cards and sparkles. Each partner chooses independently.
 - **Dedicated Settings** brings profile edits, shared space details, personal themes, haptics and update checks together.
@@ -176,10 +184,10 @@ flowchart LR
   Open sealed answers together and build a daily streak. Compare secret votes in “Who’s More Likely To?” and write three-choice quizzes for each other in Know Me Trivia.
 - [x] **Phase 5 (`v0.6.0`) — Graphics Quality Tiers, Settings, Lively Notifications & Mutual Unlink** · Shipped
   Choose Lite, Balanced, or High on each phone. Manage privacy and reminders in Settings, send a Boop, and close a shared chapter while keeping both accounts.
-- [ ] **Phase 6 (`v0.7.0`) — Digital Memory Jar (`/memories`)**
-  Private couple-scoped Supabase Storage photo memories, love notes, and milestone timeline.
-- [ ] **Phase 7 (`v0.8.0`) — Bucket List & Date Fund (`/goals`)**
-  Shared bucket list checklists, collaborative date-fund savings goals, and milestone celebrations.
+- [x] **Phase 6 (`v0.7.0`) — Monthsary Hub, Profiles & Quick Spin** · Shipped
+  Celebrate each month, personalize your profile, and enjoy more Play Together prompts and livelier High graphics.
+- [ ] **Phase 7 (`v0.8.0`) — Private Partner Chat, Shared Couple Pet & Memories Feed** · Next
+  Send private messages, care for a pet together, and revisit shared moments in a feed.
 - [ ] **Phase 8 (`v1.0.0`) — Public Launch**
   Push reminders, offline-first caching, accessibility pass, and full `v1.0.0` production release.
 
@@ -214,6 +222,7 @@ Run every migration in [`supabase/migrations/`](supabase/migrations/) in numeric
 3. `supabase/migrations/003_phase3_decide_matcher.sql` — Adds shared decks, votes, matches and saved spots.
 4. `supabase/migrations/004_phase4_play_games.sql` — Adds daily questions, streaks and mini-games.
 5. `supabase/migrations/005_phase5_care_and_notifications.sql` — Adds partner notifications, Boops and unlink requests.
+6. `supabase/migrations/006_phase6_monthsary_profile_and_fixes.sql` — Adds Monthsary entries, private media, profile options, and the updated Play and Decide features.
 
 ### 3. Install Dependencies, Verify & Run
 ```bash

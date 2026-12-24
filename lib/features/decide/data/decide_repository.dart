@@ -113,6 +113,21 @@ class DecideRepository {
     return rows.map(DecideSwipe.fromJson).toList();
   }
 
+  /// Fetches card IDs that the paired partner has already swiped on,
+  /// WITHOUT exposing whether they swiped Yes or No.
+  Future<Set<String>> fetchPartnerSwipedCardIds() async {
+    final raw = await _client.rpc<Object?>(
+      'get_decide_partner_swiped_card_ids',
+    );
+    if (raw is List) {
+      return raw
+          .map((e) => e?.toString().trim() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+    }
+    return const <String>{};
+  }
+
   Future<DecideSwipeResult> recordSwipe({
     required String cardId,
     required bool liked,

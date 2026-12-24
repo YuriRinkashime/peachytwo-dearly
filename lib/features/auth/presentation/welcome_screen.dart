@@ -7,7 +7,7 @@ import '../../../core/theme/dearly_theme.dart';
 import '../../../core/updater/update_controller.dart';
 import '../../../core/widgets/dearly_duo.dart';
 import '../../../core/widgets/pastel_card.dart';
-import '../../../core/widgets/spring_tap.dart';
+import '../../../core/widgets/cozy_motion.dart';
 
 const String kDearlyDuoHeroTag = 'dearly-duo-emblem';
 
@@ -184,7 +184,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                           ),
                                         ),
                                         const SizedBox(height: 36),
-                                        SpringTap(
+                                        CozyPressScale(
                                           child: FilledButton(
                                             style: FilledButton.styleFrom(
                                               minimumSize:
@@ -201,7 +201,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                           ),
                                         ),
                                         const SizedBox(height: 14),
-                                        SpringTap(
+                                        CozyPressScale(
                                           child: OutlinedButton(
                                             style: OutlinedButton.styleFrom(
                                               minimumSize:

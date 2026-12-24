@@ -29,10 +29,11 @@ class PastelSelector extends StatelessWidget {
     final p = context.dearlyPalette;
     final navigation = icons != null;
     final tier = quality ?? context.dearlyGraphicsQuality;
+    final high = navigation && tier.enableSparklesAndGlow;
     final duration =
         tier.reduceMotion || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 280);
+        : Duration(milliseconds: high ? 410 : 280);
 
     final content = Padding(
       padding: EdgeInsets.all(navigation ? 7 : 5),
@@ -45,7 +46,9 @@ class PastelSelector extends StatelessWidget {
                 0,
               ),
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: navigation
+                  ? const Cubic(.2, .85, .33, 1.09)
+                  : Curves.easeOutCubic,
               child: FractionallySizedBox(
                 widthFactor: 1 / labels.length,
                 heightFactor: 1,
@@ -56,7 +59,20 @@ class PastelSelector extends StatelessWidget {
                           ? BorderSide(color: p.cardBorder)
                           : BorderSide.none,
                     ),
-                    color: navigation ? p.surfaceSoft : p.cardSurface,
+                    color: high
+                        ? null
+                        : navigation
+                        ? p.surfaceSoft
+                        : p.cardSurface,
+                    gradient: high
+                        ? LinearGradient(
+                            colors: [
+                              p.accentGlow,
+                              Color.alphaBlend(p.selectionGlow, p.surfaceSoft),
+                              p.surfaceSoft,
+                            ],
+                          )
+                        : null,
                     shadows: flat || !tier.enableShadows
                         ? null
                         : [
@@ -102,7 +118,7 @@ class PastelSelector extends StatelessWidget {
                           children: [
                             if (icons case final symbols?) ...[
                               AnimatedScale(
-                                scale: selected ? 1.08 : 0.96,
+                                scale: selected ? (high ? 1.18 : 1.09) : .96,
                                 curve: Curves.easeOutBack,
                                 duration: duration,
                                 child: Icon(

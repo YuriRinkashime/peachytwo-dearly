@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../../onboarding/domain/couple_models.dart';
 import '../../domain/dashboard_models.dart';
@@ -14,6 +15,8 @@ class MoodStatusSection extends StatelessWidget {
     required this.partnerName,
     required this.myAvatar,
     required this.partnerAvatar,
+    this.myAvatarUrl,
+    this.partnerAvatarUrl,
     required this.myStatus,
     required this.partnerStatus,
     required this.onUpdateMyStatus,
@@ -23,6 +26,8 @@ class MoodStatusSection extends StatelessWidget {
   final String partnerName;
   final AvatarPreset myAvatar;
   final AvatarPreset partnerAvatar;
+  final String? myAvatarUrl;
+  final String? partnerAvatarUrl;
   final PartnerStatus? myStatus;
   final PartnerStatus? partnerStatus;
   final Future<void> Function(MoodPreset mood, String? note) onUpdateMyStatus;
@@ -71,44 +76,51 @@ class MoodStatusSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _PartnerMoodTile(
-                  name: myName,
-                  avatar: myAvatar,
-                  status: myStatus,
-                  isSelf: true,
-                  onTap: () => _openMoodPicker(context),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 26, left: 6, right: 6),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: palette.surfaceSoft,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: palette.cardBorder),
-                  ),
-                  child: Icon(
-                    Icons.favorite_rounded,
-                    size: 15,
-                    color: palette.primaryDeep,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _PartnerMoodTile(
+                    name: myName,
+                    avatar: myAvatar,
+                    avatarUrl: myAvatarUrl,
+                    status: myStatus,
+                    isSelf: true,
+                    onTap: () => _openMoodPicker(context),
                   ),
                 ),
-              ),
-              Expanded(
-                child: _PartnerMoodTile(
-                  name: partnerName,
-                  avatar: partnerAvatar,
-                  status: partnerStatus,
-                  isSelf: false,
+                Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 26, left: 4, right: 4),
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: palette.surfaceSoft,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: palette.cardBorder),
+                      ),
+                      child: Icon(
+                        Icons.favorite_rounded,
+                        size: 15,
+                        color: palette.primaryDeep,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: _PartnerMoodTile(
+                    name: partnerName,
+                    avatar: partnerAvatar,
+                    avatarUrl: partnerAvatarUrl,
+                    status: partnerStatus,
+                    isSelf: false,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -120,6 +132,7 @@ class _PartnerMoodTile extends StatelessWidget {
   const _PartnerMoodTile({
     required this.name,
     required this.avatar,
+    this.avatarUrl,
     required this.status,
     required this.isSelf,
     this.onTap,
@@ -127,6 +140,7 @@ class _PartnerMoodTile extends StatelessWidget {
 
   final String name;
   final AvatarPreset avatar;
+  final String? avatarUrl;
   final PartnerStatus? status;
   final bool isSelf;
   final VoidCallback? onTap;
@@ -158,19 +172,10 @@ class _PartnerMoodTile extends StatelessWidget {
                 alignment: Alignment.bottomRight,
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: avatar.tint,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: palette.cardBorder, width: 1.4),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      avatar.emoji,
-                      style: const TextStyle(fontSize: 24),
-                    ),
+                  DearlyAvatar(
+                    avatarUrl: avatarUrl,
+                    fallbackPreset: avatar,
+                    size: 48,
                   ),
                   if (status != null)
                     _MoodPulse(key: ValueKey(status!.updatedAt)),
@@ -184,26 +189,29 @@ class _PartnerMoodTile extends StatelessWidget {
                 style: text.titleSmall,
               ),
               const SizedBox(height: 8),
-              if (status != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.cardSurface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: palette.cardBorder),
-                  ),
+              Container(
+                constraints: const BoxConstraints(minHeight: 28),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                decoration: BoxDecoration(
+                  color: palette.cardSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: palette.cardBorder),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Text(
-                    status!.moodPill,
-                    textAlign: TextAlign.center,
+                    status?.moodPill ??
+                        (isSelf ? 'Tap to set ✨' : 'Quiet right now'),
+                    maxLines: 1,
+                    softWrap: false,
                     style: text.labelMedium?.copyWith(
                       color: palette.textPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+              ),
+              if (status != null) ...[
                 if (status!.hasNote) ...[
                   const SizedBox(height: 6),
                   Text(
@@ -217,27 +225,11 @@ class _PartnerMoodTile extends StatelessWidget {
                     ),
                   ),
                 ],
+                const Spacer(),
                 const SizedBox(height: 4),
                 Text(
                   formatRelativeTime(status!.updatedAt),
                   style: text.bodySmall?.copyWith(fontSize: 11),
-                ),
-              ] else ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.cardSurface.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: palette.cardBorder),
-                  ),
-                  child: Text(
-                    isSelf ? 'Tap to set ✨' : 'Quiet right now',
-                    textAlign: TextAlign.center,
-                    style: text.bodySmall?.copyWith(fontSize: 12),
-                  ),
                 ),
               ],
             ],

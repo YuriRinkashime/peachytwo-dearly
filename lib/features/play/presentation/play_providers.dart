@@ -198,7 +198,8 @@ class LikelyRoundsController extends AsyncNotifier<List<LikelyRound>> {
 
   Future<LikelyRound> submitVote({
     required String roundId,
-    required String pickedUserId,
+    String? pickedUserId,
+    bool isNobody = false,
   }) async {
     final repo = ref.read(playRepositoryProvider);
     if (repo == null) {
@@ -208,6 +209,7 @@ class LikelyRoundsController extends AsyncNotifier<List<LikelyRound>> {
     final updated = await repo.submitLikelyVote(
       roundId: roundId,
       pickedUserId: pickedUserId,
+      isNobody: isNobody,
     );
     final current = state.asData?.value ?? const <LikelyRound>[];
     state = AsyncData(_mergeAndSort(current, updated));

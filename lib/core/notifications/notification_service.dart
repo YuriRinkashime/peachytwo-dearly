@@ -7,6 +7,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../features/monthsary/domain/monthsary_models.dart';
 import '../preferences/device_preferences.dart';
 import 'notification_models.dart';
 import 'sweet_nudge_scheduler.dart';
@@ -29,11 +30,18 @@ class NotificationService {
   static const _partnerChannelDesc =
       'Boops, mood check-ins, love notes, and important couple updates.';
 
+  static const _monthsaryChannelId = 'dearly_monthsary_reminders';
+  static const _monthsaryChannelName = 'Monthsary Reminders';
+  static const _monthsaryChannelDesc =
+      'Sweet countdown reminders 3 days before, 1 day before, and on your Monthsary.';
+
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
   bool _tzInitialized = false;
 
   bool get _isAndroid => !kIsWeb && Platform.isAndroid;
+
+  bool get supportsRuntimePermissionPrompt => _isAndroid;
 
   Future<bool> initialize() async {
     if (_initialized) return true;
@@ -173,6 +181,69 @@ class NotificationService {
       }
     }
     return nudges;
+  }
+
+  Future<void> cancelMonthsaryReminders() async {
+    if (!_isAndroid) return;
+    await initialize();
+    for (var i = 0; i < MonthsaryMath.maxMonthsaryReminders; i++) {
+      try {
+        await _plugin.cancel(
+          id: MonthsaryMath.reminderBaseNotificationId + i,
+        );
+      } catch (_) {
+        // Ignore individual cancellation failures.
+      }
+    }
+  }
+
+  Future<List<MonthsaryReminderPlan>> scheduleMonthsaryReminders({
+    required DateTime? anniversaryDate,
+    required bool celebrateMonthsary,
+    required int quietStartHour,
+    required int quietEndHour,
+    bool enabled = true,
+  }) async {
+    await cancelMonthsaryReminders();
+    if (!enabled || !celebrateMonthsary || anniversaryDate == null) {
+      return const [];
+    }
+
+    final plans = MonthsaryMath.planReminders(
+      anniversaryDate: anniversaryDate,
+      quietStartHour: quietStartHour,
+      quietEndHour: quietEndHour,
+    );
+    if (!_isAndroid || plans.isEmpty) return plans;
+
+    await initialize();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _monthsaryChannelId,
+        _monthsaryChannelName,
+        channelDescription: _monthsaryChannelDesc,
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    );
+
+    for (final plan in plans) {
+      try {
+        final scheduledTz = tz.TZDateTime.from(plan.scheduledAt, tz.local);
+        await _plugin.zonedSchedule(
+          id: plan.id,
+          title: plan.title,
+          body: plan.body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: 'monthsary',
+        );
+      } catch (_) {
+        // Safe no-op in unsupported/test environments.
+      }
+    }
+    return plans;
   }
 
   Future<SweetNudgeMessage> showTestNudge() async {

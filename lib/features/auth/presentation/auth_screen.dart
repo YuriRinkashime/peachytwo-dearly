@@ -145,7 +145,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                 child: PastelCard(
                   padding: const EdgeInsets.all(26),
                   child: AnimatedSize(
-                    duration: MediaQuery.disableAnimationsOf(context)
+                    duration: context.reduceMotion
                         ? Duration.zero
                         : 300.ms,
                     curve: Curves.easeOutCubic,

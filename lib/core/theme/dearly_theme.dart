@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../preferences/device_preferences.dart';
+import '../preferences/device_preferences_provider.dart';
 import 'strawberry_milk_theme.dart';
 
 enum DearlyThemeId {
@@ -446,12 +449,20 @@ abstract final class DearlyTheme {
 
 class ThemeController extends Notifier<DearlyThemeId> {
   @override
-  DearlyThemeId build() => DearlyThemeId.strawberryMilk;
+  DearlyThemeId build() {
+    final cachedId = ref.watch(
+      devicePreferencesProvider.select((p) => p.cachedThemeId),
+    );
+    return DearlyThemeId.fromId(cachedId);
+  }
 
   void setTheme(DearlyThemeId themeId) {
     if (state != themeId) {
       state = themeId;
     }
+    unawaited(
+      ref.read(devicePreferencesProvider.notifier).setCachedThemeId(themeId.id),
+    );
   }
 
   void setThemeById(String? id) {

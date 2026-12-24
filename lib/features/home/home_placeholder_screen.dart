@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/strawberry_milk_theme.dart';
+import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/cozy_motion.dart';
 import '../../core/updater/update_controller.dart';
 import '../../core/updater/update_service.dart';
 import '../../core/updater/update_sheet.dart';
@@ -66,123 +66,110 @@ class _HomePlaceholderScreenState extends ConsumerState<HomePlaceholderScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              StrawberryMilkColors.blushBackground,
-              Color(0xFFFFEEF2),
-              Color(0xFFFFF4EE),
-            ],
-          ),
-        ),
+      body: DearlyBackground(
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 400),
-                child:
-                    PastelCard(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 76,
-                                height: 76,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
+                child: CozyEntrance(
+                  child: PastelCard(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 76,
+                          height: 76,
+                          decoration: BoxDecoration(
+                            color: context.dearlyPalette.surfaceSoft,
+                            gradient:
+                                context.dearlyGraphicsQuality.enableShadows
+                                ? LinearGradient(
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                     colors: [
-                                      StrawberryMilkColors.blushSurface,
-                                      StrawberryMilkColors.peachGlow,
+                                      context.dearlyPalette.surfaceSoft,
+                                      context.dearlyPalette.accentGlow,
                                     ],
-                                  ),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: StrawberryMilkColors.cardBorder,
-                                    width: 1.5,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.favorite_rounded,
-                                  size: 36,
-                                  color: StrawberryMilkColors.strawberryDeep,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                              VersionPillBadge(versionLabel: versionText),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Peachytwo Dearly',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'A cozy little corner made just for two.\nStrawberry Milk theme is ready.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                              const SizedBox(height: 28),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  onPressed: () {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Peachytwo Dearly scaffold is ready!',
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Ready to Build'),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              SizedBox(
-                                width: double.infinity,
-                                child: FilledButton.icon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor:
-                                        StrawberryMilkColors.blushSurface,
-                                    foregroundColor:
-                                        StrawberryMilkColors.warmCocoa,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 15,
-                                    ),
-                                  ),
-                                  onPressed: _manual
-                                      ? null
-                                      : () => _checkForUpdates(manual: true),
-                                  icon: const Icon(
-                                    Icons.system_update_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    _manual ? 'Checking…' : 'Check for Updates',
-                                  ),
-                                ),
-                              ),
-                            ],
+                                  )
+                                : null,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: context.dearlyPalette.cardBorder,
+                              width: 1.5,
+                            ),
                           ),
-                        )
-                        .animate()
-                        .fadeIn(duration: 420.ms, curve: Curves.easeOutCubic)
-                        .slideY(
-                          begin: 0.06,
-                          end: 0,
-                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.favorite_rounded,
+                            size: 36,
+                            color: context.dearlyPalette.primaryDeep,
+                          ),
                         ),
+                        const SizedBox(height: 20),
+                        VersionPillBadge(versionLabel: versionText),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Peachytwo Dearly',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'A cozy little corner made just for two.\nStrawberry Milk theme is ready.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 28),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Peachytwo Dearly scaffold is ready!',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Ready to Build'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor:
+                                  context.dearlyPalette.surfaceSoft,
+                              foregroundColor:
+                                  context.dearlyPalette.textPrimary,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 15,
+                              ),
+                            ),
+                            onPressed: _manual
+                                ? null
+                                : () => _checkForUpdates(manual: true),
+                            icon: const Icon(
+                              Icons.system_update_rounded,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _manual ? 'Checking…' : 'Check for Updates',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),

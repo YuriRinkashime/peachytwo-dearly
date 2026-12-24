@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../domain/decide_models.dart';
 
@@ -16,6 +17,7 @@ class DecideSwipeDeck extends StatefulWidget {
     required this.canUndo,
     required this.myUserId,
     required this.partnerName,
+    this.partnerSwipedCardIds = const <String>{},
     required this.onSelectCategory,
     required this.onSwipe,
     required this.onUndo,
@@ -31,6 +33,7 @@ class DecideSwipeDeck extends StatefulWidget {
   final bool canUndo;
   final String? myUserId;
   final String partnerName;
+  final Set<String> partnerSwipedCardIds;
   final ValueChanged<DecideCategory?> onSelectCategory;
   final Future<void> Function(DecideCard card, bool liked) onSwipe;
   final Future<void> Function() onUndo;
@@ -91,7 +94,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
   Future<void> _triggerSwipe(bool liked) async {
     if (_animatingOut || widget.queue.isEmpty) return;
     final card = widget.queue.first;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
 
     HapticFeedback.lightImpact();
 
@@ -126,7 +129,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
 
   Future<void> _snapBack() async {
     if (_animatingOut) return;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     if (reduceMotion || _dragOffset.value == Offset.zero) {
       _dragOffset.value = Offset.zero;
       return;
@@ -185,7 +188,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,7 +221,7 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (widget.queue.isEmpty)
           _EmptyDeckCard(
             category: widget.selectedCategory,
@@ -230,18 +233,20 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
         else ...[
           // 3-card tactile deck stack: top card + 2 stacked preview cards behind
           SizedBox(
-            height: 386,
+            height:
+                338 +
+                (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0, 28) *
+                    10,
             child: Stack(
               alignment: Alignment.topCenter,
               clipBehavior: Clip.none,
               children: [
                 // 3rd card (depth 2)
-                if (widget.queue.length > 2)
+                if (!reduceMotion && widget.queue.length > 2)
                   _StackedPreviewCard(
                     key: ValueKey('stack-2-${widget.queue[2].id}'),
                     dragOffset: _dragOffset,
                     swipeThreshold: _swipeThreshold,
-                    reduceMotion: reduceMotion,
                     restScale: 0.88,
                     targetScale: 0.94,
                     restOffsetY: 26,
@@ -254,18 +259,19 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                         card: widget.queue[2],
                         myUserId: widget.myUserId,
                         partnerName: widget.partnerName,
+                        partnerAlreadySwiped: widget.partnerSwipedCardIds
+                            .contains(widget.queue[2].id),
                         onArchive: null,
                         onDelete: null,
                       ),
                     ),
                   ),
                 // 2nd card (depth 1)
-                if (widget.queue.length > 1)
+                if (!reduceMotion && widget.queue.length > 1)
                   _StackedPreviewCard(
                     key: ValueKey('stack-1-${widget.queue[1].id}'),
                     dragOffset: _dragOffset,
                     swipeThreshold: _swipeThreshold,
-                    reduceMotion: reduceMotion,
                     restScale: 0.94,
                     targetScale: 1.0,
                     restOffsetY: 14,
@@ -278,6 +284,8 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                         card: widget.queue[1],
                         myUserId: widget.myUserId,
                         partnerName: widget.partnerName,
+                        partnerAlreadySwiped: widget.partnerSwipedCardIds
+                            .contains(widget.queue[1].id),
                         onArchive: null,
                         onDelete: null,
                       ),
@@ -302,6 +310,8 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                           card: widget.queue.first,
                           myUserId: widget.myUserId,
                           partnerName: widget.partnerName,
+                          partnerAlreadySwiped: widget.partnerSwipedCardIds
+                              .contains(widget.queue.first.id),
                           onArchive: () =>
                               widget.onArchiveCard(widget.queue.first),
                           onDelete: () =>
@@ -316,10 +326,14 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
                                 -_maxTiltRadians,
                                 _maxTiltRadians,
                               );
-                        final positiveProgress =
-                            ((offset.dx - 10) / 86).clamp(0.0, 1.0);
-                        final negativeProgress =
-                            ((-offset.dx - 10) / 86).clamp(0.0, 1.0);
+                        final positiveProgress = ((offset.dx - 10) / 86).clamp(
+                          0.0,
+                          1.0,
+                        );
+                        final negativeProgress = ((-offset.dx - 10) / 86).clamp(
+                          0.0,
+                          1.0,
+                        );
                         final positiveLabel =
                             topCard.category == DecideCategory.food
                             ? 'YUM!'
@@ -394,14 +408,14 @@ class _DecideSwipeDeckState extends State<DecideSwipeDeck>
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '${widget.queue.length} ${widget.queue.length == 1 ? 'idea' : 'ideas'} left to swipe',
             textAlign: TextAlign.center,
             style: text.bodySmall,
           ),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         // Explicit one-handed round buttons: Undo / Pass / Like / Add Idea
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -474,7 +488,6 @@ class _StackedPreviewCard extends StatelessWidget {
     super.key,
     required this.dragOffset,
     required this.swipeThreshold,
-    required this.reduceMotion,
     required this.restScale,
     required this.targetScale,
     required this.restOffsetY,
@@ -486,7 +499,6 @@ class _StackedPreviewCard extends StatelessWidget {
 
   final ValueNotifier<Offset> dragOffset;
   final double swipeThreshold;
-  final bool reduceMotion;
   final double restScale;
   final double targetScale;
   final double restOffsetY;
@@ -507,9 +519,7 @@ class _StackedPreviewCard extends StatelessWidget {
           valueListenable: dragOffset,
           child: child,
           builder: (context, offset, staticChild) {
-            final t = reduceMotion
-                ? 0.0
-                : (offset.dx.abs() / swipeThreshold).clamp(0.0, 1.0);
+            final t = (offset.dx.abs() / swipeThreshold).clamp(0.0, 1.0);
             final scale = lerpDouble(restScale, targetScale, t)!;
             final dy = lerpDouble(restOffsetY, targetOffsetY, t)!;
             final opacity = lerpDouble(restOpacity, targetOpacity, t)!;
@@ -547,9 +557,7 @@ class _CategoryFilterChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: palette.surfaceSoft,
-      side: BorderSide(
-        color: selected ? palette.primary : palette.cardBorder,
-      ),
+      side: BorderSide(color: selected ? palette.primary : palette.cardBorder),
       shape: const StadiumBorder(),
     );
   }
@@ -561,6 +569,7 @@ class _SwipeIdeaCard extends StatelessWidget {
     required this.card,
     required this.myUserId,
     required this.partnerName,
+    this.partnerAlreadySwiped = false,
     required this.onArchive,
     required this.onDelete,
   });
@@ -568,6 +577,7 @@ class _SwipeIdeaCard extends StatelessWidget {
   final DecideCard card;
   final String? myUserId;
   final String partnerName;
+  final bool partnerAlreadySwiped;
   final VoidCallback? onArchive;
   final VoidCallback? onDelete;
 
@@ -591,25 +601,31 @@ class _SwipeIdeaCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                child: Row(
                   children: [
-                    _MiniTagPill(
-                      label:
-                          '${card.category.emoji} ${card.category.filterLabel}',
-                      background: palette.surfaceSoft,
-                      foreground: palette.emphasis,
-                    ),
-                    if (card.hasVibeTag)
-                      _MiniTagPill(
-                        label: card.vibeTag!,
-                        background: palette.accentGlow.withValues(alpha: 0.45),
-                        foreground: palette.textPrimary,
+                    Flexible(
+                      child: _MiniTagPill(
+                        label:
+                            '${card.category.emoji} ${card.category.filterLabel}',
+                        background: palette.surfaceSoft,
+                        foreground: palette.emphasis,
                       ),
+                    ),
+                    if (card.hasVibeTag) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: _MiniTagPill(
+                          label: card.vibeTag!,
+                          background: palette.accentGlow.withValues(
+                            alpha: 0.45,
+                          ),
+                          foreground: palette.textPrimary,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -629,32 +645,60 @@ class _SwipeIdeaCard extends StatelessWidget {
                       value: 'archive',
                       child: Text('Hide / archive idea'),
                     ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete idea'),
-                    ),
+                    PopupMenuItem(value: 'delete', child: Text('Delete idea')),
                   ],
                 ),
             ],
           ),
-          const Spacer(),
-          Center(
-            child: Container(
-              width: 88,
-              height: 88,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: palette.surfaceSoft,
-                border: Border.all(color: palette.cardBorder, width: 1.4),
+          if (partnerAlreadySwiped)
+            CozyEntrance(
+              child: Center(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: ShapeDecoration(
+                    color: Color.alphaBlend(
+                      palette.selectionGlow,
+                      palette.cardSurface,
+                    ),
+                    shape: StadiumBorder(
+                      side: BorderSide(color: palette.cardBorder),
+                    ),
+                  ),
+                  child: Text(
+                    '$partnerName already swiped 👀',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.labelMedium?.copyWith(
+                      color: palette.emphasis,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ),
-              child: Text(
-                card.emoji,
-                style: const TextStyle(fontSize: 42),
+            ),
+          Expanded(
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: palette.surfaceSoft,
+                    border: Border.all(color: palette.cardBorder, width: 1.4),
+                  ),
+                  child: Text(card.emoji, style: const TextStyle(fontSize: 42)),
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
           Text(
             card.title,
             textAlign: TextAlign.center,
@@ -667,12 +711,12 @@ class _SwipeIdeaCard extends StatelessWidget {
             Text(
               card.subtitle!,
               textAlign: TextAlign.center,
-              maxLines: 3,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: text.bodyMedium,
             ),
           ],
-          const Spacer(),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -763,10 +807,10 @@ class _MiniTagPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w700,
-        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -825,9 +869,8 @@ class _DeckActionButton extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           label,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
       ],
     );

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../preferences/device_preferences.dart';
 import '../preferences/device_preferences_provider.dart';
 import '../theme/dearly_theme.dart';
-import 'spring_tap.dart';
+import 'cozy_motion.dart';
 
 class GraphicsQualityPicker extends ConsumerWidget {
   const GraphicsQualityPicker({super.key, this.wizard = false});
@@ -22,7 +22,7 @@ class GraphicsQualityPicker extends ConsumerWidget {
         selected: selected,
         inMutuallyExclusiveGroup: true,
         button: true,
-        child: SpringTap(
+        child: CozyPressScale(
           child: Material(
             color: selected ? p.surfaceSoft : p.background,
             animationDuration: context.reduceMotion

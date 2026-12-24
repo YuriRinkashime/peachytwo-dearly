@@ -128,32 +128,76 @@ class AvatarPreset {
   }
 }
 
+enum BirthdayVisibility {
+  private(
+    dbValue: 'private',
+    label: 'Private',
+    subtitle: 'Only visible to you',
+  ),
+  public(
+    dbValue: 'public',
+    label: 'Public',
+    subtitle: 'Shared with your partner',
+  );
+
+  const BirthdayVisibility({
+    required this.dbValue,
+    required this.label,
+    required this.subtitle,
+  });
+
+  final String dbValue;
+  final String label;
+  final String subtitle;
+
+  static BirthdayVisibility fromDbValue(String? value) {
+    for (final v in BirthdayVisibility.values) {
+      if (v.dbValue == value) return v;
+    }
+    return BirthdayVisibility.private;
+  }
+}
+
 @immutable
 class UserProfile {
   const UserProfile({
     required this.id,
     this.nickname,
     this.avatarUrl,
+    this.bio,
     this.birthday,
+    this.birthdayVisibility = BirthdayVisibility.private,
     this.themeId = 'strawberry_milk',
     this.onboardingCompleted = false,
     this.coupleId,
   });
 
+  static const int maxBioLength = 160;
+
   final String id;
   final String? nickname;
   final String? avatarUrl;
+  final String? bio;
   final DateTime? birthday;
+  final BirthdayVisibility birthdayVisibility;
   final String themeId;
   final bool onboardingCompleted;
   final String? coupleId;
 
+  bool get hasBio => bio != null && bio!.trim().isNotEmpty;
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
+    final rawBio = json['bio'] as String?;
+    final cleanBio = rawBio?.trim();
     return UserProfile(
       id: json['id'] as String,
       nickname: json['nickname'] as String?,
       avatarUrl: json['avatar_url'] as String?,
+      bio: (cleanBio == null || cleanBio.isEmpty) ? null : cleanBio,
       birthday: _parseDate(json['birthday']),
+      birthdayVisibility: BirthdayVisibility.fromDbValue(
+        json['birthday_visibility'] as String?,
+      ),
       themeId: (json['theme_id'] as String?) ?? 'strawberry_milk',
       onboardingCompleted: (json['onboarding_completed'] as bool?) ?? false,
       coupleId: json['couple_id'] as String?,
@@ -163,8 +207,11 @@ class UserProfile {
   UserProfile copyWith({
     String? nickname,
     String? avatarUrl,
+    String? bio,
+    bool clearBio = false,
     DateTime? birthday,
     bool clearBirthday = false,
+    BirthdayVisibility? birthdayVisibility,
     String? themeId,
     bool? onboardingCompleted,
     String? coupleId,
@@ -174,7 +221,9 @@ class UserProfile {
       id: id,
       nickname: nickname ?? this.nickname,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      bio: clearBio ? null : (bio ?? this.bio),
       birthday: clearBirthday ? null : (birthday ?? this.birthday),
+      birthdayVisibility: birthdayVisibility ?? this.birthdayVisibility,
       themeId: themeId ?? this.themeId,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       coupleId: clearCoupleId ? null : (coupleId ?? this.coupleId),
@@ -190,6 +239,7 @@ class CoupleSpace {
     this.partnerBId,
     required this.coupleType,
     this.anniversaryDate,
+    this.celebrateMonthsary = false,
     this.inviteCode,
     this.inviteExpiresAt,
     this.pairedAt,
@@ -200,6 +250,7 @@ class CoupleSpace {
   final String? partnerBId;
   final CoupleType coupleType;
   final DateTime? anniversaryDate;
+  final bool celebrateMonthsary;
   final String? inviteCode;
   final DateTime? inviteExpiresAt;
   final DateTime? pairedAt;
@@ -225,6 +276,7 @@ class CoupleSpace {
       partnerBId: json['partner_b_id'] as String?,
       coupleType: CoupleType.fromDbValue(json['couple_type'] as String?),
       anniversaryDate: _parseDate(json['anniversary_date']),
+      celebrateMonthsary: (json['celebrate_monthsary'] as bool?) ?? false,
       inviteCode: rawCode?.trim(),
       inviteExpiresAt: _parseDateTime(json['invite_expires_at']),
       pairedAt: _parseDateTime(json['paired_at']),

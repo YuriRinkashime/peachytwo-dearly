@@ -17,7 +17,7 @@ class _AmbientPetalsState extends State<AmbientPetals>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 24),
+    duration: const Duration(seconds: 14),
   );
   late final AppLifecycleListener _lifecycle;
   bool _visible = false;
@@ -80,16 +80,25 @@ class _PetalPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint();
-    for (var i = 0; i < 12; i++) {
+    const count = 14;
+    for (var i = 0; i < count; i++) {
       final phase = clock.value * 2 * math.pi + i * 2.4;
-      final x = (.06 + ((i * 7) % 12) * .08) * size.width;
-      final y = (i + .5) * size.height / 12;
+      // Keep some shapes in the gutters where opaque content can't hide them.
+      final x = switch (i % 4) {
+        0 => 13.0,
+        2 => size.width - 13,
+        _ => (.15 + ((i * 5) % count) * .05) * size.width,
+      };
+      final y = (i + .5) * size.height / count;
       canvas.save();
-      canvas.translate(x + 12 * math.cos(phase), y + 26 * math.sin(phase));
+      canvas.translate(
+        x + (i.isEven ? 6 : 22) * math.cos(phase),
+        y + 38 * math.sin(phase),
+      );
       canvas.rotate(.45 * math.sin(phase) + (i.isEven ? 0 : .65));
-      canvas.scale(.75 + .12 * (i % 4));
+      canvas.scale(1.1 + .16 * math.cos(phase));
       paint.color = (i.isEven ? palette.primaryDeep : palette.primary)
-          .withValues(alpha: .26 + .1 * math.cos(phase));
+          .withValues(alpha: .39 + .15 * math.cos(phase));
       canvas.drawPath(i.isEven ? _spark : _petal, paint);
       canvas.restore();
     }

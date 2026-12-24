@@ -372,6 +372,16 @@ abstract final class StreakCalculator {
 
 enum LikelyRoundState { unvoted, waitingForPartner, revealed }
 
+/// Maximum number of unanswered ("open") Most Likely rounds allowed at once
+/// to prevent round spam. Mirrors `create_likely_round` in Postgres.
+const int kMaxOpenLikelyRounds = 3;
+
+int countOpenLikelyRounds(List<LikelyRound> rounds) =>
+    rounds.where((r) => !r.isRevealed).length;
+
+bool canCreateLikelyRound(List<LikelyRound> rounds) =>
+    countOpenLikelyRounds(rounds) < kMaxOpenLikelyRounds;
+
 @immutable
 class LikelyVote {
   const LikelyVote({
@@ -379,7 +389,8 @@ class LikelyVote {
     required this.roundId,
     required this.coupleId,
     required this.voterId,
-    required this.pickedUserId,
+    this.pickedUserId,
+    this.isNobody = false,
     required this.votedAt,
   });
 
@@ -387,16 +398,27 @@ class LikelyVote {
   final String roundId;
   final String coupleId;
   final String voterId;
-  final String pickedUserId;
+  final String? pickedUserId;
+  final bool isNobody;
   final DateTime votedAt;
 
+  bool matchesChoice(LikelyVote other) {
+    if (isNobody || other.isNobody) {
+      return isNobody && other.isNobody;
+    }
+    return pickedUserId != null && pickedUserId == other.pickedUserId;
+  }
+
   factory LikelyVote.fromJson(Map<String, dynamic> json) {
+    final picked = json['picked_user_id'] as String?;
+    final isNobody = (json['is_nobody'] as bool?) ?? (picked == null);
     return LikelyVote(
       id: json['id'] as String,
       roundId: json['round_id'] as String,
       coupleId: json['couple_id'] as String,
       voterId: json['voter_id'] as String,
-      pickedUserId: json['picked_user_id'] as String,
+      pickedUserId: isNobody ? null : picked,
+      isNobody: isNobody,
       votedAt: _parseTimestamp(json['voted_at']),
     );
   }
@@ -450,16 +472,20 @@ class LikelyRound {
     return LikelyRoundState.unvoted;
   }
 
-  /// Returns `true` when both partners voted for the same person, `false` when
-  /// they disagreed, or `null` if the round is not yet revealed.
+  /// Returns `true` when both partners voted for the same option (including
+  /// when both picked "Nobody"), `false` when they disagreed, or `null` if
+  /// not yet revealed.
   bool? get agreed {
     if (!isRevealed || votes.length < 2) return null;
-    return votes[0].pickedUserId == votes[1].pickedUserId;
+    return votes[0].matchesChoice(votes[1]);
   }
 
-  /// Returns the unanimously picked user ID when [agreed] is `true`.
+  bool get agreedOnNobody => agreed == true && votes.first.isNobody;
+
+  /// Returns the unanimously picked user ID when [agreed] is `true` and the
+  /// agreed pick was a partner (null when both picked Nobody).
   String? get agreedPickedUserId {
-    if (agreed != true) return null;
+    if (agreed != true || votes.first.isNobody) return null;
     return votes.first.pickedUserId;
   }
 

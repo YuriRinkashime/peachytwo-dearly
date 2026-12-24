@@ -129,6 +129,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      final mood = find.text('Thinking of you 💭');
+      expect(tester.widget<Text>(mood).maxLines, 1);
+      expect(
+        find.ancestor(of: mood, matching: find.byType(FittedBox)),
+        findsOneWidget,
+      );
+      Rect tile(String name) => tester.getRect(
+        find
+            .ancestor(of: find.text(name), matching: find.byType(Material))
+            .first,
+      );
+      expect(tile('Berry').bottom, tile('Mochi').bottom);
+      expect(tile('Berry').top, tile('Mochi').top);
       final count = tester.widget<Text>(find.text('12 days'));
       expect(
         count.style?.fontFeatures,

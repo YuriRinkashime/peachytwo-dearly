@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/dearly_duo.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../../core/widgets/pastel_selector.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
 import '../data/couple_repository.dart';
 import '../domain/couple_models.dart';
 import '../domain/invite_code_validator.dart';
@@ -31,6 +32,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
   int _tabIndex = 0; // 0 = Create Our Space, 1 = Join Partner
   late CoupleType _coupleType;
   DateTime? _anniversaryDate;
+  bool _celebrateMonthsary = false;
 
   bool _creatingSpace = false;
   bool _joiningSpace = false;
@@ -51,6 +53,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final existingCouple = ref.read(coupleSessionProvider).asData?.value.couple;
     _coupleType = existingCouple?.coupleType ?? draft.coupleType;
     _anniversaryDate = existingCouple?.anniversaryDate ?? draft.anniversaryDate;
+    _celebrateMonthsary =
+        existingCouple?.celebrateMonthsary ?? draft.celebrateMonthsary;
 
     _watchInvite(existingCouple);
   }
@@ -122,6 +126,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
           .createCoupleSpace(
             coupleType: _coupleType,
             anniversaryDate: _anniversaryDate,
+            celebrateMonthsary: _anniversaryDate != null && _celebrateMonthsary,
           );
     } catch (error) {
       if (!mounted) return;
@@ -222,7 +227,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       extendBodyBehindAppBar: true,
       body: DearlyBackground(
         child: SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               child: ConstrainedBox(
@@ -246,39 +252,35 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                             },
                     ),
                     const SizedBox(height: 18),
-                    PastelCard(
-                          padding: const EdgeInsets.all(24),
-                          child: AnimatedSwitcher(
-                            duration: MediaQuery.disableAnimationsOf(context)
+                    CozyEntrance(
+                      child: PastelCard(
+                        padding: const EdgeInsets.all(24),
+                        child: ClipRect(
+                          child: AnimatedSize(
+                            alignment: Alignment.topCenter,
+                            duration: context.reduceMotion
                                 ? Duration.zero
-                                : 280.ms,
-                            switchInCurve: Curves.easeOutCubic,
-                            child: _tabIndex == 0
-                                ? KeyedSubtree(
-                                    key: const ValueKey('create'),
-                                    child: _buildCreateTab(
-                                      couple,
-                                      palette,
-                                      text,
-                                    ),
-                                  )
-                                : KeyedSubtree(
-                                    key: const ValueKey('join'),
-                                    child: _buildJoinTab(palette, text),
-                                  ),
+                                : const Duration(milliseconds: 320),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedSwitcher(
+                              duration: context.reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 280),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: _slideMode,
+                              layoutBuilder: _modeLayout,
+                              child: KeyedSubtree(
+                                key: ValueKey(_tabIndex),
+                                child: _tabIndex == 0
+                                    ? _buildCreateTab(couple, palette, text)
+                                    : _buildJoinTab(palette, text),
+                              ),
+                            ),
                           ),
-                        )
-                        .animate(
-                          value: MediaQuery.disableAnimationsOf(context)
-                              ? 1
-                              : null,
-                        )
-                        .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
-                        .slideY(
-                          begin: 0.04,
-                          end: 0,
-                          curve: Curves.easeOutCubic,
                         ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -286,6 +288,40 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  static Widget _slideMode(Widget child, Animation<double> animation) {
+    final direction = child.key == const ValueKey(0) ? -1.0 : 1.0;
+    return FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: animation.drive(
+          Tween(begin: Offset(direction * .12, 0), end: Offset.zero),
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  // Only the incoming form sets the target height, even on rapid reversals.
+  static Widget _modeLayout(Widget? current, List<Widget> previous) {
+    return Stack(
+      // The animated bounds clip both forms, including a taller outgoing one.
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        for (final old in previous)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ExcludeFocus(
+              child: ExcludeSemantics(child: IgnorePointer(child: old)),
+            ),
+          ),
+        ?current,
+      ],
     );
   }
 
@@ -332,6 +368,15 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                 : 'Add Anniversary Date (optional)',
           ),
         ),
+        if (_anniversaryDate != null) ...[
+          const SizedBox(height: 12),
+          AnniversaryMonthsaryHelper(
+            anniversaryDate: _anniversaryDate!,
+            celebrateMonthsary: _celebrateMonthsary,
+            onCelebrateMonthsaryChanged: (v) =>
+                setState(() => _celebrateMonthsary = v),
+          ),
+        ],
         if (_createError != null) ...[
           const SizedBox(height: 14),
           _ErrorBox(message: _createError!),

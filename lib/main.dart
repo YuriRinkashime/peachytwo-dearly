@@ -118,6 +118,16 @@ class _DearlyAppState extends ConsumerState<DearlyApp>
         quietEndHour: prefs.quietEndHour,
         enabled: true,
       );
+      final couple = ref.read(coupleSessionProvider).asData?.value.couple;
+      if (couple != null && couple.celebrateMonthsary) {
+        await service.scheduleMonthsaryReminders(
+          anniversaryDate: couple.anniversaryDate,
+          celebrateMonthsary: true,
+          quietStartHour: prefs.quietStartHour,
+          quietEndHour: prefs.quietEndHour,
+          enabled: true,
+        );
+      }
     }
   }
 

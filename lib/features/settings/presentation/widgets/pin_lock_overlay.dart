@@ -8,7 +8,7 @@ import '../../../../core/preferences/device_preferences.dart';
 import '../../../../core/preferences/device_preferences_provider.dart';
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/pastel_card.dart';
-import '../../../../core/widgets/spring_tap.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 import '../../../home/presentation/widgets/live_notification_banner.dart';
 import 'farewell_animation_dialog.dart';
 
@@ -330,22 +330,29 @@ class _PinDots extends StatelessWidget {
       children: [
         for (var i = 0; i < 4; i++) ...[
           if (i > 0) const SizedBox(width: 14),
-          AnimatedContainer(
+          AnimatedScale(
+            scale: i < filledCount ? 1.16 : 1,
+            curve: Curves.easeOutBack,
             duration: context.reduceMotion
                 ? Duration.zero
-                : const Duration(milliseconds: 160),
-            width: 16,
-            height: 16,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: i < filledCount
-                  ? palette.primaryDeep
-                  : palette.surfaceSoft,
-              border: Border.all(
+                : const Duration(milliseconds: 240),
+            child: AnimatedContainer(
+              duration: context.reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 160),
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: i < filledCount
                     ? palette.primaryDeep
-                    : palette.cardBorder,
-                width: 1.4,
+                    : palette.surfaceSoft,
+                border: Border.all(
+                  color: i < filledCount
+                      ? palette.primaryDeep
+                      : palette.cardBorder,
+                  width: 1.4,
+                ),
               ),
             ),
           ),
@@ -417,7 +424,7 @@ class _PinKeyButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
-    final button = SpringTap(
+    final button = CozyPressScale(
       child: Material(
         color: semanticLabel == null ? palette.surfaceSoft : palette.background,
         shape: CircleBorder(

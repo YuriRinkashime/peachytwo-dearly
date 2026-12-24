@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/pastel_card.dart';
+import '../../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
 import '../../../onboarding/domain/couple_models.dart';
 import '../../domain/dashboard_models.dart';
 
@@ -12,14 +13,17 @@ class CountdownSection extends StatelessWidget {
     super.key,
     required this.coupleType,
     required this.anniversaryDate,
+    this.celebrateMonthsary = false,
     required this.countdowns,
     required this.onAddCountdown,
     required this.onEditCountdown,
     required this.onDeleteCountdown,
+    this.onUpdateAnniversary,
   });
 
   final CoupleType coupleType;
   final DateTime? anniversaryDate;
+  final bool celebrateMonthsary;
   final List<CoupleCountdown> countdowns;
   final Future<void> Function({
     required String title,
@@ -37,6 +41,27 @@ class CountdownSection extends StatelessWidget {
   })
   onEditCountdown;
   final Future<void> Function(String id) onDeleteCountdown;
+  final Future<void> Function({
+    DateTime? anniversaryDate,
+    required bool celebrateMonthsary,
+  })?
+  onUpdateAnniversary;
+
+  Future<void> _openAnniversaryEditor(BuildContext context) async {
+    final onUpdate = onUpdateAnniversary;
+    if (onUpdate == null) return;
+    HapticFeedback.selectionClick();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AnniversaryEditorSheet(
+        initialAnniversary: anniversaryDate,
+        initialCelebrateMonthsary: celebrateMonthsary,
+        onSave: onUpdate,
+      ),
+    );
+  }
 
   Future<void> _openEditor(
     BuildContext context, {
@@ -132,6 +157,9 @@ class CountdownSection extends StatelessWidget {
                   ? '1 day until next anniversary'
                   : '$nextAnniversaryDays days until next anniversary',
               caption: 'Since ${formatShortDate(anniversaryDate!)}',
+              onTap: onUpdateAnniversary != null
+                  ? () => _openAnniversaryEditor(context)
+                  : null,
             )
           else if (featured != null)
             _CountdownHero(
@@ -288,15 +316,19 @@ class _CountdownSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
+    final flat = !context.dearlyGraphicsQuality.enableShadows;
     return Container(
       padding: const EdgeInsets.all(1.6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(23),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [p.primary, p.cardBorder, p.accentGlow, p.primary],
-        ),
+        color: p.cardBorder,
+        gradient: flat
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [p.primary, p.cardBorder, p.accentGlow, p.primary],
+              ),
       ),
       child: Material(
         color: p.cardSurface,
@@ -304,11 +336,17 @@ class _CountdownSurface extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [p.surfaceSoft, p.accentGlow.withValues(alpha: .35)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: flat ? p.surfaceSoft : null,
+            gradient: flat
+                ? null
+                : LinearGradient(
+                    colors: [
+                      p.surfaceSoft,
+                      p.accentGlow.withValues(alpha: .35),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
           ),
           child: InkWell(
             onTap: onTap,
@@ -669,6 +707,124 @@ class _CountdownEditorSheetState extends State<_CountdownEditorSheet> {
                 label: const Text('Delete Countdown'),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AnniversaryEditorSheet extends StatefulWidget {
+  const _AnniversaryEditorSheet({
+    required this.initialAnniversary,
+    required this.initialCelebrateMonthsary,
+    required this.onSave,
+  });
+
+  final DateTime? initialAnniversary;
+  final bool initialCelebrateMonthsary;
+  final Future<void> Function({
+    DateTime? anniversaryDate,
+    required bool celebrateMonthsary,
+  })
+  onSave;
+
+  @override
+  State<_AnniversaryEditorSheet> createState() =>
+      _AnniversaryEditorSheetState();
+}
+
+class _AnniversaryEditorSheetState extends State<_AnniversaryEditorSheet> {
+  DateTime? _anniversaryDate;
+  late bool _celebrateMonthsary;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _anniversaryDate = widget.initialAnniversary;
+    _celebrateMonthsary = widget.initialCelebrateMonthsary;
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _anniversaryDate ?? now,
+      firstDate: DateTime(1970),
+      lastDate: DateTime(now.year + 5, 12, 31),
+    );
+    if (picked != null && mounted) {
+      setState(() => _anniversaryDate = CountdownMath.dateOnly(picked));
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.onSave(
+        anniversaryDate: _anniversaryDate,
+        celebrateMonthsary: _anniversaryDate != null && _celebrateMonthsary,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = 'Couldn’t save anniversary details right now.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Anniversary & Monthsary', style: text.titleLarge),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: _pickDate,
+              icon: const Icon(Icons.favorite_border_rounded, size: 18),
+              label: Text(
+                _anniversaryDate != null
+                    ? 'Anniversary: ${formatShortDate(_anniversaryDate!)}'
+                    : 'Pick anniversary date',
+              ),
+            ),
+            if (_anniversaryDate != null) ...[
+              const SizedBox(height: 14),
+              AnniversaryMonthsaryHelper(
+                anniversaryDate: _anniversaryDate!,
+                celebrateMonthsary: _celebrateMonthsary,
+                onCelebrateMonthsaryChanged: (v) =>
+                    setState(() => _celebrateMonthsary = v),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: text.bodySmall?.copyWith(color: palette.primaryDeep),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _saving ? null : _save,
+              child: Text(_saving ? 'Saving…' : 'Save'),
+            ),
           ],
         ),
       ),

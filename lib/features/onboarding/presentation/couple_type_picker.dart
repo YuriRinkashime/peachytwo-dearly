@@ -39,9 +39,7 @@ class CoupleTypePicker extends StatelessWidget {
   Widget _tile(BuildContext context, CoupleType type) {
     final p = context.dearlyPalette;
     final selected = type == value;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : 300.ms;
+    final duration = context.reduceMotion ? Duration.zero : 300.ms;
     final radius = BorderRadius.circular(22);
     final symbol = switch (type) {
       CoupleType.longDistance => Icons.flight_takeoff_rounded,
@@ -69,7 +67,7 @@ class CoupleTypePicker extends StatelessWidget {
               color: selected ? p.primary : p.cardBorder,
               width: selected ? 2 : 1.2,
             ),
-            boxShadow: selected
+            boxShadow: selected && context.dearlyGraphicsQuality.enableShadows
                 ? [
                     BoxShadow(
                       color: p.selectionGlow,

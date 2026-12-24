@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/notifications/notification_providers.dart';
+import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../data/couple_repository.dart';
@@ -9,21 +13,25 @@ class OnboardingDraft {
   const OnboardingDraft({
     this.coupleType = CoupleType.dating,
     this.anniversaryDate,
+    this.celebrateMonthsary = false,
   });
 
   final CoupleType coupleType;
   final DateTime? anniversaryDate;
+  final bool celebrateMonthsary;
 
   OnboardingDraft copyWith({
     CoupleType? coupleType,
     DateTime? anniversaryDate,
     bool clearAnniversary = false,
+    bool? celebrateMonthsary,
   }) {
     return OnboardingDraft(
       coupleType: coupleType ?? this.coupleType,
       anniversaryDate: clearAnniversary
           ? null
           : (anniversaryDate ?? this.anniversaryDate),
+      celebrateMonthsary: celebrateMonthsary ?? this.celebrateMonthsary,
     );
   }
 }
@@ -38,8 +46,12 @@ class OnboardingDraftController extends Notifier<OnboardingDraft> {
 
   void setAnniversaryDate(DateTime? date) {
     state = date == null
-        ? state.copyWith(clearAnniversary: true)
+        ? state.copyWith(clearAnniversary: true, celebrateMonthsary: false)
         : state.copyWith(anniversaryDate: date);
+  }
+
+  void setCelebrateMonthsary(bool value) {
+    state = state.copyWith(celebrateMonthsary: value);
   }
 }
 
@@ -64,9 +76,25 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
         ref
             .read(themeControllerProvider.notifier)
             .setThemeById(session.profile!.themeId);
+        _syncMonthsaryReminders(session.couple);
       });
     }
     return session;
+  }
+
+  void _syncMonthsaryReminders(CoupleSpace? couple) {
+    final prefs = ref.read(devicePreferencesProvider);
+    unawaited(
+      ref
+          .read(notificationServiceProvider)
+          .scheduleMonthsaryReminders(
+            anniversaryDate: couple?.anniversaryDate,
+            celebrateMonthsary: couple?.celebrateMonthsary ?? false,
+            quietStartHour: prefs.quietStartHour,
+            quietEndHour: prefs.quietEndHour,
+            enabled: prefs.notificationsEnabled,
+          ),
+    );
   }
 
   Future<void> refresh() async {
@@ -94,6 +122,7 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     required DearlyThemeId themeId,
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    bool celebrateMonthsary = false,
   }) async {
     final user = ref.read(currentUserProvider);
     final repo = ref.read(coupleRepositoryProvider);
@@ -103,7 +132,8 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
 
     ref.read(onboardingDraftProvider.notifier)
       ..setCoupleType(coupleType)
-      ..setAnniversaryDate(anniversaryDate);
+      ..setAnniversaryDate(anniversaryDate)
+      ..setCelebrateMonthsary(celebrateMonthsary);
 
     final updatedProfile = await repo.saveOnboardingProfile(
       userId: user.id,
@@ -136,7 +166,9 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
   Future<void> updateProfileDetails({
     required String nickname,
     required String avatarUrl,
+    String? bio,
     DateTime? birthday,
+    BirthdayVisibility? birthdayVisibility,
   }) async {
     final user = ref.read(currentUserProvider);
     final repo = ref.read(coupleRepositoryProvider);
@@ -148,7 +180,9 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
       userId: user.id,
       nickname: nickname,
       avatarUrl: avatarUrl,
+      bio: bio,
       birthday: birthday,
+      birthdayVisibility: birthdayVisibility,
     );
     final current = state.asData?.value ?? const CoupleSessionState();
     state = AsyncData(current.copyWith(profile: updatedProfile));
@@ -157,6 +191,7 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
   Future<CoupleSpace> updateCoupleDetails({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    bool? celebrateMonthsary,
   }) async {
     final repo = ref.read(coupleRepositoryProvider);
     if (repo == null) {
@@ -166,15 +201,18 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     final updatedCouple = await repo.updateCoupleDetails(
       coupleType: coupleType,
       anniversaryDate: anniversaryDate,
+      celebrateMonthsary: celebrateMonthsary,
     );
     final current = state.asData?.value ?? const CoupleSessionState();
     state = AsyncData(current.copyWith(couple: updatedCouple));
+    _syncMonthsaryReminders(updatedCouple);
     return updatedCouple;
   }
 
   Future<CoupleSpace> createCoupleSpace({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    bool celebrateMonthsary = false,
   }) async {
     final repo = ref.read(coupleRepositoryProvider);
     if (repo == null) {
@@ -184,6 +222,7 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     final couple = await repo.createCoupleSpace(
       coupleType: coupleType,
       anniversaryDate: anniversaryDate,
+      celebrateMonthsary: celebrateMonthsary,
     );
 
     final current = state.asData?.value ?? const CoupleSessionState();
@@ -193,6 +232,7 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
         couple: couple,
       ),
     );
+    _syncMonthsaryReminders(couple);
     return couple;
   }
 

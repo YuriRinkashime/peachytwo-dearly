@@ -132,14 +132,20 @@ class CoupleRepository {
     required String userId,
     required String nickname,
     required String avatarUrl,
+    String? bio,
     DateTime? birthday,
+    BirthdayVisibility? birthdayVisibility,
   }) async {
+    final cleanBio = bio?.trim();
     final row = await _client
         .from('profiles')
         .update({
           'nickname': nickname.trim(),
           'avatar_url': avatarUrl,
+          'bio': (cleanBio == null || cleanBio.isEmpty) ? null : cleanBio,
           'birthday': birthday != null ? formatSqlDate(birthday) : null,
+          if (birthdayVisibility != null)
+            'birthday_visibility': birthdayVisibility.dbValue,
         })
         .eq('id', userId)
         .select()
@@ -150,6 +156,7 @@ class CoupleRepository {
   Future<CoupleSpace> updateCoupleDetails({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    bool? celebrateMonthsary,
   }) async {
     final raw = await _client.rpc<Map<String, dynamic>>(
       'update_couple_details',
@@ -158,6 +165,7 @@ class CoupleRepository {
         'p_anniversary': anniversaryDate != null
             ? formatSqlDate(anniversaryDate)
             : null,
+        'p_celebrate_monthsary': celebrateMonthsary,
       },
     );
     return CoupleSpace.fromJson(raw);
@@ -166,6 +174,7 @@ class CoupleRepository {
   Future<CoupleSpace> createCoupleSpace({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    bool celebrateMonthsary = false,
   }) async {
     final raw = await _client.rpc<Map<String, dynamic>>(
       'create_couple_space',
@@ -174,6 +183,7 @@ class CoupleRepository {
         'p_anniversary': anniversaryDate != null
             ? formatSqlDate(anniversaryDate)
             : null,
+        'p_celebrate_monthsary': celebrateMonthsary,
       },
     );
     return CoupleSpace.fromJson(raw);

@@ -1,6 +1,7 @@
 import 'package:dearly/core/preferences/device_preferences.dart';
 import 'package:dearly/core/preferences/device_preferences_provider.dart';
 import 'package:dearly/core/theme/dearly_theme.dart';
+import 'package:dearly/core/widgets/cozy_motion.dart';
 import 'package:dearly/core/widgets/pastel_selector.dart';
 import 'package:dearly/features/auth/presentation/auth_screen.dart';
 import 'package:dearly/features/home/home_shell_screen.dart';
@@ -166,6 +167,76 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Lite ends ongoing entrances and presses without replaying them',
+    (tester) async {
+      Future<void> render(GraphicsQuality quality) => tester.pumpWidget(
+        MaterialApp(
+          themeAnimationDuration: Duration.zero,
+          theme: DearlyThemeId.warmPeach.toThemeData(graphicsQuality: quality),
+          home: const Scaffold(
+            body: Center(
+              child: CozyEntrance(child: CozyPressScale(child: Text('Press'))),
+            ),
+          ),
+        ),
+      );
+      double scale() => tester
+          .widget<ScaleTransition>(
+            find.descendant(
+              of: find.byType(CozyPressScale),
+              matching: find.byType(ScaleTransition),
+            ),
+          )
+          .scale
+          .value;
+      double opacity() => tester
+          .widget<FadeTransition>(
+            find.descendant(
+              of: find.byType(CozyEntrance),
+              matching: find.byType(FadeTransition),
+            ),
+          )
+          .opacity
+          .value;
+      await render(GraphicsQuality.high);
+      await tester.pump(const Duration(milliseconds: 80));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Press')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(scale(), lessThan(1));
+      expect(opacity(), lessThan(1));
+      await render(GraphicsQuality.lite);
+      expect(opacity(), 1);
+      expect(scale(), 1);
+      await gesture.up();
+      await render(GraphicsQuality.balanced);
+      expect(opacity(), 1);
+      expect(scale(), 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Pairing keeps the tabs anchored on rapid mode changes', (
+    tester,
+  ) async {
+    await _open(tester, const PairingScreen(), session: _Session());
+    final join = find.text('Join Partner');
+    final anchor = tester.getCenter(join);
+    await tester.tap(join);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.getCenter(join), anchor);
+    expect(find.byType(CoupleTypePicker), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tap(find.text('Create Our Space').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(tester.getCenter(join), anchor);
+  });
+
   testWidgets('manual code edits, invalid characters, paste and pairing', (
     tester,
   ) async {
@@ -303,9 +374,24 @@ void main() {
       await prefs.setGraphicsQuality(GraphicsQuality.high);
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsOneWidget);
+      final indicator = find.descendant(
+        of: find.byType(PastelSelector),
+        matching: find.byType(FractionallySizedBox),
+      );
+      final start = tester.getCenter(indicator).dx;
+      await tester.tap(find.text('Play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final middle = tester.getCenter(indicator).dx;
+      await tester.pumpAndSettle();
+      expect(middle, greaterThan(start));
+      expect(middle, lessThan(tester.getCenter(indicator).dx));
       await prefs.setGraphicsQuality(GraphicsQuality.lite);
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsNothing);
+      await tester.tap(find.text('Home'));
+      await tester.pump();
+      expect(tester.getCenter(indicator).dx, closeTo(start, .01));
       for (final label in labels) {
         await _tap(tester, label);
         expect(find.text('$label body'), findsOneWidget);

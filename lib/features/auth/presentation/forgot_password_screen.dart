@@ -65,7 +65,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 child:
                     PastelCard(
                           child: AnimatedSize(
-                            duration: MediaQuery.disableAnimationsOf(context)
+                            duration: context.reduceMotion
                                 ? Duration.zero
                                 : 300.ms,
                             curve: Curves.easeOutCubic,
@@ -172,8 +172,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                           ),
                         )
                         .animate(
-                          autoPlay: !MediaQuery.disableAnimationsOf(context),
-                          value: MediaQuery.disableAnimationsOf(context)
+                          autoPlay: !context.reduceMotion,
+                          value: context.reduceMotion
                               ? 1
                               : 0,
                         )

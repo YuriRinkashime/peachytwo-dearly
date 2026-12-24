@@ -21,6 +21,11 @@ abstract final class DevicePreferenceKeys {
   static const quietEndHour = 'dearly.quiet_end_hour';
   static const hapticsEnabled = 'dearly.haptics_enabled';
   static const notificationsEnabled = 'dearly.notifications_enabled';
+  static const hasAskedNotificationPermission =
+      'dearly.has_asked_notification_permission';
+  static const cachedThemeId = 'dearly.cached_theme_id';
+  static const dismissedDecideExplainer = 'dearly.dismissed_decide_explainer';
+  static const boopCooldownUntilMs = 'dearly.boop_cooldown_until_ms';
   static const privacyPinHash = 'dearly.privacy_pin_hash';
 }
 
@@ -73,7 +78,18 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
           .clamp(0, 23),
       hapticsEnabled: prefs.getBool(DevicePreferenceKeys.hapticsEnabled) ?? true,
       notificationsEnabled:
-          prefs.getBool(DevicePreferenceKeys.notificationsEnabled) ?? false,
+          prefs.getBool(DevicePreferenceKeys.notificationsEnabled) ?? true,
+      hasAskedNotificationPermission:
+          prefs.getBool(DevicePreferenceKeys.hasAskedNotificationPermission) ??
+          false,
+      cachedThemeId:
+          prefs.getString(DevicePreferenceKeys.cachedThemeId) ??
+          'strawberry_milk',
+      dismissedDecideExplainer:
+          prefs.getBool(DevicePreferenceKeys.dismissedDecideExplainer) ?? false,
+      boopCooldownUntilMs: prefs.getInt(
+        DevicePreferenceKeys.boopCooldownUntilMs,
+      ),
       pinHash: prefs.getString(DevicePreferenceKeys.privacyPinHash),
     );
   }
@@ -118,6 +134,45 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
     state = state.copyWith(notificationsEnabled: enabled);
     final prefs = await _ensurePrefs();
     await prefs?.setBool(DevicePreferenceKeys.notificationsEnabled, enabled);
+  }
+
+  Future<void> setHasAskedNotificationPermission(bool asked) async {
+    state = state.copyWith(hasAskedNotificationPermission: asked);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(
+      DevicePreferenceKeys.hasAskedNotificationPermission,
+      asked,
+    );
+  }
+
+  Future<void> setCachedThemeId(String themeId) async {
+    if (state.cachedThemeId != themeId) {
+      state = state.copyWith(cachedThemeId: themeId);
+    }
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(DevicePreferenceKeys.cachedThemeId, themeId);
+  }
+
+  Future<void> setDismissedDecideExplainer(bool dismissed) async {
+    state = state.copyWith(dismissedDecideExplainer: dismissed);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(
+      DevicePreferenceKeys.dismissedDecideExplainer,
+      dismissed,
+    );
+  }
+
+  Future<void> setBoopCooldownUntil(DateTime? until) async {
+    if (until == null) {
+      state = state.copyWith(clearBoopCooldown: true);
+      final prefs = await _ensurePrefs();
+      await prefs?.remove(DevicePreferenceKeys.boopCooldownUntilMs);
+      return;
+    }
+    final ms = until.toUtc().millisecondsSinceEpoch;
+    state = state.copyWith(boopCooldownUntilMs: ms);
+    final prefs = await _ensurePrefs();
+    await prefs?.setInt(DevicePreferenceKeys.boopCooldownUntilMs, ms);
   }
 
   Future<void> setPin(String rawPin) async {

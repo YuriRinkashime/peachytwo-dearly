@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 
 /// Keep the contents still while the whole layer moves. An existing result
 /// mounted from history is already at its final scale.
@@ -33,7 +34,7 @@ class PlayReveal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    if (context.reduceMotion) return child;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 320),
       reverseDuration: const Duration(milliseconds: 140),
@@ -76,6 +77,8 @@ class PlayPill extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: p.textPrimary,
                   fontWeight: FontWeight.w800,
@@ -89,36 +92,60 @@ class PlayPill extends StatelessWidget {
   }
 }
 
+/// Concise 1-line "How it works" tip banner for each Play mini-game.
+class PlayHowItWorksBanner extends StatelessWidget {
+  const PlayHowItWorksBanner({
+    super.key,
+    required this.text,
+    this.icon = Icons.tips_and_updates_outlined,
+  });
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.dearlyPalette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: p.surfaceSoft.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.cardBorder, width: 1.1),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: p.emphasis),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 12,
+                color: p.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Preserve the native button's focus, keyboard and accessibility actions.
-/// A short tap still finishes the press before returning to full size.
-class PlayChoice extends StatefulWidget {
+class PlayChoice extends StatelessWidget {
   const PlayChoice({super.key, required this.onPressed, required this.child});
 
   final VoidCallback? onPressed;
   final Widget child;
 
   @override
-  State<PlayChoice> createState() => _PlayChoiceState();
-}
-
-class _PlayChoiceState extends State<PlayChoice>
-    with SingleTickerProviderStateMixin {
-  late final _press = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 85),
-    reverseDuration: const Duration(milliseconds: 140),
-  );
-
-  @override
-  void dispose() {
-    _press.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final button = TextButton(
-      onPressed: widget.onPressed,
+      onPressed: onPressed,
       style: TextButton.styleFrom(
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.zero,
@@ -127,21 +154,11 @@ class _PlayChoiceState extends State<PlayChoice>
         animationDuration: Duration.zero,
         enableFeedback: false,
       ),
-      child: widget.child,
+      child: child,
     );
-    if (MediaQuery.disableAnimationsOf(context)) {
-      return button;
-    }
-    return Listener(
-      onPointerDown: widget.onPressed == null ? null : (_) => _press.forward(),
-      onPointerCancel: (_) => _press.reverse(),
-      onPointerUp: widget.onPressed == null
-          ? null
-          : (_) => _press.forward().then((_) => _press.reverse()),
-      child: ScaleTransition(
-        scale: _press.drive(Tween(begin: 1.0, end: .955)),
-        child: RepaintBoundary(child: button),
-      ),
+    return CozyPressScale(
+      enabled: onPressed != null,
+      child: RepaintBoundary(child: button),
     );
   }
 }

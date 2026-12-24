@@ -11,6 +11,7 @@ import '../../features/goals/goals_placeholder_screen.dart';
 import '../../features/home/home_shell_screen.dart';
 import '../../features/home/home_tab_screen.dart';
 import '../../features/memories/memories_placeholder_screen.dart';
+import '../../features/monthsary/presentation/monthsary_hub_screen.dart';
 import '../../features/onboarding/presentation/couple_state_provider.dart';
 import '../../features/onboarding/presentation/onboarding_wizard_screen.dart';
 import '../../features/onboarding/presentation/pairing_screen.dart';
@@ -79,6 +80,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/play',
         '/memories',
         '/goals',
+        '/monthsary',
         '/settings',
         '/settings/unlink',
       };
@@ -119,6 +121,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/pair',
         builder: (context, state) => const PairingScreen(),
+      ),
+      GoRoute(
+        path: '/monthsary',
+        builder: (context, state) => const MonthsaryHubScreen(),
       ),
       GoRoute(
         path: '/settings',

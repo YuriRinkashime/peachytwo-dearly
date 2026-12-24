@@ -7,6 +7,7 @@ import '../../../core/theme/dearly_theme.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
 import '../domain/couple_models.dart';
 import 'couple_state_provider.dart';
 import 'couple_type_picker.dart';
@@ -30,6 +31,7 @@ class _OnboardingWizardScreenState
   DearlyThemeId _selectedTheme = DearlyThemeId.strawberryMilk;
   CoupleType _selectedCoupleType = CoupleType.dating;
   DateTime? _anniversaryDate;
+  bool _celebrateMonthsary = false;
   bool _saving = false;
   String? _errorMessage;
 
@@ -50,6 +52,7 @@ class _OnboardingWizardScreenState
     _selectedTheme = ref.read(themeControllerProvider);
     _selectedCoupleType = draft.coupleType;
     _anniversaryDate = draft.anniversaryDate;
+    _celebrateMonthsary = draft.celebrateMonthsary;
   }
 
   @override
@@ -147,6 +150,8 @@ class _OnboardingWizardScreenState
             themeId: _selectedTheme,
             coupleType: _selectedCoupleType,
             anniversaryDate: _anniversaryDate,
+            celebrateMonthsary:
+                _anniversaryDate != null && _celebrateMonthsary,
           );
     } catch (_) {
       if (!mounted) return;
@@ -488,8 +493,20 @@ class _OnboardingWizardScreenState
               : 'Pick a special date',
           hasValue: _anniversaryDate != null,
           onTap: _pickAnniversary,
-          onClear: () => setState(() => _anniversaryDate = null),
+          onClear: () => setState(() {
+            _anniversaryDate = null;
+            _celebrateMonthsary = false;
+          }),
         ),
+        if (_anniversaryDate != null) ...[
+          const SizedBox(height: 12),
+          AnniversaryMonthsaryHelper(
+            anniversaryDate: _anniversaryDate!,
+            celebrateMonthsary: _celebrateMonthsary,
+            onCelebrateMonthsaryChanged: (v) =>
+                setState(() => _celebrateMonthsary = v),
+          ),
+        ],
       ],
     );
   }

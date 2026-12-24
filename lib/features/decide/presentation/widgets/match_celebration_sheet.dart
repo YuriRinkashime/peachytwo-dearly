@@ -32,7 +32,7 @@ class MatchCelebrationSheet extends StatefulWidget {
     required DecideCard card,
     required String partnerName,
   }) {
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     return showGeneralDialog<MatchCelebrationAction>(
       context: context,
       barrierDismissible: true,
@@ -88,7 +88,7 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
     if (!_started) {
       _started = true;
       HapticFeedback.mediumImpact();
-      if (!MediaQuery.disableAnimationsOf(context)) {
+      if (!context.reduceMotion) {
         _burstController.forward();
       }
     }
@@ -104,7 +104,7 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion = context.reduceMotion;
     final card = widget.card;
 
     return SafeArea(

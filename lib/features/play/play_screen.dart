@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
@@ -38,7 +39,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text(message)),
-        snackBarAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        snackBarAnimationStyle: context.reduceMotion
             ? AnimationStyle.noAnimation
             : null,
       );
@@ -57,16 +58,33 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       await ref
           .read(likelyRoundsProvider.notifier)
           .createRound(customPrompt: customPrompt);
-    } catch (_) {
-      _showSnack('Couldn’t start a new round right now.');
+    } catch (error) {
+      final msg = error is PostgrestException
+          ? error.message
+          : error.toString();
+      if (msg.contains('TOO_MANY_OPEN_ROUNDS')) {
+        _showSnack(
+          'Finish your open rounds first before starting a new one!',
+        );
+      } else {
+        _showSnack('Couldn’t start a new round right now.');
+      }
     }
   }
 
-  Future<void> _handleLikelyVote(String roundId, String pickedUserId) async {
+  Future<void> _handleLikelyVote(
+    String roundId, {
+    String? pickedUserId,
+    bool isNobody = false,
+  }) async {
     try {
       await ref
           .read(likelyRoundsProvider.notifier)
-          .submitVote(roundId: roundId, pickedUserId: pickedUserId);
+          .submitVote(
+            roundId: roundId,
+            pickedUserId: pickedUserId,
+            isNobody: isNobody,
+          );
     } catch (_) {
       _showSnack('Couldn’t record your vote right now.');
     }
@@ -220,6 +238,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               partnerName: partnerName,
               myAvatarEmoji: myAvatarEmoji,
               partnerAvatarEmoji: partnerAvatarEmoji,
+              myAvatarUrl: session?.profile?.avatarUrl,
+              partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
               onSubmitAnswer: _handleDailySubmit,
             ),
           ),
@@ -238,6 +258,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             partnerName: partnerName,
             myAvatarEmoji: myAvatarEmoji,
             partnerAvatarEmoji: partnerAvatarEmoji,
+            myAvatarUrl: session?.profile?.avatarUrl,
+            partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
             onCreatePresetRound: () => _handleCreateLikelyRound(),
             onCreateCustomRound: (prompt) =>
                 _handleCreateLikelyRound(customPrompt: prompt),
@@ -264,6 +286,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         ),
     ];
     return DearlyBackground(
+      ambient: true,
       child: SafeArea(
         bottom: false,
         child: RefreshIndicator.noSpinner(
@@ -362,7 +385,7 @@ class _PlayTabs extends StatelessWidget {
               widthFactor: 1 / _labels.length,
               child: AnimatedSlide(
                 offset: Offset(index.toDouble(), 0),
-                duration: MediaQuery.disableAnimationsOf(context)
+                duration: context.reduceMotion
                     ? Duration.zero
                     : const Duration(milliseconds: 240),
                 curve: Curves.easeOutCubic,
@@ -450,7 +473,7 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
     super.didUpdateWidget(oldWidget);
     if (widget.currentStreak != oldWidget.currentStreak ||
         widget.bestStreak != oldWidget.bestStreak) {
-      if (!MediaQuery.disableAnimationsOf(context)) _bounce.forward(from: 0);
+      if (!context.reduceMotion) _bounce.forward(from: 0);
     }
   }
 
@@ -513,7 +536,7 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
         ],
       ),
     );
-    if (MediaQuery.disableAnimationsOf(context)) return pill;
+    if (context.reduceMotion) return pill;
     return ScaleTransition(
       scale: _scale,
       child: RepaintBoundary(child: pill),

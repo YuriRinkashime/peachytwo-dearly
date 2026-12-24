@@ -141,7 +141,8 @@ class _FakeLikelyRoundsController extends LikelyRoundsController {
   @override
   Future<LikelyRound> submitVote({
     required String roundId,
-    required String pickedUserId,
+    String? pickedUserId,
+    bool isNobody = false,
   }) async {
     final current = state.asData?.value ?? const <LikelyRound>[];
     final target = current.firstWhere((r) => r.id == roundId);
@@ -151,7 +152,8 @@ class _FakeLikelyRoundsController extends LikelyRoundsController {
       roundId: roundId,
       coupleId: target.coupleId,
       voterId: 'me',
-      pickedUserId: pickedUserId,
+      pickedUserId: isNobody ? null : pickedUserId,
+      isNobody: isNobody,
       votedAt: now,
     );
 

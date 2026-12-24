@@ -62,9 +62,9 @@ class _FakeNotificationsController extends CoupleNotificationsController {
   Future<List<CoupleNotification>> build() async => _items;
 
   @override
-  Future<CoupleNotification?> sendBoop({String? message}) async {
+  Future<BoopSendResult?> sendBoop({String? message}) async {
     boopsSent++;
-    return CoupleNotification(
+    final notif = CoupleNotification(
       id: 'boop-$boopsSent',
       coupleId: 'c1',
       recipientId: 'partner',
@@ -73,6 +73,11 @@ class _FakeNotificationsController extends CoupleNotificationsController {
       title: 'Mochi booped you! 🍑',
       body: 'Thinking of you',
       createdAt: DateTime.now().toUtc(),
+    );
+    return BoopSendResult(
+      sent: true,
+      retryAfterSeconds: BoopCooldownMath.cooldownSeconds,
+      notification: notif,
     );
   }
 }
@@ -869,6 +874,12 @@ void main() {
 
         expect(find.text('Settings'), findsOneWidget);
         expect(find.text('PROFILE & ACCOUNT'), findsOneWidget);
+        expect(find.text('Private'), findsOneWidget);
+        await tester.tap(find.byTooltip('Edit profile'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Your Profile'), findsOneWidget);
+        Navigator.of(tester.element(find.text('Edit Your Profile'))).pop();
+        await tester.pumpAndSettle();
 
         final scroll = find.byType(Scrollable).first;
         await tester.scrollUntilVisible(

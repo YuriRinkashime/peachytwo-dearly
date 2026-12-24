@@ -33,14 +33,21 @@ class NotificationRepository {
         .eq('is_read', false);
   }
 
-  Future<CoupleNotification> sendPartnerBoop({String? message}) async {
-    final raw = await _client.rpc<Map<String, dynamic>>(
+  Future<BoopSendResult> sendPartnerBoop({String? message}) async {
+    final raw = await _client.rpc<Object?>(
       'send_partner_boop',
       params: {
         'p_message': message?.trim().isEmpty ?? true ? null : message!.trim(),
       },
     );
-    return CoupleNotification.fromJson(raw);
+    return BoopSendResult.fromRpc(raw);
+  }
+
+  Future<int> fetchBoopCooldownSeconds() async {
+    final raw = await _client.rpc<Object?>('get_boop_cooldown_seconds');
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return 0;
   }
 
   RealtimeChannel subscribeToNotifications({

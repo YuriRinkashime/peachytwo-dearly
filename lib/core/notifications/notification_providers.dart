@@ -121,10 +121,16 @@ class CoupleNotificationsController
     await repo.markAllAsRead(user.id);
   }
 
-  Future<CoupleNotification?> sendBoop({String? message}) async {
+  Future<BoopSendResult?> sendBoop({String? message}) async {
     final repo = ref.read(notificationRepositoryProvider);
     if (repo == null) return null;
-    return repo.sendPartnerBoop(message: message);
+    final result = await repo.sendPartnerBoop(message: message);
+    if (result.retryAfterSeconds > 0) {
+      ref
+          .read(boopCooldownProvider.notifier)
+          .startCooldownSeconds(result.retryAfterSeconds);
+    }
+    return result;
   }
 }
 
@@ -140,3 +146,99 @@ final unreadNotificationCountProvider = Provider<int>((ref) {
       const <CoupleNotification>[];
   return list.where((n) => !n.isRead).length;
 });
+
+/// Tracks remaining seconds in the 5-minute Boop anti-spam cooldown.
+class BoopCooldownController extends Notifier<int> {
+  Timer? _timer;
+  DateTime? _cooldownUntil;
+
+  @override
+  int build() {
+    ref.onDispose(() {
+      _timer?.cancel();
+      _timer = null;
+    });
+
+    final storedUntil = ref.read(devicePreferencesProvider).boopCooldownUntil;
+    _cooldownUntil = storedUntil;
+    final initial = BoopCooldownMath.remainingSeconds(storedUntil);
+    if (initial > 0) {
+      _ensureTicker();
+    } else if (storedUntil != null) {
+      unawaited(
+        ref.read(devicePreferencesProvider.notifier).setBoopCooldownUntil(null),
+      );
+    }
+
+    // Best-effort sync with server cooldown when signed in.
+    try {
+      final repo = ref.watch(notificationRepositoryProvider);
+      final user = ref.watch(currentUserProvider);
+      if (repo != null && user != null) {
+        unawaited(_syncFromServer(repo));
+      }
+    } catch (_) {
+      // Safe fallback when Supabase is not initialized (e.g. offline/tests).
+    }
+
+    return initial;
+  }
+
+  Future<void> _syncFromServer(NotificationRepository repo) async {
+    try {
+      final serverSeconds = await repo.fetchBoopCooldownSeconds();
+      if (!ref.mounted) return;
+      if (serverSeconds > state) {
+        startCooldownSeconds(serverSeconds);
+      }
+    } catch (_) {
+      // Fall back silently to local timer.
+    }
+  }
+
+  void startCooldownSeconds(int seconds) {
+    final clamped = seconds.clamp(0, BoopCooldownMath.cooldownSeconds);
+    if (clamped <= 0) {
+      clear();
+      return;
+    }
+    _cooldownUntil = DateTime.now().toUtc().add(Duration(seconds: clamped));
+    state = clamped;
+    unawaited(
+      ref
+          .read(devicePreferencesProvider.notifier)
+          .setBoopCooldownUntil(_cooldownUntil),
+    );
+    _ensureTicker();
+  }
+
+  void clear() {
+    _timer?.cancel();
+    _timer = null;
+    _cooldownUntil = null;
+    state = 0;
+    unawaited(
+      ref.read(devicePreferencesProvider.notifier).setBoopCooldownUntil(null),
+    );
+  }
+
+  void _ensureTicker() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!ref.mounted) {
+        _timer?.cancel();
+        return;
+      }
+      final next = BoopCooldownMath.remainingSeconds(_cooldownUntil);
+      if (next <= 0) {
+        clear();
+      } else if (next != state) {
+        state = next;
+      }
+    });
+  }
+}
+
+final boopCooldownProvider = NotifierProvider<BoopCooldownController, int>(
+  BoopCooldownController.new,
+);

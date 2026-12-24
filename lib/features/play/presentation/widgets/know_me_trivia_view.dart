@@ -89,16 +89,21 @@ class _KnowMeTriviaViewState extends State<KnowMeTriviaView> {
 
     return SliverList.list(
       children: [
+        const PlayHowItWorksBanner(
+          text:
+              'Write a 3-choice quiz about yourself and see if your partner nails it!',
+        ),
+        const SizedBox(height: 8),
         // Running Couple Trivia Scoreboard
         PastelCard(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Know Me Trivia', style: text.titleLarge),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _ScorePill(score: widget.score, partnerName: widget.partnerName),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _openCreateSheet,
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 19),
@@ -107,7 +112,7 @@ class _KnowMeTriviaViewState extends State<KnowMeTriviaView> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
 
         if (widget.items.isEmpty)
           PastelCard(
@@ -193,17 +198,24 @@ class _ScorePill extends StatelessWidget {
         child: Row(
           children: [
             side('You', score.myCorrect, score.myAnswered),
-            Column(
-              children: [
-                Icon(Icons.emoji_events_rounded, color: p.emphasis, size: 24),
-                Text(
-                  '${score.accuracyPercent}%',
-                  semanticsLabel:
-                      'Couple accuracy ${score.accuracyPercent} percent',
-                  style: text.titleSmall,
-                ),
-              ],
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 52),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.emoji_events_rounded, color: p.emphasis, size: 22),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${score.accuracyPercent}%',
+                    semanticsLabel:
+                        'Couple accuracy ${score.accuracyPercent} percent',
+                    style: text.titleSmall,
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             side(partnerName, score.partnerCorrect, score.partnerAnswered),
           ],
         ),
@@ -276,17 +288,26 @@ class _TriviaCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Flexible(
-                child: Semantics(
-                  liveRegion: true,
-                  child: PlayReveal(child: badge),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: PlayReveal(child: badge),
+                  ),
                 ),
               ),
-              if (onDelete != null)
+              if (onDelete != null) ...[
+                const SizedBox(width: 8),
                 IconButton(
                   tooltip: 'Delete trivia',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  padding: EdgeInsets.zero,
                   onPressed: onDelete,
                   icon: Icon(
                     Icons.delete_outline_rounded,
@@ -294,6 +315,7 @@ class _TriviaCard extends StatelessWidget {
                     color: palette.textSecondary,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
@@ -406,7 +428,7 @@ class _TriviaOptionTile extends StatelessWidget {
             ),
           ),
           if (marked || hint) ...[
-            const SizedBox(width: 6),
+            const SizedBox(width: 10),
             Icon(
               isCorrectOption
                   ? Icons.check_circle_rounded
@@ -451,7 +473,7 @@ class _CreateTriviaSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      sheetAnimationStyle: context.reduceMotion
           ? AnimationStyle.noAnimation
           : null,
       showDragHandle: true,

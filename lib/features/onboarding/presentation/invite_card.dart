@@ -86,14 +86,17 @@ class _InviteCardState extends State<InviteCard> {
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  p.surfaceSoft,
-                  Color.lerp(p.surfaceSoft, p.accentGlow, .65)!,
-                ],
-              ),
+              color: p.surfaceSoft,
+              gradient: !context.dearlyGraphicsQuality.enableShadows
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        p.surfaceSoft,
+                        Color.lerp(p.surfaceSoft, p.accentGlow, .65)!,
+                      ],
+                    ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: p.cardBorder, width: 1.2),
             ),

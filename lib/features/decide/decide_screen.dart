@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
@@ -13,6 +14,7 @@ import 'presentation/widgets/add_idea_sheet.dart';
 import 'presentation/widgets/decide_matches_view.dart';
 import 'presentation/widgets/decide_swipe_deck.dart';
 import 'presentation/widgets/match_celebration_sheet.dart';
+import 'presentation/widgets/quick_spin_modal.dart';
 import 'presentation/widgets/tiebreaker_wheel_modal.dart';
 
 class DecideScreen extends ConsumerStatefulWidget {
@@ -31,6 +33,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
       ref.read(decideCardsProvider.notifier).refresh(),
       ref.read(decideSwipesProvider.notifier).refresh(),
       ref.read(decideMatchesProvider.notifier).refresh(),
+      ref.read(decidePartnerSwipedIdsProvider.notifier).refresh(),
     ]);
   }
 
@@ -64,28 +67,41 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     final added = await AddIdeaSheet.show(
       context,
       initialCategory: category,
-      onSubmit: ({
-        required category,
-        required title,
-        subtitle,
-        required emoji,
-        vibeTag,
-      }) async {
-        await ref.read(decideCardsProvider.notifier).addCard(
-          category: category,
-          title: title,
-          subtitle: subtitle,
-          emoji: emoji,
-          vibeTag: vibeTag,
-        );
-      },
+      onSubmit:
+          ({
+            required category,
+            required title,
+            subtitle,
+            required emoji,
+            vibeTag,
+          }) async {
+            await ref
+                .read(decideCardsProvider.notifier)
+                .addCard(
+                  category: category,
+                  title: title,
+                  subtitle: subtitle,
+                  emoji: emoji,
+                  vibeTag: vibeTag,
+                );
+          },
     );
     if (added == true) {
       _showSnack('Added to your shared deck ✨');
     }
   }
 
-  Future<void> _openTiebreakerWheel(List<DecideMatchEntry> activeMatches) async {
+  Future<void> _openQuickSpinWheel() async {
+    HapticFeedback.selectionClick();
+    final winner = await QuickSpinWheelModal.show(context);
+    if (winner != null && mounted) {
+      _showSnack('Quick Spin picked: $winner 🎯');
+    }
+  }
+
+  Future<void> _openTiebreakerWheel(
+    List<DecideMatchEntry> activeMatches,
+  ) async {
     if (activeMatches.length < 2) return;
     final chosen = await TiebreakerWheelModal.show(
       context,
@@ -187,6 +203,12 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     final undoStack = ref.watch(decideUndoStackProvider);
     final matchEntries = ref.watch(decideMatchEntriesProvider);
     final activeMatches = ref.watch(decideActiveMatchesProvider);
+    final partnerSwipedIds =
+        ref.watch(decidePartnerSwipedIdsProvider).asData?.value ??
+        const <String>{};
+    final dismissedExplainer = ref.watch(
+      devicePreferencesProvider.select((p) => p.dismissedDecideExplainer),
+    );
 
     // Pop the one-shot Bunny & Bear celebration sheet when both partners match.
     ref.listen<DecideMatch?>(latestDecideMatchProvider, (previous, next) {
@@ -214,6 +236,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
     });
 
     return DearlyBackground(
+      ambient: true,
       child: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -225,41 +248,127 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 116),
             children: [
               // Header
-              Row(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Decide Together', style: text.headlineSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Swipe food, movies & dates with $partnerName',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (activeMatches.length >= 2) ...[
-                    const SizedBox(width: 10),
-                    FilledButton.icon(
-                      onPressed: () => _openTiebreakerWheel(activeMatches),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Decide Together', style: text.headlineSmall),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Swipe food, movies & dates with $partnerName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall,
+                            ),
+                          ],
                         ),
                       ),
-                      icon: const Icon(Icons.casino_rounded, size: 18),
-                      label: const Text('Spin Wheel'),
+                      if (activeMatches.length < 2) ...[
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: _openQuickSpinWheel,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                          ),
+                          icon: const Icon(Icons.bolt_rounded, size: 18),
+                          label: const Text('Quick Spin'),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (activeMatches.length >= 2) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _openQuickSpinWheel,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: const Icon(Icons.bolt_rounded, size: 18),
+                          label: const Text('Quick Spin'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: () => _openTiebreakerWheel(activeMatches),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: const Icon(Icons.casino_rounded, size: 18),
+                          label: const Text('Spin Wheel'),
+                        ),
+                      ],
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 16),
+              if (!dismissedExplainer) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 3, 4, 3),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSoft.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: palette.cardBorder, width: 1.1),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.tips_and_updates_outlined,
+                        size: 15,
+                        color: palette.emphasis,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Swipe privately. Two yeses make a match!',
+                            maxLines: 1,
+                            style: text.bodySmall?.copyWith(
+                              color: palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Dismiss tip',
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: palette.textSecondary,
+                        ),
+                        onPressed: () => ref
+                            .read(devicePreferencesProvider.notifier)
+                            .setDismissedDecideExplainer(true),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
 
               // Top switcher: Swipe vs Matches (with count badge)
               _DecideModeSwitcher(
@@ -270,7 +379,7 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                   setState(() => _activeTab = index);
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Main content
               if (cardsAsync.isLoading && !cardsAsync.hasValue)
@@ -318,8 +427,10 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                   canUndo: undoStack.isNotEmpty,
                   myUserId: myUserId,
                   partnerName: partnerName,
-                  onSelectCategory: (cat) =>
-                      ref.read(decideCategoryFilterProvider.notifier).select(cat),
+                  partnerSwipedCardIds: partnerSwipedIds,
+                  onSelectCategory: (cat) => ref
+                      .read(decideCategoryFilterProvider.notifier)
+                      .select(cat),
                   onSwipe: _handleSwipe,
                   onUndo: _handleUndo,
                   onAddIdea: _openAddIdeaSheet,
@@ -358,7 +469,7 @@ class _DecideModeSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    final duration = MediaQuery.disableAnimationsOf(context)
+    final duration = context.reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 240);
 

@@ -162,13 +162,15 @@ class PlayRepository {
 
   Future<LikelyRound> submitLikelyVote({
     required String roundId,
-    required String pickedUserId,
+    String? pickedUserId,
+    bool isNobody = false,
   }) async {
     await _client.rpc(
       'submit_likely_vote',
       params: {
         'p_round_id': roundId,
-        'p_picked_user_id': pickedUserId,
+        'p_picked_user_id': isNobody ? null : pickedUserId,
+        'p_is_nobody': isNobody,
       },
     );
     return fetchLikelyRoundById(roundId);

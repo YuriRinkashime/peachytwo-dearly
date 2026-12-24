@@ -47,7 +47,7 @@ class _InviteCodeFieldState extends State<InviteCodeField> {
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final reduced = context.reduceMotion;
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -143,7 +143,11 @@ class _InviteCodeFieldState extends State<InviteCodeField> {
                                 color: active ? p.primaryDeep : p.cardBorder,
                                 width: active ? 2 : 1.2,
                               ),
-                              boxShadow: active
+                              boxShadow:
+                                  active &&
+                                      context
+                                          .dearlyGraphicsQuality
+                                          .enableShadows
                                   ? [
                                       BoxShadow(
                                         color: p.selectionGlow,

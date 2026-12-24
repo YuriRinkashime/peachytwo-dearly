@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/notifications/notification_models.dart';
 import '../../core/notifications/notification_providers.dart';
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
-import '../../core/widgets/spring_tap.dart';
+import '../../core/widgets/cozy_motion.dart';
+import '../monthsary/presentation/monthsary_hub_screen.dart';
+import '../monthsary/presentation/widgets/monthsary_home_card.dart';
 import '../onboarding/domain/couple_models.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import '../settings/domain/unlink_models.dart';
@@ -32,6 +37,85 @@ class HomeTabScreen extends ConsumerStatefulWidget {
 
 class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
   bool _sendingBoop = false;
+  bool _promptedNotificationsThisMount = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_maybePromptNotificationsOnce());
+    });
+  }
+
+  Future<void> _maybePromptNotificationsOnce() async {
+    if (!mounted || _promptedNotificationsThisMount) return;
+    final service = ref.read(notificationServiceProvider);
+    if (!service.supportsRuntimePermissionPrompt) return;
+    final prefs = ref.read(devicePreferencesProvider);
+    if (!prefs.notificationsEnabled || prefs.hasAskedNotificationPermission) {
+      return;
+    }
+    _promptedNotificationsThisMount = true;
+
+    final allow = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stay in the loop 💕'),
+        content: const Text(
+          'Allow notifications so you never miss partner boops, sweet nudges, or Monthsary reminders?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not Now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Allow'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    final prefsNotifier = ref.read(devicePreferencesProvider.notifier);
+    await prefsNotifier.setHasAskedNotificationPermission(true);
+
+    if (allow == true) {
+      final granted = await service.requestPermission();
+      if (!mounted) return;
+      await prefsNotifier.setNotificationsEnabled(granted);
+      if (granted) {
+        final updatedPrefs = ref.read(devicePreferencesProvider);
+        await service.scheduleSweetNudges(
+          frequency: updatedPrefs.nudgeFrequency,
+          quietStartHour: updatedPrefs.quietStartHour,
+          quietEndHour: updatedPrefs.quietEndHour,
+          enabled: true,
+        );
+        final couple = ref.read(coupleSessionProvider).asData?.value.couple;
+        await service.scheduleMonthsaryReminders(
+          anniversaryDate: couple?.anniversaryDate,
+          celebrateMonthsary: couple?.celebrateMonthsary ?? false,
+          quietStartHour: updatedPrefs.quietStartHour,
+          quietEndHour: updatedPrefs.quietEndHour,
+          enabled: true,
+        );
+      }
+    } else if (allow == false) {
+      await prefsNotifier.setNotificationsEnabled(false);
+    }
+  }
+
+  void _openMonthsaryHub() {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push('/monthsary');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MonthsaryHubScreen()),
+      );
+    }
+  }
 
   void _openSettings() {
     final router = GoRouter.maybeOf(context);
@@ -57,16 +141,32 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
 
   Future<void> _sendBoop(String partnerName) async {
     if (_sendingBoop) return;
+    final remaining = ref.read(boopCooldownProvider);
+    if (remaining > 0) {
+      _showSnack(
+        'You already booped $partnerName! Try again in ${BoopCooldownMath.formatRemaining(remaining)} 💕',
+      );
+      return;
+    }
     if (ref.read(devicePreferencesProvider).hapticsEnabled) {
       HapticFeedback.mediumImpact();
     }
     setState(() => _sendingBoop = true);
     try {
-      final sent = await ref
+      final result = await ref
           .read(coupleNotificationsProvider.notifier)
           .sendBoop();
       if (!mounted) return;
-      if (sent == null) throw StateError('Boop unavailable');
+      if (result == null) throw StateError('Boop unavailable');
+      if (!result.sent) {
+        final waitLabel = BoopCooldownMath.formatRemaining(
+          result.retryAfterSeconds,
+        );
+        _showSnack(
+          'Slow down lovebird! You can boop $partnerName again in $waitLabel 💕',
+        );
+        return;
+      }
       final p = context.dearlyPalette;
       final toast = Text(
         'Booped $partnerName! 🍑💕',
@@ -134,22 +234,11 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Widget _entrance(
-    Widget child, {
-    required bool reduceMotion,
-    int delayMs = 0,
-  }) {
-    if (reduceMotion) return child;
-    return child
-        .animate(delay: delayMs.ms)
-        .fadeIn(duration: 340.ms, curve: Curves.easeOutCubic)
-        .slideY(begin: 0.04, end: 0, curve: Curves.easeOutCubic);
-  }
-
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(coupleSessionProvider).asData?.value;
     final unreadCount = ref.watch(unreadNotificationCountProvider);
+    final boopCooldownSeconds = ref.watch(boopCooldownProvider);
     final pendingUnlink = ref.watch(pendingUnlinkProvider).asData?.value;
     final statuses =
         ref.watch(coupleStatusesProvider).asData?.value ??
@@ -163,10 +252,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
         ref.watch(sharedListProvider).asData?.value ?? const <SharedListItem>[];
 
     final palette = context.dearlyPalette;
-    final graphicsQuality = ref.watch(graphicsQualityProvider);
     final text = Theme.of(context).textTheme;
-    final reduceMotion =
-        MediaQuery.disableAnimationsOf(context) || graphicsQuality.reduceMotion;
 
     final me = session?.profile;
     final partner = session?.partnerProfile;
@@ -197,7 +283,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     }
 
     return DearlyBackground(
-      ambient: graphicsQuality.enableSparklesAndGlow,
+      ambient: true,
       child: SafeArea(
         bottom: false,
         child: RefreshIndicator(
@@ -260,30 +346,45 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                 child: _BoopPartnerPill(
                   partnerName: partnerName,
                   sending: _sendingBoop,
+                  cooldownSeconds: boopCooldownSeconds,
                   onTap: () => _sendBoop(partnerName),
                 ),
               ),
               const SizedBox(height: 16),
-              _entrance(
-                MoodStatusSection(
+              CozyEntrance(
+                child: MoodStatusSection(
                   myName: myName,
                   partnerName: partnerName,
                   myAvatar: myAvatar,
                   partnerAvatar: partnerAvatar,
+                  myAvatarUrl: me?.avatarUrl,
+                  partnerAvatarUrl: partner?.avatarUrl,
                   myStatus: myStatus,
                   partnerStatus: partnerStatus,
                   onUpdateMyStatus: (mood, note) => ref
                       .read(coupleStatusesProvider.notifier)
                       .setMyStatus(mood: mood, statusNote: note),
                 ),
-                reduceMotion: reduceMotion,
               ),
               const SizedBox(height: 16),
-              _entrance(
-                CountdownSection(
+              CozyEntrance(
+                delayMs: 60,
+                child: CountdownSection(
                   coupleType: couple?.coupleType ?? CoupleType.dating,
                   anniversaryDate: couple?.anniversaryDate,
+                  celebrateMonthsary: couple?.celebrateMonthsary ?? false,
                   countdowns: countdowns,
+                  onUpdateAnniversary: couple == null
+                      ? null
+                      : ({anniversaryDate, required celebrateMonthsary}) async {
+                          await ref
+                              .read(coupleSessionProvider.notifier)
+                              .updateCoupleDetails(
+                                coupleType: couple.coupleType,
+                                anniversaryDate: anniversaryDate,
+                                celebrateMonthsary: celebrateMonthsary,
+                              );
+                        },
                   onAddCountdown:
                       ({
                         required title,
@@ -318,12 +419,21 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                       .read(coupleCountdownsProvider.notifier)
                       .removeCountdown(id),
                 ),
-                reduceMotion: reduceMotion,
-                delayMs: 60,
               ),
+              if (couple?.celebrateMonthsary == true) ...[
+                const SizedBox(height: 16),
+                CozyEntrance(
+                  delayMs: 90,
+                  child: MonthsaryHomeCard(
+                    anniversaryDate: couple?.anniversaryDate,
+                    onOpenHub: _openMonthsaryHub,
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
-              _entrance(
-                LoveNotesSection(
+              CozyEntrance(
+                delayMs: 120,
+                child: LoveNotesSection(
                   myUserId: myUserId,
                   myName: myName,
                   partnerName: partnerName,
@@ -341,12 +451,11 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                     'Couldn’t delete note right now.',
                   ),
                 ),
-                reduceMotion: reduceMotion,
-                delayMs: 120,
               ),
               const SizedBox(height: 16),
-              _entrance(
-                SharedListSection(
+              CozyEntrance(
+                delayMs: 180,
+                child: SharedListSection(
                   items: listItems,
                   onAddItem: (title, category) => ref
                       .read(sharedListProvider.notifier)
@@ -366,8 +475,6 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                     'Couldn’t clear completed items right now.',
                   ),
                 ),
-                reduceMotion: reduceMotion,
-                delayMs: 180,
               ),
             ],
           ),
@@ -452,43 +559,67 @@ class _BoopPartnerPill extends StatelessWidget {
   const _BoopPartnerPill({
     required this.partnerName,
     required this.sending,
+    required this.cooldownSeconds,
     required this.onTap,
   });
 
   final String partnerName;
   final bool sending;
+  final int cooldownSeconds;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    return SpringTap(
-      enabled: !sending,
-      child: Material(
-        color: palette.surfaceSoft,
-        shape: StadiumBorder(
-          side: BorderSide(color: palette.primary.withValues(alpha: 0.55)),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: sending ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('🍑', style: TextStyle(fontSize: 16)),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    sending ? 'Sending boop…' : 'Boop $partnerName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelLarge?.copyWith(color: palette.emphasis),
+    final onCooldown = cooldownSeconds > 0;
+    final disabled = sending || onCooldown;
+    final label = sending
+        ? 'Sending boop…'
+        : onCooldown
+        ? 'Booped · ${BoopCooldownMath.formatRemaining(cooldownSeconds)}'
+        : 'Boop $partnerName';
+
+    return CozyPressScale(
+      enabled: !disabled,
+      child: Opacity(
+        opacity: onCooldown ? 0.72 : 1.0,
+        child: Material(
+          color: palette.surfaceSoft,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: onCooldown
+                  ? palette.cardBorder
+                  : palette.primary.withValues(alpha: 0.55),
+            ),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: disabled ? null : onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    onCooldown ? '💕' : '🍑',
+                    style: const TextStyle(fontSize: 16),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.labelLarge?.copyWith(
+                        color: onCooldown
+                            ? palette.textSecondary
+                            : palette.emphasis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

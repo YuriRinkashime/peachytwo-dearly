@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../../onboarding/domain/couple_models.dart';
 import '../../domain/play_models.dart';
@@ -20,6 +21,8 @@ class DailyQuestionView extends StatefulWidget {
     required this.partnerName,
     required this.myAvatarEmoji,
     required this.partnerAvatarEmoji,
+    this.myAvatarUrl,
+    this.partnerAvatarUrl,
     required this.onSubmitAnswer,
   });
 
@@ -33,6 +36,8 @@ class DailyQuestionView extends StatefulWidget {
   final String partnerName;
   final String myAvatarEmoji;
   final String partnerAvatarEmoji;
+  final String? myAvatarUrl;
+  final String? partnerAvatarUrl;
   final Future<void> Function(String answerText) onSubmitAnswer;
 
   @override
@@ -180,6 +185,7 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
                 key: const ValueKey('daily-waiting'),
                 myName: widget.myName,
                 myAvatarEmoji: widget.myAvatarEmoji,
+                myAvatarUrl: widget.myAvatarUrl,
                 myAnswerText: myAnswer?.answerText ?? '',
                 partnerName: widget.partnerName,
               ),
@@ -187,9 +193,11 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
                 key: const ValueKey('daily-revealed'),
                 myName: widget.myName,
                 myAvatarEmoji: widget.myAvatarEmoji,
+                myAvatarUrl: widget.myAvatarUrl,
                 myAnswerText: myAnswer?.answerText ?? '',
                 partnerName: widget.partnerName,
                 partnerAvatarEmoji: widget.partnerAvatarEmoji,
+                partnerAvatarUrl: widget.partnerAvatarUrl,
                 partnerAnswerText: partnerAnswer?.answerText ?? '',
                 streakCount: liveStreak,
               ),
@@ -202,6 +210,11 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const PlayHowItWorksBanner(
+          text:
+              'Answer today’s question secretly — replies unlock together & grow your streak!',
+        ),
+        const SizedBox(height: 12),
         heroCard,
         const SizedBox(height: 18),
         _PastAnswersArchive(
@@ -391,12 +404,14 @@ class _WaitingBody extends StatelessWidget {
     super.key,
     required this.myName,
     required this.myAvatarEmoji,
+    this.myAvatarUrl,
     required this.myAnswerText,
     required this.partnerName,
   });
 
   final String myName;
   final String myAvatarEmoji;
+  final String? myAvatarUrl;
   final String myAnswerText;
   final String partnerName;
 
@@ -408,6 +423,7 @@ class _WaitingBody extends StatelessWidget {
         _AnswerBubble(
           label: 'You ($myName)',
           avatarEmoji: myAvatarEmoji,
+          avatarUrl: myAvatarUrl,
           answerText: myAnswerText,
           highlighted: false,
         ),
@@ -423,18 +439,22 @@ class _RevealedBody extends StatelessWidget {
     super.key,
     required this.myName,
     required this.myAvatarEmoji,
+    this.myAvatarUrl,
     required this.myAnswerText,
     required this.partnerName,
     required this.partnerAvatarEmoji,
+    this.partnerAvatarUrl,
     required this.partnerAnswerText,
     required this.streakCount,
   });
 
   final String myName;
   final String myAvatarEmoji;
+  final String? myAvatarUrl;
   final String myAnswerText;
   final String partnerName;
   final String partnerAvatarEmoji;
+  final String? partnerAvatarUrl;
   final String partnerAnswerText;
   final int streakCount;
 
@@ -479,6 +499,7 @@ class _RevealedBody extends StatelessWidget {
         _AnswerBubble(
           label: 'You ($myName)',
           avatarEmoji: myAvatarEmoji,
+          avatarUrl: myAvatarUrl,
           answerText: myAnswerText,
           highlighted: false,
         ),
@@ -486,6 +507,7 @@ class _RevealedBody extends StatelessWidget {
         _AnswerBubble(
           label: partnerName,
           avatarEmoji: partnerAvatarEmoji,
+          avatarUrl: partnerAvatarUrl,
           answerText: partnerAnswerText,
           highlighted: true,
         ),
@@ -498,12 +520,14 @@ class _AnswerBubble extends StatelessWidget {
   const _AnswerBubble({
     required this.label,
     required this.avatarEmoji,
+    this.avatarUrl,
     required this.answerText,
     required this.highlighted,
   });
 
   final String label;
   final String avatarEmoji;
+  final String? avatarUrl;
   final String answerText;
   final bool highlighted;
 
@@ -526,7 +550,10 @@ class _AnswerBubble extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(avatarEmoji, style: const TextStyle(fontSize: 16)),
+              if (avatarUrl != null && avatarUrl!.startsWith('avatars/'))
+                DearlyAvatar(avatarUrl: avatarUrl, size: 24, borderWidth: 1)
+              else
+                Text(avatarEmoji, style: const TextStyle(fontSize: 16)),
               const SizedBox(width: 8),
               Expanded(child: Text(label, style: text.titleSmall)),
             ],
@@ -560,7 +587,7 @@ class _PastAnswersArchive extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
-    final duration = MediaQuery.disableAnimationsOf(context)
+    final duration = context.reduceMotion
         ? Duration.zero
         : const Duration(milliseconds: 220);
 

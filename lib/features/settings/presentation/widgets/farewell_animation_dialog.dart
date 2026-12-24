@@ -69,16 +69,18 @@ class FarewellAnimationDialog extends StatelessWidget {
     return Material(
       color: StrawberryMilkColors.blushBackground,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              StrawberryMilkColors.lavenderMist,
-              StrawberryMilkColors.blushBackground,
-              StrawberryMilkColors.warmDawn,
-            ],
-          ),
+        decoration: BoxDecoration(
+          gradient: reduced
+              ? null
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    StrawberryMilkColors.lavenderMist,
+                    StrawberryMilkColors.blushBackground,
+                    StrawberryMilkColors.warmDawn,
+                  ],
+                ),
         ),
         child: SafeArea(
           child: Center(

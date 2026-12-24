@@ -130,7 +130,11 @@ class DevicePreferences {
     this.quietStartHour = 22,
     this.quietEndHour = 8,
     this.hapticsEnabled = true,
-    this.notificationsEnabled = false,
+    this.notificationsEnabled = true,
+    this.hasAskedNotificationPermission = false,
+    this.cachedThemeId = 'strawberry_milk',
+    this.dismissedDecideExplainer = false,
+    this.boopCooldownUntilMs,
     this.pinHash,
   });
 
@@ -140,9 +144,17 @@ class DevicePreferences {
   final int quietEndHour;
   final bool hapticsEnabled;
   final bool notificationsEnabled;
+  final bool hasAskedNotificationPermission;
+  final String cachedThemeId;
+  final bool dismissedDecideExplainer;
+  final int? boopCooldownUntilMs;
   final String? pinHash;
 
   bool get hasPin => pinHash != null && pinHash!.isNotEmpty;
+
+  DateTime? get boopCooldownUntil => boopCooldownUntilMs == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(boopCooldownUntilMs!, isUtc: true);
 
   DevicePreferences copyWith({
     GraphicsQuality? graphicsQuality,
@@ -151,6 +163,11 @@ class DevicePreferences {
     int? quietEndHour,
     bool? hapticsEnabled,
     bool? notificationsEnabled,
+    bool? hasAskedNotificationPermission,
+    String? cachedThemeId,
+    bool? dismissedDecideExplainer,
+    int? boopCooldownUntilMs,
+    bool clearBoopCooldown = false,
     String? pinHash,
     bool clearPinHash = false,
   }) {
@@ -161,6 +178,14 @@ class DevicePreferences {
       quietEndHour: (quietEndHour ?? this.quietEndHour).clamp(0, 23),
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      hasAskedNotificationPermission:
+          hasAskedNotificationPermission ?? this.hasAskedNotificationPermission,
+      cachedThemeId: cachedThemeId ?? this.cachedThemeId,
+      dismissedDecideExplainer:
+          dismissedDecideExplainer ?? this.dismissedDecideExplainer,
+      boopCooldownUntilMs: clearBoopCooldown
+          ? null
+          : (boopCooldownUntilMs ?? this.boopCooldownUntilMs),
       pinHash: clearPinHash ? null : (pinHash ?? this.pinHash),
     );
   }
@@ -175,6 +200,11 @@ class DevicePreferences {
             other.quietEndHour == quietEndHour &&
             other.hapticsEnabled == hapticsEnabled &&
             other.notificationsEnabled == notificationsEnabled &&
+            other.hasAskedNotificationPermission ==
+                hasAskedNotificationPermission &&
+            other.cachedThemeId == cachedThemeId &&
+            other.dismissedDecideExplainer == dismissedDecideExplainer &&
+            other.boopCooldownUntilMs == boopCooldownUntilMs &&
             other.pinHash == pinHash);
   }
 
@@ -186,6 +216,10 @@ class DevicePreferences {
     quietEndHour,
     hapticsEnabled,
     notificationsEnabled,
+    hasAskedNotificationPermission,
+    cachedThemeId,
+    dismissedDecideExplainer,
+    boopCooldownUntilMs,
     pinHash,
   );
 }

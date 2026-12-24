@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../domain/play_models.dart';
@@ -17,6 +18,8 @@ class MostLikelyView extends StatefulWidget {
     required this.partnerName,
     required this.myAvatarEmoji,
     required this.partnerAvatarEmoji,
+    this.myAvatarUrl,
+    this.partnerAvatarUrl,
     required this.onCreatePresetRound,
     required this.onCreateCustomRound,
     required this.onSubmitVote,
@@ -30,9 +33,16 @@ class MostLikelyView extends StatefulWidget {
   final String partnerName;
   final String myAvatarEmoji;
   final String partnerAvatarEmoji;
+  final String? myAvatarUrl;
+  final String? partnerAvatarUrl;
   final Future<void> Function() onCreatePresetRound;
   final Future<void> Function(String customPrompt) onCreateCustomRound;
-  final Future<void> Function(String roundId, String pickedUserId) onSubmitVote;
+  final Future<void> Function(
+    String roundId, {
+    String? pickedUserId,
+    bool isNobody,
+  })
+  onSubmitVote;
   final Future<void> Function(String roundId) onDeleteRound;
 
   @override
@@ -65,12 +75,20 @@ class _MostLikelyViewState extends State<MostLikelyView> {
     }
   }
 
-  Future<void> _handleVote(String roundId, String pickedUserId) async {
+  Future<void> _handleVote(
+    String roundId, {
+    String? pickedUserId,
+    bool isNobody = false,
+  }) async {
     if (_votingRoundIds.contains(roundId)) return;
     HapticFeedback.selectionClick();
     setState(() => _votingRoundIds.add(roundId));
     try {
-      await widget.onSubmitVote(roundId, pickedUserId);
+      await widget.onSubmitVote(
+        roundId,
+        pickedUserId: pickedUserId,
+        isNobody: isNobody,
+      );
     } finally {
       if (mounted) {
         setState(() => _votingRoundIds.remove(roundId));
@@ -80,25 +98,66 @@ class _MostLikelyViewState extends State<MostLikelyView> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final summary = LikelyAgreementSummary.fromRounds(widget.rounds);
+    final openCount = countOpenLikelyRounds(widget.rounds);
+    final atOpenLimit = !canCreateLikelyRound(widget.rounds);
 
     return SliverList.list(
       children: [
+        const PlayHowItWorksBanner(
+          text:
+              'Vote secretly — both picks unlock together once you both choose!',
+        ),
+        const SizedBox(height: 8),
         PastelCard(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Who’s More Likely To?', style: text.titleLarge),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 summary.revealedCount > 0
                     ? 'Agreed on ${summary.agreedCount} of ${summary.revealedCount} rounds (${summary.agreementPercent}%)'
                     : 'Pick in secret. Both votes open together!',
                 style: text.bodySmall,
               ),
-              const SizedBox(height: 14),
+              if (atOpenLimit) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: palette.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.hourglass_bottom_rounded,
+                        size: 18,
+                        color: palette.emphasis,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Finish your open rounds first before starting a new one! ($openCount/$kMaxOpenLikelyRounds open)',
+                          style: text.bodySmall?.copyWith(
+                            color: palette.textPrimary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
               OverflowBar(
                 spacing: 8,
                 overflowSpacing: 8,
@@ -112,7 +171,9 @@ class _MostLikelyViewState extends State<MostLikelyView> {
                         vertical: 14,
                       ),
                     ),
-                    onPressed: _creating ? null : _handlePresetRound,
+                    onPressed: (_creating || atOpenLimit)
+                        ? null
+                        : _handlePresetRound,
                     icon: Icon(
                       _creating
                           ? Icons.hourglass_top_rounded
@@ -128,7 +189,9 @@ class _MostLikelyViewState extends State<MostLikelyView> {
                         vertical: 14,
                       ),
                     ),
-                    onPressed: _creating ? null : _openCustomPromptSheet,
+                    onPressed: (_creating || atOpenLimit)
+                        ? null
+                        : _openCustomPromptSheet,
                     icon: const Icon(Icons.edit_rounded, size: 18),
                     label: const Text('Custom'),
                   ),
@@ -174,9 +237,14 @@ class _MostLikelyViewState extends State<MostLikelyView> {
               partnerName: widget.partnerName,
               myAvatarEmoji: widget.myAvatarEmoji,
               partnerAvatarEmoji: widget.partnerAvatarEmoji,
+              myAvatarUrl: widget.myAvatarUrl,
+              partnerAvatarUrl: widget.partnerAvatarUrl,
               submitting: _votingRoundIds.contains(widget.rounds[i].id),
-              onVote: (pickedUserId) =>
-                  _handleVote(widget.rounds[i].id, pickedUserId),
+              onVote: ({pickedUserId, isNobody = false}) => _handleVote(
+                widget.rounds[i].id,
+                pickedUserId: pickedUserId,
+                isNobody: isNobody,
+              ),
               onDelete: () => widget.onDeleteRound(widget.rounds[i].id),
             ),
           ],
@@ -195,6 +263,8 @@ class _LikelyRoundCard extends StatelessWidget {
     required this.partnerName,
     required this.myAvatarEmoji,
     required this.partnerAvatarEmoji,
+    this.myAvatarUrl,
+    this.partnerAvatarUrl,
     required this.submitting,
     required this.onVote,
     required this.onDelete,
@@ -207,12 +277,15 @@ class _LikelyRoundCard extends StatelessWidget {
   final String partnerName;
   final String myAvatarEmoji;
   final String partnerAvatarEmoji;
+  final String? myAvatarUrl;
+  final String? partnerAvatarUrl;
   final bool submitting;
-  final ValueChanged<String> onVote;
+  final void Function({String? pickedUserId, bool isNobody}) onVote;
   final VoidCallback onDelete;
 
-  String _nameForUserId(String userId) {
-    if (userId == myUserId) return myName;
+  String _labelForVote(LikelyVote vote) {
+    if (vote.isNobody) return 'Nobody 🤷';
+    if (vote.pickedUserId == myUserId) return myName;
     return partnerName;
   }
 
@@ -260,29 +333,68 @@ class _LikelyRoundCard extends StatelessWidget {
           const SizedBox(height: 16),
           PlayReveal(
             child: switch (roundState) {
-              LikelyRoundState.unvoted => Row(
+              LikelyRoundState.unvoted => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: _VoteChoiceButton(
-                      emoji: myAvatarEmoji,
-                      label: 'Me',
-                      fill: palette.surfaceSoft,
-                      enabled: !submitting && myUserId != null,
-                      onTap: () {
-                        if (myUserId != null) onVote(myUserId!);
-                      },
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _VoteChoiceButton(
+                          emoji: myAvatarEmoji,
+                          avatarUrl: myAvatarUrl,
+                          label: 'Me',
+                          fill: palette.surfaceSoft,
+                          enabled: !submitting && myUserId != null,
+                          onTap: () {
+                            if (myUserId != null) {
+                              onVote(pickedUserId: myUserId!);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _VoteChoiceButton(
+                          emoji: partnerAvatarEmoji,
+                          avatarUrl: partnerAvatarUrl,
+                          label: partnerName,
+                          fill: palette.accentGlow,
+                          enabled: !submitting && partnerUserId != null,
+                          onTap: () {
+                            if (partnerUserId != null) {
+                              onVote(pickedUserId: partnerUserId!);
+                            }
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _VoteChoiceButton(
-                      emoji: partnerAvatarEmoji,
-                      label: partnerName,
-                      fill: palette.accentGlow,
-                      enabled: !submitting && partnerUserId != null,
-                      onTap: () {
-                        if (partnerUserId != null) onVote(partnerUserId!);
-                      },
+                  const SizedBox(height: 10),
+                  PlayChoice(
+                    onPressed: !submitting
+                        ? () => onVote(isNobody: true)
+                        : null,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.background,
+                        border: Border.all(
+                          color: palette.cardBorder,
+                          width: 1.2,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Nobody 🤷',
+                        style: text.labelLarge?.copyWith(
+                          color: palette.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                 ],
@@ -317,7 +429,7 @@ class _LikelyRoundCard extends StatelessWidget {
                         children: [
                           Text(
                             myVote != null
-                                ? 'You picked ${_nameForUserId(myVote.pickedUserId)}'
+                                ? 'You picked ${_labelForVote(myVote)}'
                                 : 'Vote sealed!',
                             style: text.titleSmall?.copyWith(
                               color: palette.textPrimary,
@@ -342,6 +454,8 @@ class _LikelyRoundCard extends StatelessWidget {
                   PlayPill(
                     label: round.agreed == null
                         ? 'Opening votes…'
+                        : round.agreedOnNobody
+                        ? 'Twins! Neither of you!'
                         : round.agreed!
                         ? 'Twins! You agreed!'
                         : 'Plot twist!',
@@ -376,7 +490,8 @@ class _LikelyRoundCard extends StatelessWidget {
   Widget _pick(BuildContext context, String title, LikelyVote? vote) {
     final text = Theme.of(context).textTheme;
     final p = context.dearlyPalette;
-    final me = vote?.pickedUserId == myUserId;
+    final isNobody = vote?.isNobody == true;
+    final me = !isNobody && vote?.pickedUserId == myUserId;
     return Column(
       children: [
         Text(title, style: text.bodySmall, textAlign: TextAlign.center),
@@ -384,11 +499,20 @@ class _LikelyRoundCard extends StatelessWidget {
         _AvatarTile(
           emoji: vote == null
               ? '…'
+              : isNobody
+              ? '🤷'
               : me
               ? myAvatarEmoji
               : partnerAvatarEmoji,
-          label: vote == null ? '—' : _nameForUserId(vote.pickedUserId),
-          fill: me ? p.surfaceSoft : p.accentGlow,
+          avatarUrl: (vote == null || isNobody)
+              ? null
+              : (me ? myAvatarUrl : partnerAvatarUrl),
+          label: vote == null ? '—' : _labelForVote(vote),
+          fill: isNobody
+              ? p.background
+              : me
+              ? p.surfaceSoft
+              : p.accentGlow,
         ),
       ],
     );
@@ -398,12 +522,14 @@ class _LikelyRoundCard extends StatelessWidget {
 class _VoteChoiceButton extends StatelessWidget {
   const _VoteChoiceButton({
     required this.emoji,
+    this.avatarUrl,
     required this.label,
     required this.fill,
     required this.enabled,
     required this.onTap,
   });
   final String emoji;
+  final String? avatarUrl;
   final String label;
   final Color fill;
   final bool enabled;
@@ -413,7 +539,12 @@ class _VoteChoiceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return PlayChoice(
       onPressed: enabled ? onTap : null,
-      child: _AvatarTile(emoji: emoji, label: label, fill: fill),
+      child: _AvatarTile(
+        emoji: emoji,
+        avatarUrl: avatarUrl,
+        label: label,
+        fill: fill,
+      ),
     );
   }
 }
@@ -421,10 +552,12 @@ class _VoteChoiceButton extends StatelessWidget {
 class _AvatarTile extends StatelessWidget {
   const _AvatarTile({
     required this.emoji,
+    this.avatarUrl,
     required this.label,
     required this.fill,
   });
   final String emoji;
+  final String? avatarUrl;
   final String label;
   final Color fill;
 
@@ -442,27 +575,32 @@ class _AvatarTile extends StatelessWidget {
       child: Column(
         children: [
           ExcludeSemantics(
-            child: Container(
-              width: 54,
-              height: 54,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: p.cardSurface,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                emoji,
-                textScaler: TextScaler.noScaling,
-                style: const TextStyle(fontSize: 32, height: 1.2),
-              ),
-            ),
+            child: avatarUrl != null && avatarUrl!.startsWith('avatars/')
+                ? DearlyAvatar(avatarUrl: avatarUrl, size: 54)
+                : Container(
+                    width: 54,
+                    height: 54,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.cardSurface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      emoji,
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(fontSize: 32, height: 1.2),
+                    ),
+                  ),
           ),
           const SizedBox(height: 8),
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: p.textPrimary),
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: p.textPrimary),
           ),
         ],
       ),
@@ -478,7 +616,7 @@ class _CustomLikelyPromptSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+      sheetAnimationStyle: context.reduceMotion
           ? AnimationStyle.noAnimation
           : null,
       showDragHandle: true,

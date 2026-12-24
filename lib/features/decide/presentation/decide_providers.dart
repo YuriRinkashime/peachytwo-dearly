@@ -253,6 +253,7 @@ class DecideSwipesController extends AsyncNotifier<List<DecideSwipe>> {
   }
 
   void _handleRealtime(PostgresChangePayload payload) {
+    unawaited(ref.read(decidePartnerSwipedIdsProvider.notifier).refresh());
     final current = state.asData?.value ?? const <DecideSwipe>[];
     if (payload.eventType == PostgresChangeEvent.delete) {
       final oldId = payload.oldRecord['id'] as String?;
@@ -579,3 +580,31 @@ final decideActiveMatchesProvider = Provider<List<DecideMatchEntry>>((ref) {
   final entries = ref.watch(decideMatchEntriesProvider);
   return entries.where((e) => !e.isCompleted).toList();
 });
+
+/// Lightweight set of card IDs the paired partner has already swiped on
+/// (without revealing whether they liked or passed).
+class DecidePartnerSwipedIdsController extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async {
+    final coupleId = ref.watch(activeCoupleIdProvider);
+    final repo = ref.watch(decideRepositoryProvider);
+    if (coupleId == null || repo == null) return const <String>{};
+    try {
+      return await repo.fetchPartnerSwipedCardIds();
+    } catch (_) {
+      return const <String>{};
+    }
+  }
+
+  Future<void> refresh() async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final repo = ref.read(decideRepositoryProvider);
+    if (coupleId == null || repo == null) return;
+    state = await AsyncValue.guard(() => repo.fetchPartnerSwipedCardIds());
+  }
+}
+
+final decidePartnerSwipedIdsProvider =
+    AsyncNotifierProvider<DecidePartnerSwipedIdsController, Set<String>>(
+      DecidePartnerSwipedIdsController.new,
+    );

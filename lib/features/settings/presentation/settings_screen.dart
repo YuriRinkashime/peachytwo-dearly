@@ -1,16 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/notifications/notification_providers.dart';
 import '../../../core/notifications/sweet_nudge_scheduler.dart';
 import '../../../core/preferences/device_preferences.dart';
 import '../../../core/preferences/device_preferences_provider.dart';
+import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/updater/update_controller.dart';
+import '../../../core/widgets/cozy_motion.dart';
+import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
 import '../../onboarding/domain/couple_models.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../../onboarding/presentation/couple_type_picker.dart';
@@ -77,9 +82,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return;
       }
       await prefsNotifier.setNotificationsEnabled(true);
+      await prefsNotifier.setHasAskedNotificationPermission(true);
       final prefs = ref.read(devicePreferencesProvider);
       await service.scheduleSweetNudges(
         frequency: prefs.nudgeFrequency,
+        quietStartHour: prefs.quietStartHour,
+        quietEndHour: prefs.quietEndHour,
+        enabled: true,
+      );
+      final couple = ref.read(coupleSessionProvider).asData?.value.couple;
+      await service.scheduleMonthsaryReminders(
+        anniversaryDate: couple?.anniversaryDate,
+        celebrateMonthsary: couple?.celebrateMonthsary ?? false,
         quietStartHour: prefs.quietStartHour,
         quietEndHour: prefs.quietEndHour,
         enabled: true,
@@ -88,6 +102,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     } else {
       await prefsNotifier.setNotificationsEnabled(false);
       await service.cancelAllNudges();
+      await service.cancelMonthsaryReminders();
       _showSnack('Local notifications paused.');
     }
   }
@@ -126,14 +141,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .read(devicePreferencesProvider.notifier)
         .setQuietHours(startHour: newStart, endHour: newEnd);
     final updated = ref.read(devicePreferencesProvider);
-    await ref
-        .read(notificationServiceProvider)
-        .scheduleSweetNudges(
-          frequency: updated.nudgeFrequency,
-          quietStartHour: updated.quietStartHour,
-          quietEndHour: updated.quietEndHour,
-          enabled: updated.notificationsEnabled,
-        );
+    final service = ref.read(notificationServiceProvider);
+    await service.scheduleSweetNudges(
+      frequency: updated.nudgeFrequency,
+      quietStartHour: updated.quietStartHour,
+      quietEndHour: updated.quietEndHour,
+      enabled: updated.notificationsEnabled,
+    );
+    final couple = ref.read(coupleSessionProvider).asData?.value.couple;
+    await service.scheduleMonthsaryReminders(
+      anniversaryDate: couple?.anniversaryDate,
+      celebrateMonthsary: couple?.celebrateMonthsary ?? false,
+      quietStartHour: updated.quietStartHour,
+      quietEndHour: updated.quietEndHour,
+      enabled: updated.notificationsEnabled,
+    );
   }
 
   Future<void> _sendTestNudge() async {
@@ -241,16 +263,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       showDragHandle: true,
       builder: (_) => _EditProfileSheet(
         profile: profile,
-        onSave: ({required nickname, required avatarUrl, birthday}) async {
-          await ref
-              .read(coupleSessionProvider.notifier)
-              .updateProfileDetails(
-                nickname: nickname,
-                avatarUrl: avatarUrl,
-                birthday: birthday,
-              );
-          _showSnack('Profile updated 💕');
-        },
+        onSave:
+            ({
+              required nickname,
+              required avatarUrl,
+              bio,
+              birthday,
+              required birthdayVisibility,
+            }) async {
+              await ref
+                  .read(coupleSessionProvider.notifier)
+                  .updateProfileDetails(
+                    nickname: nickname,
+                    avatarUrl: avatarUrl,
+                    bio: bio,
+                    birthday: birthday,
+                    birthdayVisibility: birthdayVisibility,
+                  );
+              _showSnack('Profile updated 💕');
+            },
       ),
     );
   }
@@ -262,15 +293,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       showDragHandle: true,
       builder: (_) => _EditCoupleSheet(
         couple: couple,
-        onSave: ({required coupleType, anniversaryDate}) async {
-          await ref
-              .read(coupleSessionProvider.notifier)
-              .updateCoupleDetails(
-                coupleType: coupleType,
-                anniversaryDate: anniversaryDate,
-              );
-          _showSnack('Our space details updated ✨');
-        },
+        onSave:
+            ({
+              required coupleType,
+              anniversaryDate,
+              required celebrateMonthsary,
+            }) async {
+              await ref
+                  .read(coupleSessionProvider.notifier)
+                  .updateCoupleDetails(
+                    coupleType: coupleType,
+                    anniversaryDate: anniversaryDate,
+                    celebrateMonthsary: celebrateMonthsary,
+                  );
+              _showSnack('Our space details updated ✨');
+            },
       ),
     );
   }
@@ -296,7 +333,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final profile = session?.profile;
     final couple = session?.couple;
-    final avatar = AvatarPreset.fromStorageValue(profile?.avatarUrl);
     final displayName = (profile?.nickname?.isNotEmpty ?? false)
         ? profile!.nickname!
         : 'You';
@@ -318,32 +354,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
             children: [
               // 1. Profile & Account
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 0,
                 icon: Icons.person_outline_rounded,
                 title: 'Profile & Account',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 54,
-                          height: 54,
-                          decoration: BoxDecoration(
-                            color: avatar.tint,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: palette.cardBorder,
-                              width: 1.4,
+                        CozyPressScale(
+                          enabled: profile != null,
+                          child: Tooltip(
+                            message: 'Edit profile',
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: profile == null
+                                  ? null
+                                  : () => _openEditProfileSheet(profile),
+                              child: Stack(
+                                alignment: Alignment.bottomRight,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: palette.surfaceSoft,
+                                      border: Border.all(
+                                        color: palette.primary,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: DearlyAvatar(
+                                      avatarUrl: profile?.avatarUrl,
+                                      size: 64,
+                                    ),
+                                  ),
+                                  if (profile != null)
+                                    Container(
+                                      padding: const EdgeInsets.all(5),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: palette.primary,
+                                        border: Border.all(
+                                          color: palette.cardSurface,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.edit_rounded,
+                                        size: 15,
+                                        color: palette.onPrimary,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            avatar.emoji,
-                            style: const TextStyle(fontSize: 28),
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -351,30 +417,84 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(displayName, style: text.titleLarge),
+                              Text(
+                                displayName,
+                                style: text.titleLarge,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 email,
                                 style: text.bodySmall,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              if (profile?.birthday != null) ...[
-                                const SizedBox(height: 2),
+                              if (profile?.hasBio == true) ...[
+                                const SizedBox(height: 6),
                                 Text(
-                                  '🎂 ${_formatDate(profile!.birthday)}',
-                                  style: text.bodySmall,
+                                  profile!.bio!,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: palette.textPrimary,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ],
                           ),
                         ),
-                        if (profile != null)
-                          TextButton(
-                            onPressed: () => _openEditProfileSheet(profile),
-                            child: const Text('Edit'),
-                          ),
                       ],
                     ),
+                    if (profile != null) ...[
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            profile.birthday == null
+                                ? 'Birthday'
+                                : '🎂 ${_formatDate(profile.birthday)}',
+                            style: text.bodySmall,
+                          ),
+                          Tooltip(
+                            message: profile.birthdayVisibility.subtitle,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: ShapeDecoration(
+                                shape: const StadiumBorder(),
+                                color: palette.surfaceSoft,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    profile.birthdayVisibility ==
+                                            BirthdayVisibility.private
+                                        ? Icons.lock_outline_rounded
+                                        : Icons.people_outline_rounded,
+                                    size: 15,
+                                    color: palette.emphasis,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    profile.birthdayVisibility.label,
+                                    style: text.labelMedium?.copyWith(
+                                      color: palette.emphasis,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const Divider(height: 24),
                     _SettingsActionRow(
                       icon: Icons.mark_email_read_outlined,
@@ -407,12 +527,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 20),
 
               // 2. Our Space
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 45,
                 icon: Icons.favorite_border_rounded,
                 title: 'Our Space',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -421,8 +539,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       title: couple != null
                           ? '${couple.coupleType.emoji} ${couple.coupleType.label}'
                           : 'Couple Details',
-                      subtitle:
-                          'Anniversary: ${_formatDate(couple?.anniversaryDate)}',
+                      subtitle: couple?.celebrateMonthsary == true
+                          ? 'Anniversary: ${_formatDate(couple?.anniversaryDate)} · Monthsaries ON'
+                          : 'Anniversary: ${_formatDate(couple?.anniversaryDate)}',
                       trailing: Icon(
                         Icons.edit_outlined,
                         size: 20,
@@ -432,18 +551,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ? null
                           : () => _openEditCoupleSheet(couple),
                     ),
+                    if (couple?.celebrateMonthsary == true) ...[
+                      const Divider(height: 16),
+                      _SettingsActionRow(
+                        icon: Icons.celebration_outlined,
+                        title: 'Monthsary Hub',
+                        subtitle:
+                            'Plans, gift links, proof photos & prep tasks',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: palette.textSecondary,
+                        ),
+                        onTap: () => context.push('/monthsary'),
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 20),
 
               // 3. Visuals & Performance
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 90,
                 icon: Icons.palette_outlined,
                 title: 'Visuals & Performance',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -501,12 +632,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 20),
 
               // 4. Lively Notifications
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 135,
                 icon: Icons.notifications_none_rounded,
                 title: 'Lively Notifications',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -595,12 +724,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 20),
 
               // 5. Privacy
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 180,
                 icon: Icons.lock_outline_rounded,
                 title: 'Privacy',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -655,12 +782,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 20),
 
               // 6. App & Updates
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 180,
                 icon: Icons.system_update_rounded,
                 title: 'App & Updates',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -704,12 +829,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 20),
 
               // 7. Gentle Care Zone
-              const _SectionHeader(
+              _SettingsGroup(
+                delayMs: 180,
                 icon: Icons.spa_outlined,
                 title: 'Unlinking',
-              ),
-              PastelCard(
-                padding: const EdgeInsets.all(18),
                 child: _SettingsActionRow(
                   icon: Icons.spa_outlined,
                   title: 'Close This Chapter (Unlink Partner)',
@@ -733,8 +856,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.icon});
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({
+    required this.title,
+    required this.icon,
+    required this.delayMs,
+    required this.child,
+  });
+  final int delayMs;
+  final Widget child;
 
   final IconData icon;
 
@@ -742,26 +872,35 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
-      child: Semantics(
-        header: true,
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: context.dearlyPalette.emphasis),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                title.toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: context.dearlyPalette.emphasis,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.9,
-                ),
+    return CozyEntrance(
+      delayMs: delayMs,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 8),
+            child: Semantics(
+              header: true,
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: context.dearlyPalette.emphasis),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.dearlyPalette.emphasis,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          PastelCard(padding: const EdgeInsets.all(18), child: child),
+        ],
       ),
     );
   }
@@ -1007,25 +1146,31 @@ class _HourPickerSheet extends StatelessWidget {
   }
 }
 
-class _EditProfileSheet extends StatefulWidget {
+class _EditProfileSheet extends ConsumerStatefulWidget {
   const _EditProfileSheet({required this.profile, required this.onSave});
 
   final UserProfile profile;
   final Future<void> Function({
     required String nickname,
     required String avatarUrl,
+    String? bio,
     DateTime? birthday,
+    required BirthdayVisibility birthdayVisibility,
   })
   onSave;
 
   @override
-  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+  ConsumerState<_EditProfileSheet> createState() => _EditProfileSheetState();
 }
 
-class _EditProfileSheetState extends State<_EditProfileSheet> {
+class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
   late final TextEditingController _nicknameController;
+  late final TextEditingController _bioController;
   late AvatarPreset _avatar;
+  String? _customAvatarPath;
   DateTime? _birthday;
+  late BirthdayVisibility _birthdayVisibility;
+  bool _uploadingPhoto = false;
   bool _saving = false;
   String? _error;
 
@@ -1035,13 +1180,22 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     _nicknameController = TextEditingController(
       text: widget.profile.nickname ?? '',
     );
-    _avatar = AvatarPreset.fromStorageValue(widget.profile.avatarUrl);
+    _bioController = TextEditingController(text: widget.profile.bio ?? '');
+    if (DearlyMediaService.isCustomStoragePath(widget.profile.avatarUrl)) {
+      _customAvatarPath = widget.profile.avatarUrl;
+      _avatar = AvatarPreset.presets.first;
+    } else {
+      _customAvatarPath = null;
+      _avatar = AvatarPreset.fromStorageValue(widget.profile.avatarUrl);
+    }
     _birthday = widget.profile.birthday;
+    _birthdayVisibility = widget.profile.birthdayVisibility;
   }
 
   @override
   void dispose() {
     _nicknameController.dispose();
+    _bioController.dispose();
     super.dispose();
   }
 
@@ -1058,11 +1212,55 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     }
   }
 
+  Future<void> _uploadCustomPhoto() async {
+    if (_uploadingPhoto || _saving) return;
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (media == null) {
+      setState(
+        () => _error = 'Photo upload requires an active cloud connection.',
+      );
+      return;
+    }
+    final picked = await media.pickCompressedImage(source: ImageSource.gallery);
+    if (picked == null || !mounted) return;
+    setState(() {
+      _uploadingPhoto = true;
+      _error = null;
+    });
+    try {
+      final path = await media.uploadAvatar(
+        userId: widget.profile.id,
+        file: picked,
+      );
+      if (!mounted) return;
+      setState(() {
+        _customAvatarPath = path;
+        _uploadingPhoto = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _uploadingPhoto = false;
+        _error = e is StateError
+            ? e.message
+            : 'Couldn’t upload your photo right now.';
+      });
+    }
+  }
+
   Future<void> _save() async {
     final nickname = _nicknameController.text.trim();
     if (nickname.isEmpty || nickname.length > 32) {
       setState(
         () => _error = 'Please enter a nickname between 1 and 32 characters.',
+      );
+      return;
+    }
+    final bio = _bioController.text.trim();
+    if (bio.length > UserProfile.maxBioLength) {
+      setState(
+        () => _error =
+            'Keep your bio under ${UserProfile.maxBioLength} characters.',
       );
       return;
     }
@@ -1073,8 +1271,10 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
     try {
       await widget.onSave(
         nickname: nickname,
-        avatarUrl: _avatar.storageValue,
+        avatarUrl: _customAvatarPath ?? _avatar.storageValue,
+        bio: bio.isEmpty ? null : bio,
         birthday: _birthday,
+        birthdayVisibility: _birthdayVisibility,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -1091,6 +1291,8 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
   Widget build(BuildContext context) {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
+    final activeAvatarUrl = _customAvatarPath ?? _avatar.storageValue;
+
     return SafeArea(
       top: false,
       child: Padding(
@@ -1106,7 +1308,65 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text('Edit Your Profile', style: text.titleLarge),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  DearlyAvatar(
+                    avatarUrl: activeAvatarUrl,
+                    fallbackPreset: _avatar,
+                    size: 64,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: _uploadingPhoto || _saving
+                              ? null
+                              : _uploadCustomPhoto,
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 42),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                          ),
+                          icon: _uploadingPhoto
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.add_a_photo_outlined,
+                                  size: 17,
+                                ),
+                          label: Text(
+                            _uploadingPhoto
+                                ? 'Uploading…'
+                                : _customAvatarPath != null
+                                ? 'Change Photo'
+                                : 'Upload Photo',
+                          ),
+                        ),
+                        if (_customAvatarPath != null)
+                          TextButton(
+                            onPressed: _saving
+                                ? null
+                                : () =>
+                                      setState(() => _customAvatarPath = null),
+                            child: const Text('Use Preset'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               TextField(
                 controller: _nicknameController,
                 textCapitalization: TextCapitalization.words,
@@ -1115,7 +1375,20 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   prefixIcon: Icon(Icons.face_retouching_natural_rounded),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _bioController,
+                maxLength: UserProfile.maxBioLength,
+                minLines: 2,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Bio (optional)',
+                  hintText: 'A tiny note about you…',
+                  prefixIcon: Icon(Icons.notes_rounded),
+                ),
+              ),
+              const SizedBox(height: 10),
               InkWell(
                 borderRadius: BorderRadius.circular(18),
                 onTap: _pickBirthday,
@@ -1151,8 +1424,34 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text('Choose Avatar', style: text.titleSmall),
+              const SizedBox(height: 12),
+              Text('Birthday Visibility', style: text.titleSmall),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  for (final vis in BirthdayVisibility.values) ...[
+                    if (vis != BirthdayVisibility.values.first)
+                      const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Text(vis.label),
+                        selected: _birthdayVisibility == vis,
+                        onSelected: (_) =>
+                            setState(() => _birthdayVisibility = vis),
+                        selectedColor: palette.surfaceSoft,
+                        side: BorderSide(
+                          color: _birthdayVisibility == vis
+                              ? palette.primary
+                              : palette.cardBorder,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text('Or Pick a Preset Avatar', style: text.titleSmall),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 10,
@@ -1161,24 +1460,33 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
                   for (final preset in AvatarPreset.presets)
                     InkWell(
                       borderRadius: BorderRadius.circular(18),
-                      onTap: () => setState(() => _avatar = preset),
+                      onTap: () => setState(() {
+                        _customAvatarPath = null;
+                        _avatar = preset;
+                      }),
                       child: Container(
-                        width: 60,
-                        height: 60,
+                        width: 58,
+                        height: 58,
                         decoration: BoxDecoration(
                           color: preset.tint,
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: _avatar.id == preset.id
+                            color:
+                                _customAvatarPath == null &&
+                                    _avatar.id == preset.id
                                 ? palette.primaryDeep
                                 : palette.cardBorder,
-                            width: _avatar.id == preset.id ? 2.4 : 1.2,
+                            width:
+                                _customAvatarPath == null &&
+                                    _avatar.id == preset.id
+                                ? 2.4
+                                : 1.2,
                           ),
                         ),
                         alignment: Alignment.center,
                         child: Text(
                           preset.emoji,
-                          style: const TextStyle(fontSize: 26),
+                          style: const TextStyle(fontSize: 25),
                         ),
                       ),
                     ),
@@ -1193,7 +1501,7 @@ class _EditProfileSheetState extends State<_EditProfileSheet> {
               ],
               const SizedBox(height: 18),
               FilledButton(
-                onPressed: _saving ? null : _save,
+                onPressed: (_saving || _uploadingPhoto) ? null : _save,
                 child: _saving
                     ? SizedBox(
                         width: 20,
@@ -1220,6 +1528,7 @@ class _EditCoupleSheet extends StatefulWidget {
   final Future<void> Function({
     required CoupleType coupleType,
     DateTime? anniversaryDate,
+    required bool celebrateMonthsary,
   })
   onSave;
 
@@ -1230,6 +1539,7 @@ class _EditCoupleSheet extends StatefulWidget {
 class _EditCoupleSheetState extends State<_EditCoupleSheet> {
   late CoupleType _coupleType;
   DateTime? _anniversaryDate;
+  late bool _celebrateMonthsary;
   bool _saving = false;
   String? _error;
 
@@ -1238,6 +1548,7 @@ class _EditCoupleSheetState extends State<_EditCoupleSheet> {
     super.initState();
     _coupleType = widget.couple.coupleType;
     _anniversaryDate = widget.couple.anniversaryDate;
+    _celebrateMonthsary = widget.couple.celebrateMonthsary;
   }
 
   Future<void> _pickAnniversary() async {
@@ -1262,6 +1573,7 @@ class _EditCoupleSheetState extends State<_EditCoupleSheet> {
       await widget.onSave(
         coupleType: _coupleType,
         anniversaryDate: _anniversaryDate,
+        celebrateMonthsary: _anniversaryDate != null && _celebrateMonthsary,
       );
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -1325,14 +1637,25 @@ class _EditCoupleSheetState extends State<_EditCoupleSheet> {
                       if (_anniversaryDate != null)
                         IconButton(
                           tooltip: 'Clear anniversary',
-                          onPressed: () =>
-                              setState(() => _anniversaryDate = null),
+                          onPressed: () => setState(() {
+                            _anniversaryDate = null;
+                            _celebrateMonthsary = false;
+                          }),
                           icon: const Icon(Icons.close_rounded, size: 18),
                         ),
                     ],
                   ),
                 ),
               ),
+              if (_anniversaryDate != null) ...[
+                const SizedBox(height: 12),
+                AnniversaryMonthsaryHelper(
+                  anniversaryDate: _anniversaryDate!,
+                  celebrateMonthsary: _celebrateMonthsary,
+                  onCelebrateMonthsaryChanged: (v) =>
+                      setState(() => _celebrateMonthsary = v),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 12),
                 Text(
