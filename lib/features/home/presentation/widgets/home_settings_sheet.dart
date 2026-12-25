@@ -36,6 +36,7 @@ class HomeSettingsSheet extends ConsumerWidget {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => HomeSettingsSheet(
         versionText: versionText,

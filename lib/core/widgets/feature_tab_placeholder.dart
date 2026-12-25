@@ -25,9 +25,15 @@ class FeatureTabPlaceholder extends StatelessWidget {
 
     return DearlyBackground(
       child: SafeArea(
+        bottom: false,
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              32,
+              24,
+              context.bottomNavClearance,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: CozyEntrance(

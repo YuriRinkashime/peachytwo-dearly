@@ -66,15 +66,17 @@ class DearlyDuo extends StatelessWidget {
     return ExcludeSemantics(
       child: !animate || !context.ultraMotion
           ? sticker
-          : sticker
-                .animate(key: ValueKey(symbol))
-                .scaleXY(
-                  begin: .82,
-                  end: 1,
-                  duration: 440.ms,
-                  curve: const DearlySpring(),
-                )
-                .fadeIn(duration: 230.ms),
+          : RepaintBoundary(
+              child: sticker
+                  .animate(key: ValueKey(symbol))
+                  .scaleXY(
+                    begin: .82,
+                    end: 1,
+                    duration: 440.ms,
+                    curve: const DearlySpring(),
+                  )
+                  .fadeIn(duration: 230.ms),
+            ),
     );
   }
 }

@@ -34,6 +34,7 @@ class MatchCelebrationSheet extends StatefulWidget {
     final reduceMotion = context.reduceMotion;
     return showGeneralDialog<MatchCelebrationAction>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: true,
       barrierLabel: 'Dismiss match celebration',
       barrierColor: Colors.black.withValues(alpha: 0.44),
@@ -52,9 +53,11 @@ class MatchCelebrationSheet extends StatefulWidget {
         final scale = Tween<double>(begin: 0.90, end: 1.0).animate(
           CurvedAnimation(parent: animation, curve: context.motionCurve),
         );
-        return FadeTransition(
-          opacity: fade,
-          child: ScaleTransition(scale: scale, child: child),
+        return RepaintBoundary(
+          child: FadeTransition(
+            opacity: fade,
+            child: ScaleTransition(scale: scale, child: child),
+          ),
         );
       },
     );
@@ -128,16 +131,9 @@ class _MatchCelebrationSheetState extends State<MatchCelebrationSheet>
                             Positioned.fill(
                               child: IgnorePointer(
                                 child: RepaintBoundary(
-                                  child: AnimatedBuilder(
-                                    animation: _burstController,
-                                    builder: (context, _) {
-                                      return CustomPaint(
-                                        painter: _MatchBurstPainter(
-                                          progress: _burstController.value,
-                                          palette: palette,
-                                        ),
-                                      );
-                                    },
+                                  child: _MatchBurst(
+                                    progress: _burstController,
+                                    palette: palette,
                                   ),
                                 ),
                               ),
@@ -319,10 +315,10 @@ class _BurstParticle {
   final double spin;
 }
 
-class _MatchBurstPainter extends CustomPainter {
-  const _MatchBurstPainter({required this.progress, required this.palette});
+class _MatchBurst extends StatelessWidget {
+  const _MatchBurst({required this.progress, required this.palette});
 
-  final double progress;
+  final Animation<double> progress;
   final DearlyPalette palette;
 
   // 14 deterministic pastel shapes (strictly <= 16) for 60fps budget rendering.
@@ -442,72 +438,57 @@ class _MatchBurstPainter extends CustomPainter {
   ];
 
   @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0 || progress >= 1) return;
-
-    final ease = Curves.easeOutCubic.transform(progress);
-    final fadeIn = (progress / 0.14).clamp(0.0, 1.0);
-    final fadeOut = (1 - ((progress - 0.58) / 0.42)).clamp(0.0, 1.0);
-    final alpha = fadeIn * fadeOut;
-    if (alpha <= 0.01) return;
-
-    final colors = <Color>[
+  Widget build(BuildContext context) {
+    final colors = [
       palette.primary,
       palette.primaryDeep,
       palette.accentGlow,
       Color.lerp(palette.primary, palette.accentGlow, 0.5)!,
     ];
 
-    final origin = Offset(size.width / 2, size.height * 0.52);
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    for (final p in _particles) {
-      final radius = 14 + (p.distance * ease);
-      final dx = origin.dx + math.cos(p.angle) * radius;
-      final dy =
-          origin.dy + math.sin(p.angle) * radius + (14 * progress * progress);
-      final baseColor = colors[p.colorIndex % colors.length];
-      paint.color = baseColor.withValues(alpha: alpha * 0.92);
-
-      canvas.save();
-      canvas.translate(dx, dy);
-      canvas.rotate(p.spin * progress * math.pi);
-
-      switch (p.shape) {
-        case _BurstShape.dot:
-          canvas.drawCircle(Offset.zero, p.size * 0.5, paint);
-        case _BurstShape.pill:
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(
-              Rect.fromCenter(
-                center: Offset.zero,
-                width: p.size,
-                height: p.size * 0.48,
-              ),
-              Radius.circular(p.size * 0.25),
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        for (final p in _particles)
+          AnimatedBuilder(
+            animation: progress,
+            child: RepaintBoundary(
+              child: p.shape == _BurstShape.heart
+                  ? Icon(
+                      Icons.favorite_rounded,
+                      color: colors[p.colorIndex],
+                      size: p.size,
+                    )
+                  : Container(
+                      width: p.size,
+                      height: p.shape == _BurstShape.dot
+                          ? p.size
+                          : p.size * .48,
+                      decoration: ShapeDecoration(
+                        shape: const StadiumBorder(),
+                        color: colors[p.colorIndex],
+                      ),
+                    ),
             ),
-            paint,
-          );
-        case _BurstShape.heart:
-          _drawMiniHeart(canvas, p.size, paint);
-      }
-
-      canvas.restore();
-    }
-  }
-
-  void _drawMiniHeart(Canvas canvas, double size, Paint paint) {
-    final s = size * 0.5;
-    final path = Path()
-      ..moveTo(0, s * 0.72)
-      ..cubicTo(-s * 1.15, s * 0.05, -s * 0.95, -s * 0.92, 0, -s * 0.34)
-      ..cubicTo(s * 0.95, -s * 0.92, s * 1.15, s * 0.05, 0, s * 0.72)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MatchBurstPainter oldDelegate) {
-    return oldDelegate.progress != progress || oldDelegate.palette != palette;
+            builder: (_, child) {
+              final t = progress.value;
+              final radius = 14 + p.distance * Curves.easeOutCubic.transform(t);
+              final alpha =
+                  (t / .14).clamp(0.0, 1.0) * ((1 - t) / .42).clamp(0.0, 1.0);
+              return Transform.translate(
+                offset: Offset(
+                  math.cos(p.angle) * radius,
+                  math.sin(p.angle) * radius + 14 * t * t,
+                ),
+                child: Transform.rotate(
+                  angle: p.spin * t * math.pi,
+                  child: Opacity(opacity: alpha * .92, child: child),
+                ),
+              );
+            },
+          ),
+      ],
+    );
   }
 }

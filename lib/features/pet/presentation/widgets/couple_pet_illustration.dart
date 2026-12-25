@@ -52,8 +52,10 @@ class CouplePetIllustration extends StatelessWidget {
       ].join(', '),
       child: SizedBox.square(
         dimension: size,
-        child: animate && context.ultraMotion
-            ? _PetMotion(reaction: reaction, child: art)
+        child: animate && !context.reduceMotion
+            ? RepaintBoundary(
+                child: _PetMotion(reaction: reaction, stage: stage, child: art),
+              )
             : art,
       ),
     );
@@ -63,7 +65,12 @@ class CouplePetIllustration extends StatelessWidget {
 /// Only transform the cached vector layer. Cached ListView children can still
 /// be mounted outside the viewport, even when their route is current.
 class _PetMotion extends StatefulWidget {
-  const _PetMotion({required this.child, required this.reaction});
+  const _PetMotion({
+    required this.child,
+    required this.reaction,
+    required this.stage,
+  });
+  final PetStage stage;
   final Widget child;
   final (int, PetCareAction)? reaction;
 
@@ -119,11 +126,11 @@ class _PetMotionState extends State<_PetMotion> with TickerProviderStateMixin {
                   box.paintBounds,
                 ),
               ));
-      if (visible && !_breath.isAnimating) {
+      if (visible && context.ultraMotion && !_breath.isAnimating) {
         _breath.repeat(reverse: true);
-      } else if (!visible) {
-        _breath.stop();
-        if (_burst.isAnimating) _burst.reset();
+      } else if (!visible || !context.ultraMotion) {
+        if (!_breath.isDismissed || _breath.isAnimating) _breath.reset();
+        if (!visible && _burst.isAnimating) _burst.reset();
       }
     });
   }
@@ -132,9 +139,9 @@ class _PetMotionState extends State<_PetMotion> with TickerProviderStateMixin {
   void didUpdateWidget(_PetMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_active &&
-        _breath.isAnimating &&
         widget.reaction != null &&
         widget.reaction != oldWidget.reaction) {
+      _burst.duration = Duration(milliseconds: context.ultraMotion ? 850 : 520);
       _burst.forward(from: 0);
     }
   }
@@ -157,7 +164,8 @@ class _PetMotionState extends State<_PetMotion> with TickerProviderStateMixin {
       builder: (context, child) {
         final inhale = Curves.easeInOut.transform(_breath.value);
         final t = _burst.value;
-        final hop = math.sin(t * math.pi * 3) * (1 - t);
+        final hop = -math.sin(t * math.pi * 3) * (1 - t);
+        final blush = math.sin(t * math.pi);
         final jump = switch (action) {
           PetCareAction.play => 15.0,
           PetCareAction.tuckIn => 2.0,
@@ -171,40 +179,75 @@ class _PetMotionState extends State<_PetMotion> with TickerProviderStateMixin {
               offset: Offset(0, -hop * jump),
               child: Transform.scale(
                 alignment: Alignment.bottomCenter,
-                scaleX: 1 + inhale * .008 - hop * .035,
-                scaleY: 1 + inhale * .025 + hop * .07,
-                child: child,
+                scaleX: 1 + inhale * .008 - hop * .075,
+                scaleY: 1 + inhale * .025 + hop * .12,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    child!,
+                    if (t > 0 && t < 1 && widget.stage != PetStage.egg)
+                      for (final side in [-1, 1])
+                        Align(
+                          alignment: Alignment(
+                            side * (widget.stage == PetStage.baby ? .42 : .49),
+                            widget.stage == PetStage.baby ? .27 : .12,
+                          ),
+                          child: Opacity(
+                            opacity: blush * .64,
+                            child: RepaintBoundary(
+                              child: DecoratedBox(
+                                decoration: const BoxDecoration(
+                                  color: StrawberryMilkColors.strawberryPrimary,
+                                  borderRadius: BorderRadius.all(
+                                    Radius.circular(10),
+                                  ),
+                                ),
+                                child: const SizedBox(width: 16, height: 7),
+                              ),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
               ),
             ),
             if (t > 0 && t < 1)
               for (final side in [-1, 1])
                 Align(
-                  alignment: Alignment(side * (.84 + .25 * t), -.12 - t * .94),
-                  child: Opacity(
-                    opacity: math.sin(math.pi * t),
-                    child: Transform.scale(
-                      scale: Curves.easeOutBack.transform((t * 3).clamp(0, 1)),
-                      child: action == PetCareAction.tuckIn
-                          ? Text(
-                              side < 0 ? 'z' : 'Zzz',
-                              style: TextStyle(
-                                color: p.emphasis,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            )
-                          : Icon(
-                              switch (action) {
-                                PetCareAction.cuddle => Icons.favorite_rounded,
-                                PetCareAction.play =>
-                                  Icons.auto_awesome_rounded,
-                                _ =>
-                                  side < 0
-                                      ? Icons.favorite_rounded
-                                      : Icons.auto_awesome_rounded,
-                              },
-                              size: side < 0 ? 22 : 28,
-                              color: p.primaryDeep,
-                            ),
+                  alignment: Alignment(side * .9, -.1),
+                  child: Transform.translate(
+                    offset: Offset(side * 12 * t, -54 * t),
+                    child: Opacity(
+                      opacity: blush,
+                      child: Transform.scale(
+                        scale: Curves.easeOutBack.transform(
+                          (t * 3).clamp(0, 1),
+                        ),
+                        child: RepaintBoundary(
+                          child: action == PetCareAction.tuckIn
+                              ? Text(
+                                  side < 0 ? 'z' : 'Zzz',
+                                  style: TextStyle(
+                                    color: p.emphasis,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                )
+                              : Icon(
+                                  switch (action) {
+                                    PetCareAction.cuddle =>
+                                      Icons.favorite_rounded,
+                                    PetCareAction.play =>
+                                      Icons.auto_awesome_rounded,
+                                    _ =>
+                                      side < 0
+                                          ? Icons.favorite_rounded
+                                          : Icons.auto_awesome_rounded,
+                                  },
+                                  size: side < 0 ? 22 : 28,
+                                  color: p.primaryDeep,
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ),

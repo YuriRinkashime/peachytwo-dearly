@@ -21,6 +21,7 @@ abstract final class DevicePreferenceKeys {
   static const quietEndHour = 'dearly.quiet_end_hour';
   static const hapticsEnabled = 'dearly.haptics_enabled';
   static const notificationsEnabled = 'dearly.notifications_enabled';
+  static const petRemindersEnabled = 'dearly.pet_reminders_enabled';
   static const hasAskedNotificationPermission =
       'dearly.has_asked_notification_permission';
   static const cachedThemeId = 'dearly.cached_theme_id';
@@ -81,6 +82,8 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
           prefs.getBool(DevicePreferenceKeys.hapticsEnabled) ?? true,
       notificationsEnabled:
           prefs.getBool(DevicePreferenceKeys.notificationsEnabled) ?? true,
+      petRemindersEnabled:
+          prefs.getBool(DevicePreferenceKeys.petRemindersEnabled) ?? true,
       hasAskedNotificationPermission:
           prefs.getBool(DevicePreferenceKeys.hasAskedNotificationPermission) ??
           false,
@@ -140,6 +143,12 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
     state = state.copyWith(notificationsEnabled: enabled);
     final prefs = await _ensurePrefs();
     await prefs?.setBool(DevicePreferenceKeys.notificationsEnabled, enabled);
+  }
+
+  Future<void> setPetRemindersEnabled(bool enabled) async {
+    state = state.copyWith(petRemindersEnabled: enabled);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.petRemindersEnabled, enabled);
   }
 
   Future<void> setHasAskedNotificationPermission(bool asked) async {

@@ -89,14 +89,16 @@ class _SwipeSectionState extends State<SwipeSection>
       onHorizontalDragEnd: _end,
       onHorizontalDragCancel: _settle,
       child: ClipRect(
-        child: SlideTransition(
-          position: _shift.drive(
-            Tween(
-              begin: Offset.zero,
-              end: reduced ? Offset.zero : const Offset(1, 0),
+        child: RepaintBoundary(
+          child: SlideTransition(
+            position: _shift.drive(
+              Tween(
+                begin: Offset.zero,
+                end: reduced ? Offset.zero : const Offset(1, 0),
+              ),
             ),
+            child: widget.child,
           ),
-          child: widget.child,
         ),
       ),
     );
@@ -111,10 +113,12 @@ class ScrollingSegments extends StatefulWidget {
     required this.labels,
     required this.index,
     required this.onChanged,
+    this.dots,
   });
   final List<String> labels;
   final int index;
   final ValueChanged<int> onChanged;
+  final List<bool>? dots;
 
   @override
   State<ScrollingSegments> createState() => _ScrollingSegmentsState();
@@ -180,6 +184,7 @@ class _ScrollingSegmentsState extends State<ScrollingSegments> {
               labels: widget.labels,
               selectedIndex: widget.index,
               onChanged: widget.onChanged,
+              dots: widget.dots,
             ),
           ),
         ),

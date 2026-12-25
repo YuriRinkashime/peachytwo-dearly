@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/notifications/sweet_nudge_scheduler.dart';
+import '../../../core/preferences/device_preferences.dart';
 import '../../home/domain/dashboard_models.dart';
 
 enum PetSpecies {
@@ -197,6 +199,340 @@ enum PetAccessory {
   }
 }
 
+// -----------------------------------------------------------------------------
+// Pet 2.0: Cozy Room Shop, 2-Hour Adventures, Stickers & Care Diary
+// -----------------------------------------------------------------------------
+
+enum PetRoomBackdrop {
+  sunnyWindow(
+    dbValue: 'sunny_window',
+    label: 'Sunny Window',
+    emoji: '☀️',
+    priceTreats: 0,
+    topColor: Color(0xFFFFF4E6),
+    bottomColor: Color(0xFFFFE5EE),
+    accentColor: Color(0xFFFFD0B5),
+  ),
+  sakuraCafe(
+    dbValue: 'sakura_cafe',
+    label: 'Sakura Cafe',
+    emoji: '🌸',
+    priceTreats: 4,
+    topColor: Color(0xFFFFECF2),
+    bottomColor: Color(0xFFFED7E4),
+    accentColor: Color(0xFFF59BB4),
+  ),
+  peachMeadow(
+    dbValue: 'peach_meadow',
+    label: 'Peach Meadow',
+    emoji: '🌿',
+    priceTreats: 5,
+    topColor: Color(0xFFFFF5E4),
+    bottomColor: Color(0xFFE3F2DC),
+    accentColor: Color(0xFF9AC99E),
+  ),
+  cozyLibrary(
+    dbValue: 'cozy_library',
+    label: 'Cozy Library',
+    emoji: '📚',
+    priceTreats: 6,
+    topColor: Color(0xFFF7EAD9),
+    bottomColor: Color(0xFFEBD6C3),
+    accentColor: Color(0xFFC99D7A),
+  ),
+  starryLoft(
+    dbValue: 'starry_loft',
+    label: 'Starry Loft',
+    emoji: '🌌',
+    priceTreats: 8,
+    topColor: Color(0xFF2D2745),
+    bottomColor: Color(0xFF473A66),
+    accentColor: Color(0xFFC9B4FA),
+  );
+
+  const PetRoomBackdrop({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+    required this.priceTreats,
+    required this.topColor,
+    required this.bottomColor,
+    required this.accentColor,
+  });
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+  final int priceTreats;
+  final Color topColor;
+  final Color bottomColor;
+  final Color accentColor;
+
+  bool get isDark => this == PetRoomBackdrop.starryLoft;
+
+  static PetRoomBackdrop fromDbValue(String? value) {
+    for (final b in PetRoomBackdrop.values) {
+      if (b.dbValue == value) return b;
+    }
+    return PetRoomBackdrop.sunnyWindow;
+  }
+}
+
+enum PetRoomProp {
+  fairyLights(
+    dbValue: 'fairy_lights',
+    label: 'Fairy Lights',
+    emoji: '✨',
+    priceTreats: 4,
+    alignment: Alignment(0.0, -0.88),
+  ),
+  pottedMonstera(
+    dbValue: 'potted_monstera',
+    label: 'Potted Plant',
+    emoji: '🪴',
+    priceTreats: 4,
+    alignment: Alignment(-0.84, 0.72),
+  ),
+  plushCushion(
+    dbValue: 'plush_cushion',
+    label: 'Plush Cushion',
+    emoji: '🛋️',
+    priceTreats: 5,
+    alignment: Alignment(0.82, 0.74),
+  ),
+  teaSet(
+    dbValue: 'tea_set',
+    label: 'Matcha Tea Set',
+    emoji: '🍵',
+    priceTreats: 6,
+    alignment: Alignment(-0.78, -0.42),
+  ),
+  vinylPlayer(
+    dbValue: 'vinyl_player',
+    label: 'Vinyl Player',
+    emoji: '🎵',
+    priceTreats: 7,
+    alignment: Alignment(0.80, -0.40),
+  ),
+  moonLamp(
+    dbValue: 'moon_lamp',
+    label: 'Moon Lamp',
+    emoji: '🌙',
+    priceTreats: 8,
+    alignment: Alignment(0.74, -0.78),
+  );
+
+  const PetRoomProp({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+    required this.priceTreats,
+    required this.alignment,
+  });
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+  final int priceTreats;
+  final Alignment alignment;
+
+  static PetRoomProp? tryFromDbValue(String? value) {
+    for (final p in PetRoomProp.values) {
+      if (p.dbValue == value) return p;
+    }
+    return null;
+  }
+}
+
+enum PetAdventureDestination {
+  bobaAlley(
+    dbValue: 'boba_alley',
+    label: 'Boba Alley',
+    emoji: '🧋',
+    tagline: 'Sweet pearls & cozy lantern stalls',
+  ),
+  starlightHill(
+    dbValue: 'starlight_hill',
+    label: 'Starlight Hill',
+    emoji: '🌠',
+    tagline: 'Fireflies & wishes in the breeze',
+  ),
+  strawberryOrchard(
+    dbValue: 'strawberry_orchard',
+    label: 'Strawberry Orchard',
+    emoji: '🍓',
+    tagline: 'Sun-warmed berries & picnic baskets',
+  ),
+  cozyBookshop(
+    dbValue: 'cozy_bookshop',
+    label: 'Cozy Bookshop',
+    emoji: '📚',
+    tagline: 'Hidden letters & warm tea nooks',
+  ),
+  moonlitBeach(
+    dbValue: 'moonlit_beach',
+    label: 'Moonlit Beach',
+    emoji: '🐚',
+    tagline: 'Soft waves & pastel seashells',
+  );
+
+  const PetAdventureDestination({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+    required this.tagline,
+  });
+
+  static const Duration adventureDuration = Duration(hours: 2);
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+  final String tagline;
+
+  static PetAdventureDestination? tryFromDbValue(String? value) {
+    if (value == null || value.isEmpty) return null;
+    for (final d in PetAdventureDestination.values) {
+      if (d.dbValue == value) return d;
+    }
+    return null;
+  }
+}
+
+@immutable
+class PetCollectibleSticker {
+  const PetCollectibleSticker({
+    required this.id,
+    required this.emoji,
+    required this.title,
+    required this.placeLabel,
+  });
+
+  final String id;
+  final String emoji;
+  final String title;
+  final String placeLabel;
+
+  static const List<PetCollectibleSticker> catalog = [
+    PetCollectibleSticker(
+      id: 'sticker_boba_cup',
+      emoji: '🧋',
+      title: 'Brown Sugar Boba',
+      placeLabel: 'Boba Alley',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_tapioca_cat',
+      emoji: '🐱',
+      title: 'Tapioca Mascot',
+      placeLabel: 'Boba Alley',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_star_jar',
+      emoji: '🫙',
+      title: 'Starlight Jar',
+      placeLabel: 'Starlight Hill',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_shooting_star',
+      emoji: '🌠',
+      title: 'Wishing Comet',
+      placeLabel: 'Starlight Hill',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_berry_basket',
+      emoji: '🍓',
+      title: 'Berry Basket',
+      placeLabel: 'Strawberry Orchard',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_jam_toast',
+      emoji: '🍞',
+      title: 'Strawberry Jam Toast',
+      placeLabel: 'Strawberry Orchard',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_tiny_novel',
+      emoji: '📖',
+      title: 'Pocket Love Story',
+      placeLabel: 'Cozy Bookshop',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_wax_seal',
+      emoji: '💌',
+      title: 'Pink Wax Seal',
+      placeLabel: 'Cozy Bookshop',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_seashell',
+      emoji: '🐚',
+      title: 'Pastel Seashell',
+      placeLabel: 'Moonlit Beach',
+    ),
+    PetCollectibleSticker(
+      id: 'sticker_message_bottle',
+      emoji: '🫧',
+      title: 'Message in a Bottle',
+      placeLabel: 'Moonlit Beach',
+    ),
+  ];
+
+  static PetCollectibleSticker lookup(String id) {
+    for (final s in catalog) {
+      if (s.id == id) return s;
+    }
+    return PetCollectibleSticker(
+      id: id,
+      emoji: '✨',
+      title: 'Postcard Keepsake',
+      placeLabel: 'Adventure',
+    );
+  }
+}
+
+@immutable
+class PetDiaryEntry {
+  const PetDiaryEntry({
+    required this.id,
+    required this.coupleId,
+    this.actorId,
+    required this.eventType,
+    required this.summary,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String coupleId;
+  final String? actorId;
+  final String eventType;
+  final String summary;
+  final DateTime createdAt;
+
+  String get emoji => switch (eventType) {
+    'feed' => '🍑',
+    'cuddle' => '🤗',
+    'play' => '🧶',
+    'tuck_in' => '🌙',
+    'adventure_start' => '🎒',
+    'adventure_claim' => '📮',
+    'decor_buy' => '🏡',
+    'evolve' => '✨',
+    _ => '🐾',
+  };
+
+  factory PetDiaryEntry.fromJson(Map<String, dynamic> json) {
+    return PetDiaryEntry(
+      id: json['id'] as String,
+      coupleId: json['couple_id'] as String,
+      actorId: json['actor_id'] as String?,
+      eventType: (json['event_type'] as String?) ?? 'cuddle',
+      summary: (json['summary'] as String?)?.trim() ?? '',
+      createdAt:
+          DateTime.tryParse(json['created_at'] as String? ?? '')?.toUtc() ??
+          DateTime.now().toUtc(),
+    );
+  }
+}
+
 @immutable
 class CouplePet {
   const CouplePet({
@@ -210,6 +546,16 @@ class CouplePet {
     required this.happiness,
     required this.energy,
     this.accessory,
+    this.roomBackdrop = PetRoomBackdrop.sunnyWindow,
+    this.ownedBackdrops = const ['sunny_window'],
+    this.roomProps = const [],
+    this.ownedProps = const [],
+    this.careStreak = 0,
+    this.lastStreakDate,
+    this.adventureDestination,
+    this.adventureStartedAt,
+    this.adventureEndsAt,
+    this.collectedStickers = const [],
     this.lastFedAt,
     this.lastCuddledAt,
     this.lastPlayedAt,
@@ -232,6 +578,16 @@ class CouplePet {
   final int happiness;
   final int energy;
   final PetAccessory? accessory;
+  final PetRoomBackdrop roomBackdrop;
+  final List<String> ownedBackdrops;
+  final List<String> roomProps;
+  final List<String> ownedProps;
+  final int careStreak;
+  final DateTime? lastStreakDate;
+  final PetAdventureDestination? adventureDestination;
+  final DateTime? adventureStartedAt;
+  final DateTime? adventureEndsAt;
+  final List<String> collectedStickers;
   final DateTime? lastFedAt;
   final DateTime? lastCuddledAt;
   final DateTime? lastPlayedAt;
@@ -239,6 +595,30 @@ class CouplePet {
   final String? lastCaredBy;
   final String? lastAction;
   final DateTime updatedAt;
+
+  bool get isOnAdventure =>
+      adventureDestination != null && adventureEndsAt != null;
+
+  bool isAdventureReady({DateTime? now}) {
+    if (!isOnAdventure) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    return !adventureEndsAt!.toUtc().isAfter(ref);
+  }
+
+  Duration adventureRemaining({DateTime? now}) {
+    if (!isOnAdventure) return Duration.zero;
+    final ref = (now ?? DateTime.now()).toUtc();
+    final diff = adventureEndsAt!.toUtc().difference(ref);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  bool ownsBackdrop(PetRoomBackdrop backdrop) =>
+      backdrop == PetRoomBackdrop.sunnyWindow ||
+      ownedBackdrops.contains(backdrop.dbValue);
+
+  bool ownsProp(PetRoomProp prop) => ownedProps.contains(prop.dbValue);
+
+  bool hasPropPlaced(PetRoomProp prop) => roomProps.contains(prop.dbValue);
 
   DateTime? lastActionTime(PetCareAction action) => switch (action) {
     PetCareAction.feed => lastFedAt,
@@ -251,7 +631,20 @@ class CouplePet {
     DateTime? parseTs(Object? v) =>
         v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
 
+    List<String> parseStringList(Object? v, {List<String> fallback = const []}) {
+      if (v is List) {
+        return List<String>.unmodifiable(
+          v.whereType<String>().where((s) => s.isNotEmpty),
+        );
+      }
+      return fallback;
+    }
+
     final xp = (json['xp'] as num?)?.toInt() ?? 0;
+    final ownedBackdrops = parseStringList(
+      json['owned_backdrops'],
+      fallback: const ['sunny_window'],
+    );
     return CouplePet(
       coupleId: json['couple_id'] as String,
       species: PetSpecies.fromDbValue(json['species'] as String?),
@@ -263,6 +656,22 @@ class CouplePet {
       happiness: (json['happiness'] as num?)?.toInt() ?? 80,
       energy: (json['energy'] as num?)?.toInt() ?? 80,
       accessory: PetAccessory.tryFromDbValue(json['accessory'] as String?),
+      roomBackdrop: PetRoomBackdrop.fromDbValue(
+        json['room_backdrop'] as String?,
+      ),
+      ownedBackdrops: ownedBackdrops.isEmpty
+          ? const ['sunny_window']
+          : ownedBackdrops,
+      roomProps: parseStringList(json['room_props']),
+      ownedProps: parseStringList(json['owned_props']),
+      careStreak: (json['care_streak'] as num?)?.toInt() ?? 0,
+      lastStreakDate: parseTs(json['last_streak_date']),
+      adventureDestination: PetAdventureDestination.tryFromDbValue(
+        json['adventure_destination'] as String?,
+      ),
+      adventureStartedAt: parseTs(json['adventure_started_at']),
+      adventureEndsAt: parseTs(json['adventure_ends_at']),
+      collectedStickers: parseStringList(json['collected_stickers']),
       lastFedAt: parseTs(json['last_fed_at']),
       lastCuddledAt: parseTs(json['last_cuddled_at']),
       lastPlayedAt: parseTs(json['last_played_at']),
@@ -321,8 +730,87 @@ class CouplePetCareResult {
   }
 }
 
+@immutable
+class PetDecorResult {
+  const PetDecorResult({
+    required this.ok,
+    this.reason,
+    this.purchased = false,
+    this.equipped = false,
+    this.price = 0,
+    this.pet,
+  });
+
+  final bool ok;
+  final String? reason;
+  final bool purchased;
+  final bool equipped;
+  final int price;
+  final CouplePet? pet;
+
+  factory PetDecorResult.fromJson(Map<String, dynamic> json) {
+    final petJson = json['pet'];
+    return PetDecorResult(
+      ok: json['ok'] == true,
+      reason: json['reason'] as String?,
+      purchased: json['purchased'] == true,
+      equipped: json['equipped'] == true,
+      price: (json['price'] as num?)?.toInt() ?? 0,
+      pet: petJson is Map<String, dynamic> ? CouplePet.fromJson(petJson) : null,
+    );
+  }
+}
+
+@immutable
+class PetAdventureClaimResult {
+  const PetAdventureClaimResult({
+    required this.ok,
+    this.reason,
+    this.remainingSeconds = 0,
+    this.treatsAwarded = 0,
+    this.xpGained = 0,
+    this.destination,
+    this.stickerId,
+    this.isNewSticker = false,
+    this.postcardNote,
+    this.evolved = false,
+    this.pet,
+  });
+
+  final bool ok;
+  final String? reason;
+  final int remainingSeconds;
+  final int treatsAwarded;
+  final int xpGained;
+  final PetAdventureDestination? destination;
+  final String? stickerId;
+  final bool isNewSticker;
+  final String? postcardNote;
+  final bool evolved;
+  final CouplePet? pet;
+
+  factory PetAdventureClaimResult.fromJson(Map<String, dynamic> json) {
+    final petJson = json['pet'];
+    return PetAdventureClaimResult(
+      ok: json['ok'] == true,
+      reason: json['reason'] as String?,
+      remainingSeconds: (json['remaining_seconds'] as num?)?.toInt() ?? 0,
+      treatsAwarded: (json['treats_awarded'] as num?)?.toInt() ?? 0,
+      xpGained: (json['xp_gained'] as num?)?.toInt() ?? 0,
+      destination: PetAdventureDestination.tryFromDbValue(
+        json['destination'] as String?,
+      ),
+      stickerId: json['sticker_id'] as String?,
+      isNewSticker: json['is_new_sticker'] == true,
+      postcardNote: json['postcard_note'] as String?,
+      evolved: json['evolved'] == true,
+      pet: petJson is Map<String, dynamic> ? CouplePet.fromJson(petJson) : null,
+    );
+  }
+}
+
 /// Pure evolution, gentle decay (sleepy floor 20, never permadeath),
-/// and cooldown math for Shared Couple Pet.
+/// adventure timing, and cooldown math for Shared Couple Pet.
 abstract final class CouplePetMath {
   static PetStage stageForXp(int xp) {
     if (xp >= 120) return PetStage.companion;
@@ -387,12 +875,70 @@ abstract final class CouplePetMath {
     return '${secs}s';
   }
 
+  /// Friendly adventure remaining countdown (e.g. `1h 42m left`, `12m left`, `Ready to claim!`).
+  static String formatAdventureRemaining(Duration remaining) {
+    if (remaining <= Duration.zero) return 'Ready to claim!';
+    final totalMinutes = remaining.inMinutes;
+    if (totalMinutes < 1) return '< 1m left';
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours > 0) {
+      return minutes > 0 ? '${hours}h ${minutes}m left' : '${hours}h left';
+    }
+    return '${minutes}m left';
+  }
+
   static String moodLabel(PetEffectiveStats stats) {
     if (stats.rest <= 35) return 'Sleepy & cozy 💤';
     if (stats.fullness <= 35) return 'Ready for a treat 🍑';
     if (stats.happiness <= 40) return 'Craving cuddles 💕';
     if (stats.isRadiant) return 'Over the moon ✨';
     return 'Happy & cozy 🌸';
+  }
+
+  /// Generates a cute contextual speech bubble when tapping the pet.
+  static String tapSpeechBubble(
+    CouplePet pet, {
+    required String? myUserId,
+    required String partnerName,
+    required int tapIndex,
+    DateTime? now,
+  }) {
+    final stats = effectiveStats(pet, now: now);
+    final lines = <String>[];
+
+    if (pet.isAdventureReady(now: now)) {
+      lines.add('I’m back from ${pet.adventureDestination!.label} with a postcard! 📮');
+    } else if (pet.isOnAdventure) {
+      lines.add('Packing snacks for ${pet.adventureDestination!.label}! 🎒');
+    }
+
+    if (pet.lastCaredBy != null && pet.lastCaredBy != myUserId) {
+      final act = PetCareAction.tryFromDbValue(pet.lastAction);
+      if (act != null) {
+        lines.add('$partnerName ${act.pastVerb} me earlier — so cozy! 💕');
+      }
+    }
+
+    if (pet.careStreak >= 3) {
+      lines.add('${pet.careStreak} days together! You two are the sweetest 🔥');
+    }
+
+    if (stats.fullness <= 45) {
+      lines.add('My tummy rumbled… got a Peach Treat? 🍑');
+    } else if (stats.rest <= 45) {
+      lines.add('*yawn* Tuck me in for a little nap? 🌙');
+    } else if (stats.happiness <= 45) {
+      lines.add('More forehead boops & cuddles please! 🤗');
+    }
+
+    lines.addAll([
+      'Hehe, that tickles! 💕',
+      'I love our ${pet.roomBackdrop.label}! ✨',
+      'Purring extra loud for you two 🌸',
+    ]);
+
+    return lines[tapIndex.abs() % lines.length];
   }
 
   static String formatLastCareNote(
@@ -416,5 +962,208 @@ abstract final class CouplePetMath {
       return '$actor adopted ${pet.name} $timeStr';
     }
     return '${pet.name} is keeping your space warm';
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Living Pet Care Notification Scheduling Math (Strictly Honors Quiet Hours)
+// -----------------------------------------------------------------------------
+
+enum PetNotificationKind { hungry, cuddles, sleepy, adventureReturn }
+
+@immutable
+class PlannedPetNotification {
+  const PlannedPetNotification({
+    required this.id,
+    required this.kind,
+    required this.scheduledAt,
+    required this.title,
+    required this.body,
+  });
+
+  final int id;
+  final PetNotificationKind kind;
+  final DateTime scheduledAt;
+  final String title;
+  final String body;
+}
+
+abstract final class PetCareNotificationPlanner {
+  static const int baseNotificationId = 60000;
+  static const int maxPetNotifications = 4;
+  static const int alertThreshold = 45;
+
+  /// Shifts [localTime] forward out of `[quietStartHour, quietEndHour)` to
+  /// `quietEndHour:05` so notifications never fire during Quiet Hours.
+  static DateTime adjustForQuietHours(
+    DateTime localTime, {
+    required int quietStartHour,
+    required int quietEndHour,
+  }) {
+    final start = quietStartHour % 24;
+    final end = quietEndHour % 24;
+    if (start == end) return localTime;
+    if (!SweetNudgeScheduler.isHourInQuietWindow(
+      localTime.hour,
+      quietStartHour: start,
+      quietEndHour: end,
+    )) {
+      return localTime;
+    }
+
+    // Advance to the next occurrence of quietEndHour:05.
+    var candidate = DateTime(
+      localTime.year,
+      localTime.month,
+      localTime.day,
+      end,
+      5,
+    );
+    if (!candidate.isAfter(localTime)) {
+      candidate = candidate.add(const Duration(days: 1));
+    }
+    return candidate;
+  }
+
+  /// Computes local schedule time when a stat decaying at [ratePerHour] from
+  /// [storedStat] at [updatedAt] crosses `<= alertThreshold` (45).
+  static DateTime _whenStatCrossesThreshold({
+    required int storedStat,
+    required double ratePerHour,
+    required DateTime updatedAtLocal,
+    required DateTime nowLocal,
+  }) {
+    final dropNeeded = storedStat - alertThreshold;
+    if (dropNeeded <= 0) {
+      return nowLocal.add(const Duration(minutes: 15));
+    }
+    final hoursUntil = dropNeeded / ratePerHour;
+    final target = updatedAtLocal.add(
+      Duration(minutes: (hoursUntil * 60).ceil()),
+    );
+    final minAllowed = nowLocal.add(const Duration(minutes: 15));
+    return target.isAfter(minAllowed) ? target : minAllowed;
+  }
+
+  /// Plans all Living Pet Care local notifications for [pet] while strictly
+  /// respecting [prefs] (`notificationsEnabled`, `petRemindersEnabled`, and
+  /// Quiet Hours).
+  static List<PlannedPetNotification> plan({
+    required CouplePet pet,
+    required DevicePreferences prefs,
+    DateTime? now,
+  }) {
+    if (!prefs.notificationsEnabled || !prefs.petRemindersEnabled) {
+      return const [];
+    }
+
+    final nowLocal = (now ?? DateTime.now()).toLocal();
+    final updatedAtLocal = pet.updatedAt.toLocal();
+    final quietStart = prefs.quietStartHour;
+    final quietEnd = prefs.quietEndHour;
+    final planned = <PlannedPetNotification>[];
+
+    // 1. Hungry / needs food (fullness decays at 2.0/hr -> crosses <= 45)
+    final hungryRaw = _whenStatCrossesThreshold(
+      storedStat: pet.hunger,
+      ratePerHour: 2.0,
+      updatedAtLocal: updatedAtLocal,
+      nowLocal: nowLocal,
+    );
+    final hungryAt = adjustForQuietHours(
+      hungryRaw,
+      quietStartHour: quietStart,
+      quietEndHour: quietEnd,
+    );
+    planned.add(
+      PlannedPetNotification(
+        id: baseNotificationId + 0,
+        kind: PetNotificationKind.hungry,
+        scheduledAt: hungryAt,
+        title: '${pet.name} is getting hungry 🍑',
+        body: 'Drop by to share a Peach Treat before their tummy rumbles!',
+      ),
+    );
+
+    // 2. Missing cuddles / low happiness (decays at 1.5/hr -> crosses <= 45)
+    final cuddleRaw = _whenStatCrossesThreshold(
+      storedStat: pet.happiness,
+      ratePerHour: 1.5,
+      updatedAtLocal: updatedAtLocal,
+      nowLocal: nowLocal,
+    );
+    final cuddleAt = adjustForQuietHours(
+      cuddleRaw,
+      quietStartHour: quietStart,
+      quietEndHour: quietEnd,
+    );
+    planned.add(
+      PlannedPetNotification(
+        id: baseNotificationId + 1,
+        kind: PetNotificationKind.cuddles,
+        scheduledAt: cuddleAt,
+        title: '${pet.name} misses your cuddles 🤗',
+        body: 'Give ${pet.name} a tiny cuddle or play session together 💕',
+      ),
+    );
+
+    // 3. Sleepy / bedtime reminder (energy dips <= 45, or next evening 20:30)
+    final energyDipRaw = _whenStatCrossesThreshold(
+      storedStat: pet.energy,
+      ratePerHour: 1.5,
+      updatedAtLocal: updatedAtLocal,
+      nowLocal: nowLocal,
+    );
+    var eveningBedtime = DateTime(
+      nowLocal.year,
+      nowLocal.month,
+      nowLocal.day,
+      20,
+      30,
+    );
+    if (!eveningBedtime.isAfter(nowLocal.add(const Duration(minutes: 10)))) {
+      eveningBedtime = eveningBedtime.add(const Duration(days: 1));
+    }
+    final sleepyRaw = energyDipRaw.isBefore(eveningBedtime)
+        ? energyDipRaw
+        : eveningBedtime;
+    final sleepyAt = adjustForQuietHours(
+      sleepyRaw,
+      quietStartHour: quietStart,
+      quietEndHour: quietEnd,
+    );
+    planned.add(
+      PlannedPetNotification(
+        id: baseNotificationId + 2,
+        kind: PetNotificationKind.sleepy,
+        scheduledAt: sleepyAt,
+        title: '${pet.name} is getting sleepy 🌙',
+        body: 'Tuck ${pet.name} in for sweet dreams and keep your care streak alive!',
+      ),
+    );
+
+    // 4. Adventure return (exact adventure_ends_at, adjusted for Quiet Hours)
+    if (pet.isOnAdventure && pet.adventureEndsAt != null) {
+      final endsLocal = pet.adventureEndsAt!.toLocal();
+      if (endsLocal.isAfter(nowLocal.add(const Duration(seconds: 30)))) {
+        final returnAt = adjustForQuietHours(
+          endsLocal,
+          quietStartHour: quietStart,
+          quietEndHour: quietEnd,
+        );
+        final dest = pet.adventureDestination!;
+        planned.add(
+          PlannedPetNotification(
+            id: baseNotificationId + 3,
+            kind: PetNotificationKind.adventureReturn,
+            scheduledAt: returnAt,
+            title: '${pet.name} returned from ${dest.label}! ${dest.emoji}',
+            body: 'Open your postcard to claim +2 Peach Treats & a collectible sticker 📮',
+          ),
+        );
+      }
+    }
+
+    return planned;
   }
 }

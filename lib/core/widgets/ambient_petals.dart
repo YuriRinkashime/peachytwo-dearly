@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/dearly_theme.dart';
 
-/// Only the painter listens to the clock. Navigator and branch TickerModes
-/// mute it when covered, and the lifecycle listener stops it in background.
+/// Each particle moves as a cached layer. Pause off-route and in background.
 class AmbientPetals extends StatefulWidget {
-  const AmbientPetals({super.key});
+  const AmbientPetals({super.key, this.count = 14});
+  final int count;
 
   @override
   State<AmbientPetals> createState() => _AmbientPetalsState();
@@ -32,6 +32,7 @@ class _AmbientPetalsState extends State<AmbientPetals>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _visible =
+        context.ultraMotion &&
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
     _sync(WidgetsBinding.instance.lifecycleState);
@@ -56,15 +57,60 @@ class _AmbientPetalsState extends State<AmbientPetals>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(painter: _PetalPainter(_clock, context.dearlyPalette));
+  Widget build(BuildContext context) {
+    final p = context.dearlyPalette;
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          for (var i = 0; i < widget.count; i++)
+            Align(
+              alignment: Alignment(switch (i % 4) {
+                0 => -.96,
+                2 => .96,
+                _ => -.7 + ((i * 5) % 14) * .1,
+              }, 2 * (i + .5) / widget.count - 1),
+              child: AnimatedBuilder(
+                animation: _clock,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    size: const Size.square(16),
+                    painter: _PetalPainter(
+                      i.isEven,
+                      i.isEven ? p.primaryDeep : p.primary,
+                    ),
+                  ),
+                ),
+                builder: (_, child) {
+                  final phase = _clock.value * 2 * math.pi + i * 2.4;
+                  final wave = math.sin(phase);
+                  final drift = math.cos(phase);
+                  return Transform.translate(
+                    offset: Offset((i.isEven ? 6 : 22) * drift, 38 * wave),
+                    child: Transform.rotate(
+                      angle: .45 * wave + (i.isEven ? 0 : .65),
+                      child: Transform.scale(
+                        scale: 1.1 + .16 * drift,
+                        child: Opacity(
+                          opacity: .39 + .15 * drift,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _PetalPainter extends CustomPainter {
-  _PetalPainter(this.clock, this.palette) : super(repaint: clock);
-
-  final Animation<double> clock;
-  final DearlyPalette palette;
+  _PetalPainter(this.spark, this.color);
+  final bool spark;
+  final Color color;
 
   final _spark = Path()
     ..moveTo(0, -7)
@@ -79,32 +125,11 @@ class _PetalPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    const count = 14;
-    for (var i = 0; i < count; i++) {
-      final phase = clock.value * 2 * math.pi + i * 2.4;
-      // Keep some shapes in the gutters where opaque content can't hide them.
-      final x = switch (i % 4) {
-        0 => 13.0,
-        2 => size.width - 13,
-        _ => (.15 + ((i * 5) % count) * .05) * size.width,
-      };
-      final y = (i + .5) * size.height / count;
-      canvas.save();
-      canvas.translate(
-        x + (i.isEven ? 6 : 22) * math.cos(phase),
-        y + 38 * math.sin(phase),
-      );
-      canvas.rotate(.45 * math.sin(phase) + (i.isEven ? 0 : .65));
-      canvas.scale(1.1 + .16 * math.cos(phase));
-      paint.color = (i.isEven ? palette.primaryDeep : palette.primary)
-          .withValues(alpha: .39 + .15 * math.cos(phase));
-      canvas.drawPath(i.isEven ? _spark : _petal, paint);
-      canvas.restore();
-    }
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.drawPath(spark ? _spark : _petal, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(_PetalPainter oldDelegate) =>
-      oldDelegate.palette != palette || oldDelegate.clock != clock;
+      oldDelegate.color != color || oldDelegate.spark != spark;
 }

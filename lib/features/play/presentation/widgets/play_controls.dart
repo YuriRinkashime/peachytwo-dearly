@@ -16,12 +16,14 @@ class PlayReveal extends StatelessWidget {
   final Widget child;
 
   static Widget _transition(Widget child, Animation<double> animation) {
-    return FadeTransition(
-      opacity: animation,
-      child: ScaleTransition(
-        scale: animation.drive(Tween(begin: .92, end: 1.0)),
-        alignment: Alignment.topCenter,
-        child: RepaintBoundary(child: child),
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: animation,
+        child: ScaleTransition(
+          scale: animation.drive(Tween(begin: .92, end: 1.0)),
+          alignment: Alignment.topCenter,
+          child: RepaintBoundary(child: child),
+        ),
       ),
     );
   }

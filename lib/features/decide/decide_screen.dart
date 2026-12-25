@@ -246,7 +246,12 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
           onRefresh: _refreshAll,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 116),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              context.bottomNavClearance,
+            ),
             children: [
               // Header
               Column(

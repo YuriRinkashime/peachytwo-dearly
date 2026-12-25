@@ -33,6 +33,7 @@ class AddIdeaSheet extends StatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) =>
           AddIdeaSheet(initialCategory: initialCategory, onSubmit: onSubmit),

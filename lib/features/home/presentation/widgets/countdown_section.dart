@@ -54,6 +54,7 @@ class CountdownSection extends StatelessWidget {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _AnniversaryEditorSheet(
         initialAnniversary: anniversaryDate,
@@ -72,6 +73,7 @@ class CountdownSection extends StatelessWidget {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _CountdownEditorSheet(
         coupleType: coupleType,
@@ -283,10 +285,12 @@ class _CountdownHero extends StatelessWidget {
                 if (context.reduceMotion)
                   number
                 else
-                  number
-                      .animate(key: ValueKey(headline))
-                      .fadeIn(duration: 300.ms)
-                      .slideY(begin: .15, end: 0, curve: Curves.easeOutCubic),
+                  RepaintBoundary(
+                    child: number
+                        .animate(key: ValueKey(headline))
+                        .fadeIn(duration: 300.ms)
+                        .slideY(begin: .15, end: 0, curve: Curves.easeOutCubic),
+                  ),
                 const SizedBox(height: 4),
                 Text(
                   detail,

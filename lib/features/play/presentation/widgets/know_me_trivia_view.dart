@@ -473,6 +473,7 @@ class _CreateTriviaSheet extends StatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _CreateTriviaSheet(partnerName: partnerName),
     );

@@ -52,13 +52,15 @@ class _CozyEntranceState extends State<CozyEntrance>
   @override
   Widget build(BuildContext context) {
     final high = context.dearlyGraphicsQuality.enableSparklesAndGlow;
-    return FadeTransition(
-      opacity: _progress!,
-      child: SlideTransition(
-        position: _progress!.drive(
-          Tween(begin: Offset(0, high ? .085 : .04), end: Offset.zero),
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _progress!,
+        child: SlideTransition(
+          position: _progress!.drive(
+            Tween(begin: Offset(0, high ? .085 : .04), end: Offset.zero),
+          ),
+          child: widget.child,
         ),
-        child: widget.child,
       ),
     );
   }
@@ -114,11 +116,17 @@ class _CozyPressScaleState extends State<CozyPressScale>
           : null,
       onPointerUp: animated ? (_) => _controller!.forward() : null,
       onPointerCancel: animated ? (_) => _controller!.reverse() : null,
-      child: ScaleTransition(
-        scale: animated
-            ? _scale(context.motionCurve)
-            : kAlwaysCompleteAnimation,
-        child: widget.child,
+      child: RepaintBoundary(
+        child: ScaleTransition(
+          scale: animated
+              ? _scale(
+                  context.ultraMotion
+                      ? const DearlySpring()
+                      : Curves.easeOutBack,
+                )
+              : kAlwaysCompleteAnimation,
+          child: widget.child,
+        ),
       ),
     );
   }

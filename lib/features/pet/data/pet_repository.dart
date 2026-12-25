@@ -19,6 +19,19 @@ class PetRepository {
     return CouplePet.fromJson(row);
   }
 
+  Future<List<PetDiaryEntry>> fetchDiary(
+    String coupleId, {
+    int limit = 25,
+  }) async {
+    final rows = await _client
+        .from('couple_pet_diary')
+        .select()
+        .eq('couple_id', coupleId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return rows.map(PetDiaryEntry.fromJson).toList();
+  }
+
   Future<CouplePet> adoptPet({
     required PetSpecies species,
     required String name,
@@ -63,6 +76,42 @@ class PetRepository {
     return CouplePet.fromJson(result);
   }
 
+  Future<PetDecorResult> purchaseOrEquipDecor({
+    required String kind,
+    required String itemId,
+  }) async {
+    final result = await _client.rpc<Map<String, dynamic>>(
+      'purchase_or_equip_pet_decor',
+      params: {
+        'p_kind': kind,
+        'p_item_id': itemId,
+      },
+    );
+    return PetDecorResult.fromJson(result);
+  }
+
+  Future<({bool ok, String? reason, CouplePet? pet})> startAdventure(
+    PetAdventureDestination destination,
+  ) async {
+    final result = await _client.rpc<Map<String, dynamic>>(
+      'start_pet_adventure',
+      params: {'p_destination': destination.dbValue},
+    );
+    final petJson = result['pet'];
+    return (
+      ok: result['ok'] == true,
+      reason: result['reason'] as String?,
+      pet: petJson is Map<String, dynamic> ? CouplePet.fromJson(petJson) : null,
+    );
+  }
+
+  Future<PetAdventureClaimResult> claimAdventure() async {
+    final result = await _client.rpc<Map<String, dynamic>>(
+      'claim_pet_adventure',
+    );
+    return PetAdventureClaimResult.fromJson(result);
+  }
+
   RealtimeChannel subscribeToPet({
     required String coupleId,
     required void Function(PostgresChangePayload payload) onEvent,
@@ -73,6 +122,27 @@ class PetRepository {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: 'couple_pets',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'couple_id',
+            value: coupleId,
+          ),
+          callback: onEvent,
+        )
+        .subscribe();
+    return channel;
+  }
+
+  RealtimeChannel subscribeToDiary({
+    required String coupleId,
+    required void Function(PostgresChangePayload payload) onEvent,
+  }) {
+    final channel = _client.channel('couple-pet-diary-$coupleId');
+    channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'couple_pet_diary',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'couple_id',

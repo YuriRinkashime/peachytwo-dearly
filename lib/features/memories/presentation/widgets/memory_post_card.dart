@@ -191,6 +191,7 @@ class MemoryPostCard extends ConsumerWidget {
                     ? _MemoryPhoto(
                         tag: 'memory-${post.id}',
                         url: signedUrl,
+                        storagePath: post.photoPath,
                         onHeart: () {
                           ref
                               .read(devicePreferencesProvider.notifier)
@@ -469,10 +470,12 @@ class _MemoryPhoto extends StatefulWidget {
   const _MemoryPhoto({
     required this.tag,
     required this.url,
+    this.storagePath,
     required this.onHeart,
   });
   final String tag;
   final String url;
+  final String? storagePath;
   final VoidCallback onHeart;
 
   @override
@@ -512,6 +515,7 @@ class _MemoryPhotoState extends State<_MemoryPhoto>
         PhotoPreview(
           tag: widget.tag,
           url: widget.url,
+          storagePath: widget.storagePath,
           radius: 12,
           onDoubleTap: () {
             pop?.forward(from: 0);
@@ -521,40 +525,46 @@ class _MemoryPhotoState extends State<_MemoryPhoto>
         if (pop != null)
           IgnorePointer(
             child: Center(
-              child: FadeTransition(
-                opacity: pop.drive(
-                  TweenSequence([
-                    TweenSequenceItem(
-                      tween: Tween(begin: 0.0, end: 1.0),
-                      weight: 15,
-                    ),
-                    TweenSequenceItem(tween: ConstantTween(1.0), weight: 45),
-                    TweenSequenceItem(
-                      tween: Tween(begin: 1.0, end: 0.0),
-                      weight: 40,
-                    ),
-                  ]),
-                ),
-                child: ScaleTransition(
-                  scale: pop.drive(
-                    CurveTween(
-                      curve: const Interval(0, .56, curve: Curves.easeOutBack),
-                    ),
+              child: RepaintBoundary(
+                child: FadeTransition(
+                  opacity: pop.drive(
+                    TweenSequence([
+                      TweenSequenceItem(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        weight: 15,
+                      ),
+                      TweenSequenceItem(tween: ConstantTween(1.0), weight: 45),
+                      TweenSequenceItem(
+                        tween: Tween(begin: 1.0, end: 0.0),
+                        weight: 40,
+                      ),
+                    ]),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Icon(
-                        Icons.favorite_rounded,
-                        size: 92,
-                        color: context.dearlyPalette.cardSurface,
+                  child: ScaleTransition(
+                    scale: pop.drive(
+                      CurveTween(
+                        curve: const Interval(
+                          0,
+                          .56,
+                          curve: Curves.easeOutBack,
+                        ),
                       ),
-                      Icon(
-                        Icons.favorite_rounded,
-                        size: 78,
-                        color: context.dearlyPalette.primaryDeep,
-                      ),
-                    ],
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          Icons.favorite_rounded,
+                          size: 92,
+                          color: context.dearlyPalette.cardSurface,
+                        ),
+                        Icon(
+                          Icons.favorite_rounded,
+                          size: 78,
+                          color: context.dearlyPalette.primaryDeep,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

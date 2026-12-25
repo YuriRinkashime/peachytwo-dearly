@@ -133,6 +133,15 @@ class MemoriesController extends AsyncNotifier<MemoriesFeedState> {
       reactionsByPost.putIfAbsent(r.postId, () => []).add(r);
     }
 
+    // Batch-sign all feed photos & author avatars in a single request.
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (media != null) {
+      await media.prefetchSignedUrls([
+        for (final p in posts) p.photoPath,
+        for (final a in authors.values) a.avatarUrl,
+      ]);
+    }
+
     return MemoriesFeedState(
       posts: posts,
       commentsByPost: commentsByPost,

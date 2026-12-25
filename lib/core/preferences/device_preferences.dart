@@ -131,6 +131,7 @@ class DevicePreferences {
     this.quietEndHour = 8,
     this.hapticsEnabled = true,
     this.notificationsEnabled = true,
+    this.petRemindersEnabled = true,
     this.hasAskedNotificationPermission = false,
     this.cachedThemeId = 'strawberry_milk',
     this.dismissedDecideExplainer = false,
@@ -145,6 +146,7 @@ class DevicePreferences {
   final int quietEndHour;
   final bool hapticsEnabled;
   final bool notificationsEnabled;
+  final bool petRemindersEnabled;
   final bool hasAskedNotificationPermission;
   final String cachedThemeId;
   final bool dismissedDecideExplainer;
@@ -170,6 +172,7 @@ class DevicePreferences {
     int? quietEndHour,
     bool? hapticsEnabled,
     bool? notificationsEnabled,
+    bool? petRemindersEnabled,
     bool? hasAskedNotificationPermission,
     String? cachedThemeId,
     bool? dismissedDecideExplainer,
@@ -186,6 +189,7 @@ class DevicePreferences {
       quietEndHour: (quietEndHour ?? this.quietEndHour).clamp(0, 23),
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      petRemindersEnabled: petRemindersEnabled ?? this.petRemindersEnabled,
       hasAskedNotificationPermission:
           hasAskedNotificationPermission ?? this.hasAskedNotificationPermission,
       cachedThemeId: cachedThemeId ?? this.cachedThemeId,
@@ -209,6 +213,7 @@ class DevicePreferences {
             other.quietEndHour == quietEndHour &&
             other.hapticsEnabled == hapticsEnabled &&
             other.notificationsEnabled == notificationsEnabled &&
+            other.petRemindersEnabled == petRemindersEnabled &&
             other.hasAskedNotificationPermission ==
                 hasAskedNotificationPermission &&
             other.cachedThemeId == cachedThemeId &&
@@ -226,6 +231,7 @@ class DevicePreferences {
     quietEndHour,
     hapticsEnabled,
     notificationsEnabled,
+    petRemindersEnabled,
     hasAskedNotificationPermission,
     cachedThemeId,
     dismissedDecideExplainer,

@@ -155,7 +155,14 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
       unawaited(repo.unsubscribeChannel(channel));
     });
 
-    return repo.fetchItems(coupleId);
+    final items = await repo.fetchItems(coupleId);
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (media != null) {
+      await media.prefetchSignedUrls([
+        for (final i in items) i.storagePath,
+      ]);
+    }
+    return items;
   }
 
   void _handleRealtime(PostgresChangePayload payload) {
@@ -177,7 +184,16 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
     final coupleId = ref.read(activeCoupleIdProvider);
     final repo = ref.read(monthsaryRepositoryProvider);
     if (coupleId == null || repo == null) return;
-    state = await AsyncValue.guard(() => repo.fetchItems(coupleId));
+    state = await AsyncValue.guard(() async {
+      final items = await repo.fetchItems(coupleId);
+      final media = ref.read(dearlyMediaServiceProvider);
+      if (media != null) {
+        await media.prefetchSignedUrls([
+          for (final i in items) i.storagePath,
+        ]);
+      }
+      return items;
+    });
   }
 
   Future<MonthsaryItem> addGiftLink({

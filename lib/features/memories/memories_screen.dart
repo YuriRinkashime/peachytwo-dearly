@@ -150,7 +150,12 @@ class _MemoriesScreenState extends ConsumerState<MemoriesScreen> {
           onRefresh: () => ref.read(memoriesProvider.notifier).refresh(),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 112),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              context.bottomNavClearance,
+            ),
             children: [
               Row(
                 children: [

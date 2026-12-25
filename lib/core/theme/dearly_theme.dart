@@ -266,7 +266,16 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
   }
 }
 
+/// Base clearance above the floating 5-tab bottom navigation pill.
+const double kBottomNavClearance = 112.0;
+
 extension DearlyThemeContextX on BuildContext {
+  /// Bottom padding needed by scrollable content inside the 5-tab shell so
+  /// bottom CTAs are never hidden behind the floating nav pill or system bar.
+  double get bottomNavClearance =>
+      // Scaffold.extendBody already includes the floating pill in padding.
+      kBottomNavClearance + MediaQuery.viewPaddingOf(this).bottom;
+
   DearlyPalette get dearlyPalette =>
       Theme.of(this).extension<DearlyPalette>() ?? DearlyPalette.strawberryMilk;
 
@@ -379,6 +388,7 @@ Future<T?> showDearlyDialog<T>({
   required WidgetBuilder builder,
 }) => showDialog<T>(
   context: context,
+  useRootNavigator: true,
   animationStyle: context.reduceMotion
       ? AnimationStyle.noAnimation
       : AnimationStyle(duration: context.switchDuration),

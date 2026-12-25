@@ -19,6 +19,7 @@ class UpdateSheet extends ConsumerStatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       backgroundColor: palette.cardSurface,
       shape: const RoundedRectangleBorder(

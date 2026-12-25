@@ -65,6 +65,10 @@ class CoupleStatusesController extends AsyncNotifier<List<PartnerStatus>> {
   Future<void> setMyStatus({
     required MoodPreset mood,
     String? statusNote,
+    DateTime? statusExpiresAt,
+    NowPlayingType? nowPlayingType,
+    String? nowPlayingTitle,
+    String? nowPlayingUrl,
   }) async {
     final userId = ref.read(currentUserProvider)?.id;
     final coupleId = ref.read(activeCoupleIdProvider);
@@ -79,6 +83,10 @@ class CoupleStatusesController extends AsyncNotifier<List<PartnerStatus>> {
       moodEmoji: mood.emoji,
       moodLabel: mood.label,
       statusNote: statusNote,
+      statusExpiresAt: statusExpiresAt,
+      nowPlayingType: nowPlayingType,
+      nowPlayingTitle: nowPlayingTitle,
+      nowPlayingUrl: nowPlayingUrl,
     );
     final current = state.asData?.value ?? const <PartnerStatus>[];
     state = AsyncData(_upsertInList(current, saved));

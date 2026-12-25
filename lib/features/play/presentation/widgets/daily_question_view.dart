@@ -611,12 +611,15 @@ class _PastAnswersArchive extends StatelessWidget {
                       style: text.titleMedium,
                     ),
                   ),
-                  AnimatedRotation(
-                    turns: expanded ? 0.5 : 0,
-                    duration: duration,
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: palette.textSecondary,
+                  RepaintBoundary(
+                    child: AnimatedRotation(
+                      curve: context.motionCurve,
+                      turns: expanded ? 0.5 : 0,
+                      duration: duration,
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: palette.textSecondary,
+                      ),
                     ),
                   ),
                 ],

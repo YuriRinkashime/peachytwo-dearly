@@ -8,7 +8,9 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../features/goals/domain/goals_models.dart';
 import '../../features/monthsary/domain/monthsary_models.dart';
+import '../../features/pet/domain/pet_models.dart';
 import '../preferences/device_preferences.dart';
 import 'notification_models.dart';
 import 'sweet_nudge_scheduler.dart';
@@ -35,6 +37,16 @@ class NotificationService {
   static const _monthsaryChannelName = 'Monthsary Reminders';
   static const _monthsaryChannelDesc =
       'Sweet countdown reminders 3 days before, 1 day before, and on your Monthsary.';
+
+  static const _petChannelId = 'dearly_pet_care';
+  static const _petChannelName = 'Living Pet Care';
+  static const _petChannelDesc =
+      'Gentle reminders when your shared pet is hungry, sleepy, or returns from an adventure.';
+
+  static const _capsuleChannelId = 'dearly_capsule_unlocks';
+  static const _capsuleChannelName = 'Time Capsule Unlocks';
+  static const _capsuleChannelDesc =
+      'Sweet unlock-day reminders when your sealed Open-When Time Capsules are ready to read.';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -259,6 +271,140 @@ class NotificationService {
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
           payload: jsonEncode({'route': '/monthsary', 'type': 'system'}),
+        );
+      } catch (_) {
+        // Safe no-op in unsupported/test environments.
+      }
+    }
+    return plans;
+  }
+
+  Future<void> cancelPetCareNotifications() async {
+    if (!_isAndroid) return;
+    await initialize();
+    for (var i = 0; i < PetCareNotificationPlanner.maxPetNotifications; i++) {
+      try {
+        await _plugin.cancel(
+          id: PetCareNotificationPlanner.baseNotificationId + i,
+        );
+      } catch (_) {
+        // Ignore individual cancellation failures.
+      }
+    }
+  }
+
+  Future<List<PlannedPetNotification>> syncPetCareNotifications(
+    CouplePet? pet,
+    DevicePreferences prefs, {
+    DateTime? now,
+  }) async {
+    await cancelPetCareNotifications();
+    if (pet == null ||
+        !prefs.notificationsEnabled ||
+        !prefs.petRemindersEnabled) {
+      return const [];
+    }
+
+    final plans = PetCareNotificationPlanner.plan(
+      pet: pet,
+      prefs: prefs,
+      now: now,
+    );
+    if (!_isAndroid || plans.isEmpty) {
+      return plans;
+    }
+
+    await initialize();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _petChannelId,
+        _petChannelName,
+        channelDescription: _petChannelDesc,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+
+    for (final plan in plans) {
+      try {
+        final scheduledTz = tz.TZDateTime.from(plan.scheduledAt, tz.local);
+        await _plugin.zonedSchedule(
+          id: plan.id,
+          title: plan.title,
+          body: plan.body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: jsonEncode({'route': '/pet', 'type': 'pet_care'}),
+        );
+      } catch (_) {
+        // Safe no-op in unsupported/test environments.
+      }
+    }
+    return plans;
+  }
+
+  Future<void> cancelCapsuleUnlockReminders() async {
+    if (!_isAndroid) return;
+    await initialize();
+    for (var i = 0; i < TimeCapsuleLogic.maxCapsuleReminders; i++) {
+      try {
+        await _plugin.cancel(id: TimeCapsuleLogic.baseNotificationId + i);
+      } catch (_) {
+        // Ignore individual cancellation failures.
+      }
+    }
+  }
+
+  Future<List<PlannedCapsuleReminder>> syncCapsuleUnlockReminders({
+    required List<TimeCapsule> capsules,
+    required int quietStartHour,
+    required int quietEndHour,
+    bool enabled = true,
+    DateTime? now,
+  }) async {
+    await cancelCapsuleUnlockReminders();
+    if (!enabled || capsules.isEmpty) {
+      return const [];
+    }
+
+    final plans = TimeCapsuleLogic.planUnlockReminders(
+      capsules: capsules,
+      quietStartHour: quietStartHour,
+      quietEndHour: quietEndHour,
+      now: now,
+    );
+    if (!_isAndroid || plans.isEmpty) {
+      return plans;
+    }
+
+    await initialize();
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _capsuleChannelId,
+        _capsuleChannelName,
+        channelDescription: _capsuleChannelDesc,
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    );
+
+    for (final plan in plans) {
+      try {
+        final scheduledTz = tz.TZDateTime.from(plan.scheduledAt, tz.local);
+        await _plugin.zonedSchedule(
+          id: plan.id,
+          title: plan.title,
+          body: plan.body,
+          scheduledDate: scheduledTz,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          payload: jsonEncode({
+            'route': '/goals',
+            'tab': 'capsules',
+            'type': 'capsule',
+            'capsule_id': plan.capsuleId,
+          }),
         );
       } catch (_) {
         // Safe no-op in unsupported/test environments.

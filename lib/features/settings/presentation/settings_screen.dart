@@ -13,12 +13,16 @@ import '../../../core/updater/update_controller.dart';
 import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
+import '../../../core/widgets/home_widget_sync.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../home/domain/dashboard_models.dart';
+import '../../home/presentation/dashboard_providers.dart';
 import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
 import '../../onboarding/domain/couple_models.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../../onboarding/presentation/couple_type_picker.dart';
+import '../../pet/presentation/pet_providers.dart';
 import 'unlink_providers.dart';
 import 'widgets/pin_lock_overlay.dart';
 
@@ -98,13 +102,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         quietEndHour: prefs.quietEndHour,
         enabled: true,
       );
+      final pet = ref.read(couplePetProvider).asData?.value;
+      await service.syncPetCareNotifications(pet, prefs);
       _showSnack('Lively notifications enabled 💕');
     } else {
       await prefsNotifier.setNotificationsEnabled(false);
       await service.cancelAllNudges();
       await service.cancelMonthsaryReminders();
+      await service.cancelPetCareNotifications();
       _showSnack('Local notifications paused.');
     }
+  }
+
+  Future<void> _togglePetReminders(bool enabled) async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    await ref
+        .read(devicePreferencesProvider.notifier)
+        .setPetRemindersEnabled(enabled);
+    final updated = ref.read(devicePreferencesProvider);
+    final pet = ref.read(couplePetProvider).asData?.value;
+    await ref
+        .read(notificationServiceProvider)
+        .syncPetCareNotifications(pet, updated);
   }
 
   Future<void> _selectNudgeFrequency(NudgeFrequency frequency) async {
@@ -129,6 +148,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final picked = await showModalBottomSheet<int>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => _HourPickerSheet(
         title: isStart ? 'Quiet Hours Start' : 'Quiet Hours End',
@@ -157,6 +177,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       quietEndHour: updated.quietEndHour,
       enabled: updated.notificationsEnabled,
     );
+    final pet = ref.read(couplePetProvider).asData?.value;
+    await service.syncPetCareNotifications(pet, updated);
   }
 
   Future<void> _sendTestNudge() async {
@@ -262,6 +284,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _EditProfileSheet(
         profile: profile,
@@ -288,11 +311,101 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _openHomeWidgetsSheet() async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    final widgetSync = ref.read(dearlyHomeWidgetSyncProvider);
+    final pinSupported = await widgetSync.isRequestPinWidgetSupported();
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: context.sheetMotion,
+      isScrollControlled: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => _HomeWidgetsSheet(
+        pinSupported: pinSupported,
+        onPinWidget: (widgetId) async {
+          await _syncAllHomeWidgetsNow(silent: true);
+          final pinned = await widgetSync.requestPinWidget(widgetId);
+          if (!mounted) return;
+          if (pinned) {
+            _showSnack('Requested pin for ${widgetId.title} widget ✨');
+          } else {
+            _showSnack(
+              'Long-press your Android home screen → Widgets → Peachytwo Dearly to add ${widgetId.title}.',
+            );
+          }
+        },
+        onSyncNow: () => _syncAllHomeWidgetsNow(silent: false),
+      ),
+    );
+  }
+
+  Future<void> _syncAllHomeWidgetsNow({required bool silent}) async {
+    final widgetSync = ref.read(dearlyHomeWidgetSyncProvider);
+    final session = ref.read(coupleSessionProvider).asData?.value;
+    final me = session?.profile;
+    final partner = session?.partnerProfile;
+    final couple = session?.couple;
+    final myUserId = me?.id;
+    final partnerUserId =
+        partner?.id ??
+        (myUserId != null ? couple?.partnerIdFor(myUserId) : null);
+    final myName = (me?.nickname?.isNotEmpty ?? false) ? me!.nickname! : 'You';
+    final partnerName = (partner?.nickname?.isNotEmpty ?? false)
+        ? partner!.nickname!
+        : 'Your Partner';
+    final statuses =
+        ref.read(coupleStatusesProvider).asData?.value ??
+        const <PartnerStatus>[];
+    PartnerStatus? partnerStatus;
+    for (final s in statuses) {
+      if (partnerUserId != null && s.userId == partnerUserId) {
+        partnerStatus = s;
+        break;
+      } else if (partnerStatus == null && s.userId != myUserId) {
+        partnerStatus = s;
+      }
+    }
+    final countdowns =
+        ref.read(coupleCountdownsProvider).asData?.value ??
+        const <CoupleCountdown>[];
+    final notes =
+        ref.read(loveNotesProvider).asData?.value ?? const <LoveNote>[];
+    final pet = ref.read(couplePetProvider).asData?.value;
+
+    await Future.wait([
+      widgetSync.syncMoodWidget(
+        partnerName: partnerName,
+        partnerStatus: partnerStatus,
+        countdowns: countdowns,
+        anniversaryDate: couple?.anniversaryDate,
+        celebrateMonthsary: couple?.celebrateMonthsary ?? false,
+      ),
+      widgetSync.syncNoteWidget(
+        latestNote: notes.isNotEmpty ? notes.first : null,
+        myUserId: myUserId,
+        myName: myName,
+        partnerName: partnerName,
+      ),
+      widgetSync.syncPetWidget(pet: pet),
+    ]);
+    if (!silent && mounted) {
+      _showSnack(
+        widgetSync.isSupported
+            ? 'Home screen widgets refreshed ✨'
+            : 'Home screen widgets are available on Android devices.',
+      );
+    }
+  }
+
   Future<void> _openEditCoupleSheet(CoupleSpace couple) async {
     await showModalBottomSheet<void>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _EditCoupleSheet(
         couple: couple,
@@ -568,6 +681,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/monthsary'),
                       ),
                     ],
+                    const Divider(height: 16),
+                    _SettingsActionRow(
+                      icon: Icons.widgets_outlined,
+                      title: 'Home Screen Widgets',
+                      subtitle:
+                          'Pin Us Right Now, Sticky Love Note & Couple Pet to your Android home screen',
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: palette.textSecondary,
+                      ),
+                      onTap: _openHomeWidgetsSheet,
+                    ),
                   ],
                 ),
               ),
@@ -648,6 +773,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           'Allow Android notifications for boops and reminders',
                       value: prefs.notificationsEnabled,
                       onChanged: _toggleNotifications,
+                    ),
+                    const Divider(height: 20),
+                    _SettingsSwitchRow(
+                      title: 'Living Pet Care Reminders',
+                      subtitle:
+                          'Remind you when your pet gets hungry, sleepy, or returns from adventures',
+                      value: prefs.petRemindersEnabled,
+                      onChanged: _togglePetReminders,
                     ),
                     const Divider(height: 20),
                     Text('Random Sweet Nudges', style: text.titleMedium),
@@ -1701,7 +1834,123 @@ class _EditCoupleSheetState extends State<_EditCoupleSheet> {
                           color: palette.onPrimary,
                         ),
                       )
-                    : const Text('Save Changes'),
+                      : const Text('Save Changes'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeWidgetsSheet extends StatefulWidget {
+  const _HomeWidgetsSheet({
+    required this.pinSupported,
+    required this.onPinWidget,
+    required this.onSyncNow,
+  });
+
+  final bool pinSupported;
+  final Future<void> Function(DearlyHomeWidgetId widgetId) onPinWidget;
+  final Future<void> Function() onSyncNow;
+
+  @override
+  State<_HomeWidgetsSheet> createState() => _HomeWidgetsSheetState();
+}
+
+class _HomeWidgetsSheetState extends State<_HomeWidgetsSheet> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function() task) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await task();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Android Home Screen Widgets', style: text.titleLarge),
+              const SizedBox(height: 6),
+              Text(
+                widget.pinSupported
+                    ? 'Pin your favorite couple widgets in one tap, or add them anytime from your home screen widget picker.'
+                    : 'Long-press an empty space on your Android home screen → tap Widgets → choose Peachytwo Dearly.',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              for (final item in DearlyHomeWidgetId.values) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSoft.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: palette.cardBorder),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: palette.cardSurface,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: palette.cardBorder),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          item.emoji,
+                          style: const TextStyle(fontSize: 22),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.title, style: text.titleSmall),
+                            const SizedBox(height: 2),
+                            Text(item.subtitle, style: text.bodySmall),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _run(() => widget.onPinWidget(item)),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(64, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        child: Text(widget.pinSupported ? 'Pin' : 'How'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _run(widget.onSyncNow),
+                icon: const Icon(Icons.sync_rounded, size: 18),
+                label: Text(_busy ? 'Syncing…' : 'Sync Widgets Now'),
               ),
             ],
           ),

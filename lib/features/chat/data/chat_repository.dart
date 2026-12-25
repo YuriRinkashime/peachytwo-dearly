@@ -15,11 +15,14 @@ class ChatRepository {
     required String senderId,
     required String body,
     String? photoPath,
+    String? audioPath,
+    int? audioDurationMs,
     String? replyToId,
     String? sharedPostId,
     String? quotedNoteText,
   }) {
     final cleanPhoto = photoPath?.trim();
+    final cleanAudio = audioPath?.trim();
     final cleanReply = replyToId?.trim();
     final cleanShared = sharedPostId?.trim();
     final cleanQuoted = quotedNoteText?.trim();
@@ -34,6 +37,11 @@ class ChatRepository {
       'sender_id': senderId,
       'body': body.trim(),
       if (cleanPhoto != null && cleanPhoto.isNotEmpty) 'photo_path': cleanPhoto,
+      if (cleanAudio != null && cleanAudio.isNotEmpty) 'audio_path': cleanAudio,
+      if (cleanAudio != null &&
+          cleanAudio.isNotEmpty &&
+          audioDurationMs != null)
+        'audio_duration_ms': ChatVoiceLogic.clampDurationMs(audioDurationMs),
       if (cleanReply != null && cleanReply.isNotEmpty) 'reply_to_id': cleanReply,
       if (cleanShared != null && cleanShared.isNotEmpty)
         'shared_post_id': cleanShared,
@@ -59,6 +67,8 @@ class ChatRepository {
     required String senderId,
     required String body,
     String? photoPath,
+    String? audioPath,
+    int? audioDurationMs,
     String? replyToId,
     String? sharedPostId,
     String? quotedNoteText,
@@ -71,6 +81,8 @@ class ChatRepository {
             senderId: senderId,
             body: body,
             photoPath: photoPath,
+            audioPath: audioPath,
+            audioDurationMs: audioDurationMs,
             replyToId: replyToId,
             sharedPostId: sharedPostId,
             quotedNoteText: quotedNoteText,

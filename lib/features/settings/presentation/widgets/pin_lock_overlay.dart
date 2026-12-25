@@ -169,6 +169,7 @@ class PinPadSheet extends ConsumerStatefulWidget {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => PinPadSheet(mode: mode, title: title, subtitle: subtitle),
     );

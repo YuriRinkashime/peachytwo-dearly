@@ -14,6 +14,7 @@ class PastelSelector extends StatelessWidget {
     this.icons,
     this.pages,
     this.counts,
+    this.dots,
     this.flat = false,
     this.quality,
   });
@@ -24,6 +25,7 @@ class PastelSelector extends StatelessWidget {
   final List<(IconData, IconData)>? icons;
   final PageController? pages;
   final List<int>? counts;
+  final List<bool>? dots;
   final bool flat;
   final GraphicsQuality? quality;
 
@@ -58,14 +60,21 @@ class PastelSelector extends StatelessWidget {
                 final index = tracking
                     ? controller.page!
                     : selectedIndex.toDouble();
-                return AnimatedAlign(
-                  alignment: AlignmentDirectional(
-                    2 * index / (labels.length - 1) - 1,
-                    0,
+                return Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: RepaintBoundary(
+                    child: AnimatedSlide(
+                      offset: Offset(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? -index
+                            : index,
+                        0,
+                      ),
+                      duration: tracking ? Duration.zero : duration,
+                      curve: curve,
+                      child: thumb,
+                    ),
                   ),
-                  duration: tracking ? Duration.zero : duration,
-                  curve: curve,
-                  child: thumb,
                 );
               },
               child: FractionallySizedBox(
@@ -138,14 +147,16 @@ class PastelSelector extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (icons case final symbols?) ...[
-                              AnimatedScale(
-                                scale: selected ? (high ? 1.18 : 1.09) : .96,
-                                curve: curve,
-                                duration: duration,
-                                child: Icon(
-                                  selected ? symbols[i].$2 : symbols[i].$1,
-                                  color: color,
-                                  size: 23,
+                              RepaintBoundary(
+                                child: AnimatedScale(
+                                  scale: selected ? (high ? 1.18 : 1.09) : .96,
+                                  curve: curve,
+                                  duration: duration,
+                                  child: Icon(
+                                    selected ? symbols[i].$2 : symbols[i].$1,
+                                    color: color,
+                                    size: 23,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -176,6 +187,22 @@ class PastelSelector extends StatelessWidget {
                                         backgroundColor: p.primary,
                                         textColor: p.onPrimary,
                                         label: Text(counts![i].toString()),
+                                      ),
+                                    ] else if (dots != null &&
+                                        i < dots!.length &&
+                                        dots![i]) ...[
+                                      const SizedBox(width: 6),
+                                      Semantics(
+                                        label: 'Partner waiting',
+                                        child: Container(
+                                          key: ValueKey('segment-dot-$i'),
+                                          width: 7,
+                                          height: 7,
+                                          decoration: BoxDecoration(
+                                            color: p.primaryDeep,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ],

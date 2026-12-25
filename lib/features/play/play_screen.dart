@@ -24,9 +24,18 @@ class PlayScreen extends ConsumerStatefulWidget {
 class _PlayScreenState extends ConsumerState<PlayScreen> {
   static const int _tabCount = 5;
 
+  late final PageController _tabPageController = PageController(
+    initialPage: _activeTab,
+  );
   RefreshIndicatorStatus? _refreshStatus;
   // 0 = Daily, 1 = This or That, 2 = Finish It, 3 = Most Likely, 4 = Trivia
   int _activeTab = 0;
+
+  @override
+  void dispose() {
+    _tabPageController.dispose();
+    super.dispose();
+  }
 
   Future<void> _refreshAll() async {
     await Future.wait([
@@ -47,6 +56,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     if (clamped == _activeTab) return;
     FocusScope.of(context).unfocus();
     setState(() => _activeTab = clamped);
+    if (_tabPageController.hasClients) {
+      _tabPageController.jumpToPage(clamped);
+    }
   }
 
   void _showSnack(String message) {
@@ -197,6 +209,23 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       fallback: '🧸',
     );
 
+    final dailyAsync = ref.watch(dailyPromptProvider);
+    final totAsync = ref.watch(totSessionProvider);
+    final sentenceAsync = ref.watch(sentenceRoundProvider);
+    final likelyAsync = ref.watch(likelyRoundsProvider);
+    final triviaAsync = ref.watch(coupleTriviaProvider);
+
+    final waitingDots = PlayWaitingDots.compute(
+      myUserId: myUserId,
+      partnerAId: couple?.partnerAId,
+      partnerBId: couple?.partnerBId,
+      dailyPrompt: dailyAsync.asData?.value,
+      totSession: totAsync.asData?.value,
+      sentenceRound: sentenceAsync.asData?.value,
+      likelyRounds: likelyAsync.asData?.value ?? const [],
+      triviaItems: triviaAsync.asData?.value ?? const [],
+    );
+
     final streak =
         ref.watch(coupleStreakProvider).asData?.value ?? CoupleStreak.empty('');
     final liveStreak = StreakCalculator.effectiveCurrentStreak(
@@ -256,6 +285,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
               'Most Likely',
               'Trivia',
             ],
+            dots: waitingDots.tabDots,
             index: _activeTab,
             onChanged: _selectTab,
           ),
@@ -263,125 +293,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
         ],
       ),
     );
-    final slivers = <Widget>[
-      if (_activeTab == 0)
-        _buildAsyncBody(
-          context: context,
-          asyncValue: ref.watch(dailyPromptProvider),
-          loadingLabel: 'Fetching today’s question…',
-          errorLabel: 'Couldn’t load today’s question',
-          builder: (todayPrompt) => SliverToBoxAdapter(
-            child: DailyQuestionView(
-              key: ValueKey(todayPrompt?.id),
-              todayPrompt: todayPrompt,
-              pastPrompts:
-                  ref.watch(pastDailyPromptsProvider).asData?.value ?? const [],
-              streak: streak,
-              myUserId: myUserId,
-              partnerAId: couple?.partnerAId,
-              partnerBId: couple?.partnerBId,
-              myName: myName,
-              partnerName: partnerName,
-              myAvatarEmoji: myAvatarEmoji,
-              partnerAvatarEmoji: partnerAvatarEmoji,
-              myAvatarUrl: session?.profile?.avatarUrl,
-              partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
-              onSubmitAnswer: _handleDailySubmit,
-            ),
-          ),
-        )
-      else if (_activeTab == 1)
-        _buildAsyncBody(
-          context: context,
-          asyncValue: ref.watch(totSessionProvider),
-          loadingLabel: 'Opening your 2-hour pack…',
-          errorLabel: 'Couldn’t load This or That',
-          builder: (totSession) => SliverToBoxAdapter(
-            child: ThisOrThatView(
-              key: ValueKey(totSession?.id),
-              session: totSession,
-              pastSessions:
-                  ref.watch(pastTotSessionsProvider).asData?.value ?? const [],
-              myUserId: myUserId,
-              partnerAId: couple?.partnerAId,
-              partnerBId: couple?.partnerBId,
-              myName: myName,
-              partnerName: partnerName,
-              onSubmitAnswers: _handleTotSubmit,
-              onRefreshDrop: () =>
-                  ref.read(totSessionProvider.notifier).refresh(),
-            ),
-          ),
-        )
-      else if (_activeTab == 2)
-        _buildAsyncBody(
-          context: context,
-          asyncValue: ref.watch(sentenceRoundProvider),
-          loadingLabel: 'Fetching your sentence prompt…',
-          errorLabel: 'Couldn’t load Finish My Sentence',
-          builder: (sentenceRound) => SliverToBoxAdapter(
-            child: FinishSentenceView(
-              key: ValueKey(sentenceRound?.id),
-              currentRound: sentenceRound,
-              pastRounds:
-                  ref.watch(pastSentenceRoundsProvider).asData?.value ??
-                  const [],
-              myUserId: myUserId,
-              partnerAId: couple?.partnerAId,
-              partnerBId: couple?.partnerBId,
-              myName: myName,
-              partnerName: partnerName,
-              myAvatarEmoji: myAvatarEmoji,
-              partnerAvatarEmoji: partnerAvatarEmoji,
-              myAvatarUrl: session?.profile?.avatarUrl,
-              partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
-              onSubmitAnswer: _handleSentenceSubmit,
-              onRefreshDrop: () =>
-                  ref.read(sentenceRoundProvider.notifier).refresh(),
-            ),
-          ),
-        )
-      else if (_activeTab == 3)
-        _buildAsyncBody(
-          context: context,
-          asyncValue: ref.watch(likelyRoundsProvider),
-          loadingLabel: 'Loading “Most Likely” rounds…',
-          errorLabel: 'Couldn’t load “Most Likely” rounds',
-          builder: (rounds) => MostLikelyView(
-            rounds: rounds,
-            myUserId: myUserId,
-            partnerUserId: partnerUserId,
-            myName: myName,
-            partnerName: partnerName,
-            myAvatarEmoji: myAvatarEmoji,
-            partnerAvatarEmoji: partnerAvatarEmoji,
-            myAvatarUrl: session?.profile?.avatarUrl,
-            partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
-            onCreatePresetRound: () => _handleCreateLikelyRound(),
-            onCreateCustomRound: (prompt) =>
-                _handleCreateLikelyRound(customPrompt: prompt),
-            onSubmitVote: _handleLikelyVote,
-            onDeleteRound: _handleDeleteLikelyRound,
-          ),
-        )
-      else
-        _buildAsyncBody(
-          context: context,
-          asyncValue: ref.watch(coupleTriviaProvider),
-          loadingLabel: 'Loading couple trivia…',
-          errorLabel: 'Couldn’t load couple trivia',
-          builder: (items) => KnowMeTriviaView(
-            items: items,
-            score: ref.watch(triviaScoreProvider),
-            myUserId: myUserId,
-            myName: myName,
-            partnerName: partnerName,
-            onCreateQuestion: _handleCreateTrivia,
-            onSubmitGuess: _handleTriviaGuess,
-            onDeleteQuestion: _handleDeleteTrivia,
-          ),
-        ),
-    ];
+
     return DearlyBackground(
       ambient: true,
       child: SafeArea(
@@ -394,21 +306,172 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 index: _activeTab,
                 length: _tabCount,
                 onChanged: _selectTab,
-                child: RefreshIndicator.noSpinner(
-                  onRefresh: _refreshAll,
-                  onStatusChange: (status) {
-                    if (mounted) setState(() => _refreshStatus = status);
-                  },
-                  child: CustomScrollView(
-                    key: PageStorageKey(_activeTab),
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 116),
-                        sliver: SliverMainAxisGroup(slivers: slivers),
+                child: PageView(
+                  controller: _tabPageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    _KeepAlivePlayTab(
+                      storageKey: const PageStorageKey('play-tab-0'),
+                      onRefresh: _refreshAll,
+                      onStatusChange: (status) {
+                        if (mounted) setState(() => _refreshStatus = status);
+                      },
+                      sliver: _buildAsyncBody(
+                        context: context,
+                        asyncValue: dailyAsync,
+                        loadingLabel: 'Fetching today’s question…',
+                        errorLabel: 'Couldn’t load today’s question',
+                        builder: (todayPrompt) => SliverToBoxAdapter(
+                          child: DailyQuestionView(
+                            key: ValueKey(todayPrompt?.id),
+                            todayPrompt: todayPrompt,
+                            pastPrompts:
+                                ref
+                                    .watch(pastDailyPromptsProvider)
+                                    .asData
+                                    ?.value ??
+                                const [],
+                            streak: streak,
+                            myUserId: myUserId,
+                            partnerAId: couple?.partnerAId,
+                            partnerBId: couple?.partnerBId,
+                            myName: myName,
+                            partnerName: partnerName,
+                            myAvatarEmoji: myAvatarEmoji,
+                            partnerAvatarEmoji: partnerAvatarEmoji,
+                            myAvatarUrl: session?.profile?.avatarUrl,
+                            partnerAvatarUrl:
+                                session?.partnerProfile?.avatarUrl,
+                            onSubmitAnswer: _handleDailySubmit,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    _KeepAlivePlayTab(
+                      storageKey: const PageStorageKey('play-tab-1'),
+                      onRefresh: _refreshAll,
+                      onStatusChange: (status) {
+                        if (mounted) setState(() => _refreshStatus = status);
+                      },
+                      sliver: _buildAsyncBody(
+                        context: context,
+                        asyncValue: totAsync,
+                        loadingLabel: 'Opening your 2-hour pack…',
+                        errorLabel: 'Couldn’t load This or That',
+                        builder: (totSession) => SliverToBoxAdapter(
+                          child: ThisOrThatView(
+                            key: ValueKey(totSession?.id),
+                            session: totSession,
+                            pastSessions:
+                                ref
+                                    .watch(pastTotSessionsProvider)
+                                    .asData
+                                    ?.value ??
+                                const [],
+                            myUserId: myUserId,
+                            partnerAId: couple?.partnerAId,
+                            partnerBId: couple?.partnerBId,
+                            myName: myName,
+                            partnerName: partnerName,
+                            onSubmitAnswers: _handleTotSubmit,
+                            onRefreshDrop: () =>
+                                ref.read(totSessionProvider.notifier).refresh(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    _KeepAlivePlayTab(
+                      storageKey: const PageStorageKey('play-tab-2'),
+                      onRefresh: _refreshAll,
+                      onStatusChange: (status) {
+                        if (mounted) setState(() => _refreshStatus = status);
+                      },
+                      sliver: _buildAsyncBody(
+                        context: context,
+                        asyncValue: sentenceAsync,
+                        loadingLabel: 'Fetching your sentence prompt…',
+                        errorLabel: 'Couldn’t load Finish My Sentence',
+                        builder: (sentenceRound) => SliverToBoxAdapter(
+                          child: FinishSentenceView(
+                            key: ValueKey(sentenceRound?.id),
+                            currentRound: sentenceRound,
+                            pastRounds:
+                                ref
+                                    .watch(pastSentenceRoundsProvider)
+                                    .asData
+                                    ?.value ??
+                                const [],
+                            myUserId: myUserId,
+                            partnerAId: couple?.partnerAId,
+                            partnerBId: couple?.partnerBId,
+                            myName: myName,
+                            partnerName: partnerName,
+                            myAvatarEmoji: myAvatarEmoji,
+                            partnerAvatarEmoji: partnerAvatarEmoji,
+                            myAvatarUrl: session?.profile?.avatarUrl,
+                            partnerAvatarUrl:
+                                session?.partnerProfile?.avatarUrl,
+                            onSubmitAnswer: _handleSentenceSubmit,
+                            onRefreshDrop: () => ref
+                                .read(sentenceRoundProvider.notifier)
+                                .refresh(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    _KeepAlivePlayTab(
+                      storageKey: const PageStorageKey('play-tab-3'),
+                      onRefresh: _refreshAll,
+                      onStatusChange: (status) {
+                        if (mounted) setState(() => _refreshStatus = status);
+                      },
+                      sliver: _buildAsyncBody(
+                        context: context,
+                        asyncValue: likelyAsync,
+                        loadingLabel: 'Loading “Most Likely” rounds…',
+                        errorLabel: 'Couldn’t load “Most Likely” rounds',
+                        builder: (rounds) => MostLikelyView(
+                          rounds: rounds,
+                          myUserId: myUserId,
+                          partnerUserId: partnerUserId,
+                          myName: myName,
+                          partnerName: partnerName,
+                          myAvatarEmoji: myAvatarEmoji,
+                          partnerAvatarEmoji: partnerAvatarEmoji,
+                          myAvatarUrl: session?.profile?.avatarUrl,
+                          partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
+                          onCreatePresetRound: () => _handleCreateLikelyRound(),
+                          onCreateCustomRound: (prompt) =>
+                              _handleCreateLikelyRound(customPrompt: prompt),
+                          onSubmitVote: _handleLikelyVote,
+                          onDeleteRound: _handleDeleteLikelyRound,
+                        ),
+                      ),
+                    ),
+                    _KeepAlivePlayTab(
+                      storageKey: const PageStorageKey('play-tab-4'),
+                      onRefresh: _refreshAll,
+                      onStatusChange: (status) {
+                        if (mounted) setState(() => _refreshStatus = status);
+                      },
+                      sliver: _buildAsyncBody(
+                        context: context,
+                        asyncValue: triviaAsync,
+                        loadingLabel: 'Loading couple trivia…',
+                        errorLabel: 'Couldn’t load couple trivia',
+                        builder: (items) => KnowMeTriviaView(
+                          items: items,
+                          score: ref.watch(triviaScoreProvider),
+                          myUserId: myUserId,
+                          myName: myName,
+                          partnerName: partnerName,
+                          onCreateQuestion: _handleCreateTrivia,
+                          onSubmitGuess: _handleTriviaGuess,
+                          onDeleteQuestion: _handleDeleteTrivia,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -468,6 +531,49 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     }
 
     return builder(asyncValue.requireValue);
+  }
+}
+
+/// Preserves scroll position and form state across Play tab switches.
+class _KeepAlivePlayTab extends StatefulWidget {
+  const _KeepAlivePlayTab({
+    required this.storageKey,
+    required this.onRefresh,
+    required this.onStatusChange,
+    required this.sliver,
+  });
+
+  final PageStorageKey<String> storageKey;
+  final Future<void> Function() onRefresh;
+  final ValueChanged<RefreshIndicatorStatus?> onStatusChange;
+  final Widget sliver;
+
+  @override
+  State<_KeepAlivePlayTab> createState() => _KeepAlivePlayTabState();
+}
+
+class _KeepAlivePlayTabState extends State<_KeepAlivePlayTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RefreshIndicator.noSpinner(
+      onRefresh: widget.onRefresh,
+      onStatusChange: widget.onStatusChange,
+      child: CustomScrollView(
+        key: widget.storageKey,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, context.bottomNavClearance),
+            sliver: widget.sliver,
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -576,9 +682,11 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
       ),
     );
     if (!context.ultraMotion) return pill;
-    return ScaleTransition(
-      scale: _scale,
-      child: RepaintBoundary(child: pill),
+    return RepaintBoundary(
+      child: ScaleTransition(
+        scale: _scale,
+        child: RepaintBoundary(child: pill),
+      ),
     );
   }
 }

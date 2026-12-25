@@ -1389,7 +1389,113 @@ class SentenceRound {
 }
 
 // -----------------------------------------------------------------------------
-// 8. Parsing Helpers
+// 8. Partner-Waiting Dot Indicators across Play Game Tabs
+// -----------------------------------------------------------------------------
+
+@immutable
+class PlayWaitingDots {
+  const PlayWaitingDots({
+    this.daily = false,
+    this.thisOrThat = false,
+    this.finishIt = false,
+    this.mostLikely = false,
+    this.trivia = false,
+  });
+
+  final bool daily;
+  final bool thisOrThat;
+  final bool finishIt;
+  final bool mostLikely;
+  final bool trivia;
+
+  /// Ordered flags matching PlayScreen's 5 tabs:
+  /// `[Daily, This or That, Finish It, Most Likely, Trivia]`.
+  List<bool> get tabDots => [
+    daily,
+    thisOrThat,
+    finishIt,
+    mostLikely,
+    trivia,
+  ];
+
+  bool get anyWaiting =>
+      daily || thisOrThat || finishIt || mostLikely || trivia;
+
+  factory PlayWaitingDots.compute({
+    required String? myUserId,
+    String? partnerAId,
+    String? partnerBId,
+    DailyPromptEntry? dailyPrompt,
+    TotSession? totSession,
+    SentenceRound? sentenceRound,
+    List<LikelyRound> likelyRounds = const [],
+    List<CoupleTrivia> triviaItems = const [],
+  }) {
+    if (myUserId == null) return const PlayWaitingDots();
+
+    final dailyWaiting =
+        dailyPrompt != null &&
+        !dailyPrompt.isRevealed &&
+        dailyPrompt.hasPartnerAnswered(
+          myUserId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        ) &&
+        !dailyPrompt.hasUserAnswered(
+          userId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        );
+
+    final totWaiting =
+        totSession != null &&
+        !totSession.isRevealed &&
+        totSession.hasPartnerCompleted(
+          myUserId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        ) &&
+        !totSession.hasUserCompleted(
+          userId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        );
+
+    final finishItWaiting =
+        sentenceRound != null &&
+        !sentenceRound.isRevealed &&
+        sentenceRound.hasPartnerAnswered(
+          myUserId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        ) &&
+        !sentenceRound.hasUserAnswered(
+          userId: myUserId,
+          partnerAId: partnerAId,
+          partnerBId: partnerBId,
+        );
+
+    final likelyWaiting = likelyRounds.any(
+      (round) =>
+          !round.isRevealed &&
+          round.voteFor(myUserId) == null &&
+          round.partnerVoteFor(myUserId) != null,
+    );
+
+    final triviaWaiting = triviaItems.any((item) => item.canAnswer(myUserId));
+
+    return PlayWaitingDots(
+      daily: dailyWaiting,
+      thisOrThat: totWaiting,
+      finishIt: finishItWaiting,
+      mostLikely: likelyWaiting,
+      trivia: triviaWaiting,
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 9. Parsing Helpers
 // -----------------------------------------------------------------------------
 
 DateTime _parseTimestamp(Object? value) {

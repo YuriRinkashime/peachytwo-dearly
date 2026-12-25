@@ -3,6 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'dearly_theme.dart';
 
 abstract final class StrawberryMilkColors {
+  static const sky = Color(0xFFBFE6F6);
+  static const butter = Color(0xFFFFDF87);
+  static const honeyWood = Color(0xFFBC845F);
+  static const sage = Color(0xFF679C80);
+  static const matcha = Color(0xFFB7D998);
+  static const twilight = Color(0xFF76659D);
   static const Color lavenderMist = Color(0xFFE8E2FA);
   static const Color warmDawn = Color(0xFFFFE6CE);
   static const Color blushBackground = Color(0xFFFFF5F7);

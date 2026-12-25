@@ -57,6 +57,122 @@ class MoodPreset {
   ];
 }
 
+enum NowPlayingType {
+  music(
+    dbValue: 'music',
+    label: 'Music',
+    emoji: '🎵',
+    actionVerb: 'Listening to',
+  ),
+  watching(
+    dbValue: 'watching',
+    label: 'Watching',
+    emoji: '🎬',
+    actionVerb: 'Watching',
+  ),
+  reading(
+    dbValue: 'reading',
+    label: 'Reading',
+    emoji: '📖',
+    actionVerb: 'Reading',
+  );
+
+  const NowPlayingType({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+    required this.actionVerb,
+  });
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+  final String actionVerb;
+
+  static NowPlayingType? tryFromDbValue(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    for (final t in NowPlayingType.values) {
+      if (t.dbValue == value.trim()) return t;
+    }
+    return null;
+  }
+}
+
+enum StatusDurationPreset {
+  none(label: 'No timer', duration: null),
+  m30(label: '30m', duration: Duration(minutes: 30)),
+  h1(label: '1h', duration: Duration(hours: 1)),
+  h2(label: '2h', duration: Duration(hours: 2)),
+  h4(label: '4h', duration: Duration(hours: 4)),
+  untilTomorrow(label: 'Until tomorrow', duration: null);
+
+  const StatusDurationPreset({required this.label, required this.duration});
+
+  final String label;
+  final Duration? duration;
+
+  /// Resolves the UTC expiration timestamp for this preset relative to [now].
+  DateTime? resolveExpiresAt({DateTime? now}) {
+    final reference = now ?? DateTime.now();
+    if (this == StatusDurationPreset.none) return null;
+    if (this == StatusDurationPreset.untilTomorrow) {
+      final local = reference.toLocal();
+      final tomorrowMorning = DateTime(
+        local.year,
+        local.month,
+        local.day + 1,
+        8,
+        0,
+      );
+      return tomorrowMorning.toUtc();
+    }
+    return reference.toUtc().add(duration!);
+  }
+}
+
+abstract final class StatusCountdownMath {
+  /// Returns `true` when [expiresAt] is set and is at or before [now].
+  static bool isExpired(DateTime? expiresAt, {DateTime? now}) {
+    if (expiresAt == null) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    return !expiresAt.toUtc().isAfter(ref);
+  }
+
+  /// Returns positive remaining duration until [expiresAt], or `null` if no
+  /// timer is set or it has already expired.
+  static Duration? remaining(DateTime? expiresAt, {DateTime? now}) {
+    if (expiresAt == null) return null;
+    final ref = (now ?? DateTime.now()).toUtc();
+    final diff = expiresAt.toUtc().difference(ref);
+    if (diff <= Duration.zero) return null;
+    return diff;
+  }
+
+  /// Formats a live countdown pill (e.g. `1h 14m left`, `25m left`, `< 1m left`).
+  /// Returns `null` when there is no timer or it has expired.
+  static String? formatRemaining(DateTime? expiresAt, {DateTime? now}) {
+    final diff = remaining(expiresAt, now: now);
+    if (diff == null) return null;
+    final totalMinutes = diff.inMinutes;
+    if (totalMinutes < 1) return '< 1m left';
+    final hours = totalMinutes ~/ 60;
+    final minutes = totalMinutes % 60;
+    if (hours > 0) {
+      return minutes > 0 ? '${hours}h ${minutes}m left' : '${hours}h left';
+    }
+    return '${minutes}m left';
+  }
+
+  /// Validates an optional "Right Now" URL (must be http/https if non-empty).
+  static bool isValidUrl(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return true;
+    final uri = Uri.tryParse(raw.trim());
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
+  }
+}
+
 @immutable
 class PartnerStatus {
   const PartnerStatus({
@@ -66,10 +182,16 @@ class PartnerStatus {
     required this.moodLabel,
     this.statusNote,
     this.partnerReaction,
+    this.statusExpiresAt,
+    this.nowPlayingType,
+    this.nowPlayingTitle,
+    this.nowPlayingUrl,
     required this.updatedAt,
   });
 
   static const int maxNoteLength = 80;
+  static const int maxNowPlayingTitleLength = 80;
+  static const int maxNowPlayingUrlLength = 300;
   static const List<String> quickNoteReactions = ['❤️', '🥺', '🫂', '😂', '✨'];
 
   final String userId;
@@ -78,6 +200,10 @@ class PartnerStatus {
   final String moodLabel;
   final String? statusNote;
   final String? partnerReaction;
+  final DateTime? statusExpiresAt;
+  final NowPlayingType? nowPlayingType;
+  final String? nowPlayingTitle;
+  final String? nowPlayingUrl;
   final DateTime updatedAt;
 
   String get moodPill => '$moodLabel $moodEmoji';
@@ -85,10 +211,25 @@ class PartnerStatus {
   bool get hasNote => statusNote != null && statusNote!.trim().isNotEmpty;
   bool get hasPartnerReaction =>
       partnerReaction != null && partnerReaction!.trim().isNotEmpty;
+  bool get hasNowPlaying =>
+      nowPlayingType != null &&
+      nowPlayingTitle != null &&
+      nowPlayingTitle!.trim().isNotEmpty;
+  bool get hasNowPlayingUrl =>
+      nowPlayingUrl != null && nowPlayingUrl!.trim().isNotEmpty;
+
+  bool isExpired({DateTime? now}) =>
+      StatusCountdownMath.isExpired(statusExpiresAt, now: now);
+
+  String? countdownLabel({DateTime? now}) =>
+      StatusCountdownMath.formatRemaining(statusExpiresAt, now: now);
 
   factory PartnerStatus.fromJson(Map<String, dynamic> json) {
     final rawNote = json['status_note'] as String?;
     final rawReaction = json['partner_reaction'] as String?;
+    final rawExpires = json['status_expires_at'] as String?;
+    final rawTitle = json['now_playing_title'] as String?;
+    final rawUrl = json['now_playing_url'] as String?;
     return PartnerStatus(
       userId: json['user_id'] as String,
       coupleId: json['couple_id'] as String,
@@ -102,6 +243,16 @@ class PartnerStatus {
       partnerReaction: rawReaction?.trim().isEmpty == true
           ? null
           : rawReaction?.trim(),
+      statusExpiresAt: rawExpires != null && rawExpires.isNotEmpty
+          ? DateTime.tryParse(rawExpires)?.toUtc()
+          : null,
+      nowPlayingType: NowPlayingType.tryFromDbValue(
+        json['now_playing_type'] as String?,
+      ),
+      nowPlayingTitle: rawTitle?.trim().isEmpty == true
+          ? null
+          : rawTitle?.trim(),
+      nowPlayingUrl: rawUrl?.trim().isEmpty == true ? null : rawUrl?.trim(),
       updatedAt: _parseTimestamp(json['updated_at']),
     );
   }
@@ -113,6 +264,12 @@ class PartnerStatus {
     bool clearStatusNote = false,
     String? partnerReaction,
     bool clearPartnerReaction = false,
+    DateTime? statusExpiresAt,
+    bool clearStatusExpiresAt = false,
+    NowPlayingType? nowPlayingType,
+    String? nowPlayingTitle,
+    String? nowPlayingUrl,
+    bool clearNowPlaying = false,
     DateTime? updatedAt,
   }) {
     return PartnerStatus(
@@ -124,6 +281,18 @@ class PartnerStatus {
       partnerReaction: clearPartnerReaction
           ? null
           : (partnerReaction ?? this.partnerReaction),
+      statusExpiresAt: clearStatusExpiresAt
+          ? null
+          : (statusExpiresAt ?? this.statusExpiresAt),
+      nowPlayingType: clearNowPlaying
+          ? null
+          : (nowPlayingType ?? this.nowPlayingType),
+      nowPlayingTitle: clearNowPlaying
+          ? null
+          : (nowPlayingTitle ?? this.nowPlayingTitle),
+      nowPlayingUrl: clearNowPlaying
+          ? null
+          : (nowPlayingUrl ?? this.nowPlayingUrl),
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }

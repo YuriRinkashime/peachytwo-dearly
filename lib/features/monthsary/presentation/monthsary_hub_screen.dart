@@ -212,6 +212,7 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
         top: false,
@@ -841,6 +842,7 @@ class _GiftSurpriseCard extends ConsumerWidget {
         PhotoPreview.openFullscreen(
           context,
           url: photoUrl,
+          storagePath: item.storagePath,
           tag: 'monthsary-gift-${item.id}',
         );
       } else if (onOpenUrl != null) {
@@ -872,6 +874,7 @@ class _GiftSurpriseCard extends ConsumerWidget {
                     child: hasPhoto && photoUrl != null
                         ? PhotoPreview(
                             url: photoUrl,
+                            storagePath: item.storagePath,
                             tag: 'monthsary-gift-${item.id}',
                             radius: 0,
                           )
@@ -996,6 +999,7 @@ class _ProofPhotoTile extends ConsumerWidget {
             : () => PhotoPreview.openFullscreen(
                 context,
                 url: url,
+                storagePath: item.storagePath,
                 tag: 'monthsary-proof-${item.id}',
               ),
         child: Container(
@@ -1025,6 +1029,7 @@ class _ProofPhotoTile extends ConsumerWidget {
                     child: url != null
                         ? PhotoPreview(
                             url: url,
+                            storagePath: item.storagePath,
                             tag: 'monthsary-proof-${item.id}',
                             radius: 9,
                           )

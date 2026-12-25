@@ -1,21 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../storage/dearly_cached_image.dart';
 import '../theme/dearly_theme.dart';
 
-/// The thumbnail and preview share an image cache entry and a stable route tag.
+/// The thumbnail and preview share a persistent disk cache key ([storagePath])
+/// and a stable Hero tag.
 class PhotoPreview extends StatelessWidget {
   const PhotoPreview({
     super.key,
     required this.tag,
     required this.url,
+    this.storagePath,
     this.onDoubleTap,
     this.radius = 16,
+    this.memCacheWidth = DearlyCachedImage.thumbnailMemCacheWidth,
   });
 
   final String tag;
   final String url;
+  final String? storagePath;
   final VoidCallback? onDoubleTap;
   final double radius;
+  final int? memCacheWidth;
 
   /// Opens a clean fullscreen photo viewer on the **root Navigator** so the
   /// floating bottom nav bar and all other app chrome are completely hidden.
@@ -23,6 +29,7 @@ class PhotoPreview extends StatelessWidget {
     BuildContext context, {
     required String url,
     required String tag,
+    String? storagePath,
   }) {
     final duration = context.reduceMotion
         ? Duration.zero
@@ -35,32 +42,22 @@ class PhotoPreview extends StatelessWidget {
         reverseTransitionDuration: duration,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
-        pageBuilder: (context, _, _) =>
-            _FullscreenPhotoViewer(url: url, tag: tag),
+        pageBuilder: (context, _, _) => _FullscreenPhotoViewer(
+          url: url,
+          tag: tag,
+          storagePath: storagePath,
+        ),
       ),
     );
   }
 
   Widget _thumbnail(BuildContext context) {
-    final palette = context.dearlyPalette;
-    final image = ClipRRect(
+    final image = DearlyCachedImage(
+      imageUrl: url,
+      storagePath: storagePath,
+      fit: BoxFit.cover,
+      memCacheWidth: memCacheWidth,
       borderRadius: BorderRadius.circular(radius),
-      child: Image.network(
-        url,
-        fit: BoxFit.cover,
-        frameBuilder: (_, child, frame, _) => frame == null
-            ? Center(
-                child: Icon(Icons.photo_outlined, color: palette.textSecondary),
-              )
-            : child,
-        errorBuilder: (_, _, _) => Center(
-          child: Icon(
-            Icons.broken_image_outlined,
-            semanticLabel: 'Photo unavailable',
-            color: palette.textSecondary,
-          ),
-        ),
-      ),
     );
     return context.ultraMotion ? Hero(tag: tag, child: image) : image;
   }
@@ -71,7 +68,12 @@ class PhotoPreview extends StatelessWidget {
       button: true,
       label: 'Open photo',
       child: GestureDetector(
-        onTap: () => openFullscreen(context, url: url, tag: tag),
+        onTap: () => openFullscreen(
+          context,
+          url: url,
+          tag: tag,
+          storagePath: storagePath,
+        ),
         onDoubleTap: onDoubleTap,
         child: _thumbnail(context),
       ),
@@ -80,10 +82,15 @@ class PhotoPreview extends StatelessWidget {
 }
 
 class _FullscreenPhotoViewer extends StatefulWidget {
-  const _FullscreenPhotoViewer({required this.url, required this.tag});
+  const _FullscreenPhotoViewer({
+    required this.url,
+    required this.tag,
+    this.storagePath,
+  });
 
   final String url;
   final String tag;
+  final String? storagePath;
 
   @override
   State<_FullscreenPhotoViewer> createState() => _FullscreenPhotoViewerState();
@@ -133,17 +140,12 @@ class _FullscreenPhotoViewerState extends State<_FullscreenPhotoViewer>
   @override
   Widget build(BuildContext context) {
     final ultra = context.ultraMotion;
-    final photo = Image.network(
-      widget.url,
+    // Full resolution (no memCacheWidth cap) in fullscreen viewer.
+    final photo = DearlyCachedImage(
+      imageUrl: widget.url,
+      storagePath: widget.storagePath,
       fit: BoxFit.contain,
-      errorBuilder: (_, _, _) => const Center(
-        child: Icon(
-          Icons.broken_image_outlined,
-          semanticLabel: 'Photo unavailable',
-          color: Colors.white70,
-          size: 40,
-        ),
-      ),
+      darkFallback: true,
     );
 
     return Scaffold(

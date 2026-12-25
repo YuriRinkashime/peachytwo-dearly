@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/storage/dearly_cached_image.dart';
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/widgets/cozy_motion.dart';
@@ -14,10 +15,13 @@ import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/photo_preview.dart';
 import '../../home/domain/dashboard_models.dart' show formatShortDate;
 import '../../../core/widgets/pastel_card.dart';
+import '../../doodle/domain/doodle_models.dart';
+import '../../doodle/presentation/widgets/doodle_pad_sheet.dart';
 import '../../memories/presentation/memories_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../domain/chat_models.dart';
 import 'chat_providers.dart';
+import 'widgets/voice_note_service.dart';
 
 class CoupleChatScreen extends ConsumerStatefulWidget {
   const CoupleChatScreen({super.key});
@@ -50,10 +54,17 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
 
   final _inputController = TextEditingController();
   final _focusNode = FocusNode();
+  final _voiceRecorder = ChatVoiceRecorder();
+  final _voicePlayback = ChatVoicePlaybackController();
   CoupleMessage? _replyingTo;
   XFile? _pendingPhoto;
   Uint8List? _pendingPhotoBytes;
   bool _sending = false;
+  bool _isRecording = false;
+  bool _startingRecord = false;
+  bool _holdToRecordActive = false;
+  Duration _recordElapsed = Duration.zero;
+  Timer? _recordTicker;
 
   @override
   void initState() {
@@ -69,6 +80,9 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
 
   @override
   void dispose() {
+    _recordTicker?.cancel();
+    unawaited(_voiceRecorder.dispose());
+    _voicePlayback.dispose();
     _scroll.dispose();
     _inputController.dispose();
     _focusNode.dispose();
@@ -92,6 +106,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
         top: false,
@@ -134,6 +149,134 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
       });
     } catch (_) {
       _showSnack('Couldn’t load that photo.');
+    }
+  }
+
+  Future<void> _openDoodlePad() async {
+    final sent = await DoodlePadSheet.show(
+      context,
+      initialDestination: DoodleDestination.sendToChat,
+      title: 'Draw for your partner 🎨',
+    );
+    if (sent == true && mounted) {
+      _jumpToLatest();
+      _showSnack('Doodle sent! 🎨💕');
+    }
+  }
+
+  Future<void> _startVoiceRecording({bool holdMode = false}) async {
+    if (_isRecording || _startingRecord || _sending) return;
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (media == null) {
+      _showSnack('Voice notes need a live cloud connection.');
+      return;
+    }
+    setState(() {
+      _startingRecord = true;
+      _holdToRecordActive = holdMode;
+    });
+    await _voicePlayback.stop();
+    final status = await _voiceRecorder.startRecording();
+    if (!mounted) {
+      if (status == VoiceRecordStartStatus.started) {
+        unawaited(_voiceRecorder.cancel());
+      }
+      return;
+    }
+    setState(() => _startingRecord = false);
+
+    switch (status) {
+      case VoiceRecordStartStatus.started:
+        context.impactFeedback();
+        setState(() {
+          _isRecording = true;
+          _recordElapsed = Duration.zero;
+        });
+        _recordTicker?.cancel();
+        _recordTicker = Timer.periodic(const Duration(milliseconds: 200), (_) {
+          if (!mounted || !_isRecording) return;
+          final elapsed = _voiceRecorder.elapsed;
+          if (elapsed.inSeconds >= ChatVoiceLogic.maxRecordingSeconds) {
+            setState(
+              () => _recordElapsed = const Duration(
+                seconds: ChatVoiceLogic.maxRecordingSeconds,
+              ),
+            );
+            unawaited(_finishAndSendVoiceRecording());
+          } else {
+            setState(() => _recordElapsed = elapsed);
+          }
+        });
+      case VoiceRecordStartStatus.permissionDenied:
+        _holdToRecordActive = false;
+        _showSnack(
+          'Microphone permission is needed to record voice notes. You can allow it in Android settings.',
+        );
+      case VoiceRecordStartStatus.unsupported:
+        _holdToRecordActive = false;
+        _showSnack('Voice notes are available on Android devices.');
+      case VoiceRecordStartStatus.error:
+        _holdToRecordActive = false;
+        _showSnack('Couldn’t start microphone recording right now.');
+    }
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    _recordTicker?.cancel();
+    _recordTicker = null;
+    _holdToRecordActive = false;
+    await _voiceRecorder.cancel();
+    if (!mounted) return;
+    setState(() {
+      _isRecording = false;
+      _recordElapsed = Duration.zero;
+    });
+  }
+
+  Future<void> _finishAndSendVoiceRecording() async {
+    if (!_isRecording || _sending) return;
+    _recordTicker?.cancel();
+    _recordTicker = null;
+    _holdToRecordActive = false;
+    setState(() {
+      _isRecording = false;
+      _sending = true;
+    });
+
+    try {
+      final clip = await _voiceRecorder.stopAndCapture();
+      if (!mounted) return;
+      if (clip == null) {
+        _showSnack('Hold or record a little longer to send a voice note 🎙️');
+        return;
+      }
+      context.impactFeedback();
+      await ref
+          .read(coupleMessagesProvider.notifier)
+          .sendVoiceNote(
+            audioBytes: clip.bytes,
+            durationMs: clip.durationMs,
+            replyToId: _replyingTo?.id,
+          );
+      if (!mounted) return;
+      _jumpToLatest();
+      setState(() {
+        _replyingTo = null;
+        _recordElapsed = Duration.zero;
+      });
+    } catch (e) {
+      _showSnack(
+        e is StateError
+            ? e.message
+            : 'Couldn’t send voice note right now. Try again.',
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _recordElapsed = Duration.zero;
+        });
+      }
     }
   }
 
@@ -192,6 +335,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
     await showModalBottomSheet<void>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => SafeArea(
         top: false,
@@ -482,6 +626,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
                                               ? 'You'
                                               : partnerName,
                                           showSeen: message == lastSeen,
+                                          voicePlayback: _voicePlayback,
                                           onLongPress: () =>
                                               _showMessageActions(
                                                 message,
@@ -538,12 +683,26 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
                           : partnerName,
                       pendingPhotoBytes: _pendingPhotoBytes,
                       sending: _sending,
+                      isRecording: _isRecording,
+                      startingRecord: _startingRecord,
+                      recordElapsed: _recordElapsed,
                       onCancelReply: () => setState(() => _replyingTo = null),
                       onRemovePhoto: () => setState(() {
                         _pendingPhoto = null;
                         _pendingPhotoBytes = null;
                       }),
                       onPickPhoto: _pickPhoto,
+                      onOpenDoodle: _openDoodlePad,
+                      onStartRecording: () => _startVoiceRecording(),
+                      onHoldStartRecording: () =>
+                          _startVoiceRecording(holdMode: true),
+                      onHoldEndRecording: () {
+                        if (_holdToRecordActive && _isRecording) {
+                          unawaited(_finishAndSendVoiceRecording());
+                        }
+                      },
+                      onCancelRecording: _cancelVoiceRecording,
+                      onSendRecording: _finishAndSendVoiceRecording,
                       onSend: _send,
                     ),
                   ),
@@ -643,6 +802,7 @@ class _ChatMessageBubble extends ConsumerWidget {
     required this.replyTarget,
     required this.replyAuthorLabel,
     required this.showSeen,
+    required this.voicePlayback,
     required this.onLongPress,
   });
 
@@ -652,6 +812,7 @@ class _ChatMessageBubble extends ConsumerWidget {
   final CoupleMessage? replyTarget;
   final String? replyAuthorLabel;
   final bool showSeen;
+  final ChatVoicePlaybackController voicePlayback;
   final VoidCallback onLongPress;
 
   @override
@@ -662,6 +823,10 @@ class _ChatMessageBubble extends ConsumerWidget {
         ? ref.watch(signedMediaUrlProvider(message.photoPath))
         : const AsyncData<String?>(null);
     final signedUrl = signedUrlAsync.asData?.value;
+    final audioUrlAsync = message.hasVoiceNote
+        ? ref.watch(signedMediaUrlProvider(message.audioPath))
+        : const AsyncData<String?>(null);
+    final audioUrl = audioUrlAsync.asData?.value;
 
     final bubbleColor = isMine
         ? Color.alphaBlend(palette.selectionGlow, palette.surfaceSoft)
@@ -778,7 +943,17 @@ class _ChatMessageBubble extends ConsumerWidget {
                         ],
                         if (message.hasSharedPost) ...[
                           _SharedPostChatCard(postId: message.sharedPostId!),
+                          if (message.hasVoiceNote) ...[
+                          VoiceNoteBubble(
+                            message: message,
+                            signedUrl: audioUrl,
+                            isResolvingUrl: audioUrlAsync.isLoading,
+                            playback: voicePlayback,
+                            isMine: isMine,
+                          ),
                           if (message.hasBody) const SizedBox(height: 8),
+                        ],
+                        if (message.hasBody) const SizedBox(height: 8),
                         ],
                         if (message.hasPhoto) ...[
                           Container(
@@ -793,6 +968,7 @@ class _ChatMessageBubble extends ConsumerWidget {
                                 ? PhotoPreview(
                                     tag: 'chat-${message.id}',
                                     url: signedUrl,
+                                    storagePath: message.photoPath,
                                   )
                                 : Icon(
                                     signedUrlAsync.isLoading
@@ -800,6 +976,26 @@ class _ChatMessageBubble extends ConsumerWidget {
                                         : Icons.broken_image_outlined,
                                     color: palette.textSecondary,
                                   ),
+                          ),
+                          if (message.hasVoiceNote) ...[
+                          VoiceNoteBubble(
+                            message: message,
+                            signedUrl: audioUrl,
+                            isResolvingUrl: audioUrlAsync.isLoading,
+                            playback: voicePlayback,
+                            isMine: isMine,
+                          ),
+                          if (message.hasBody) const SizedBox(height: 8),
+                        ],
+                        if (message.hasBody) const SizedBox(height: 8),
+                        ],
+                        if (message.hasVoiceNote) ...[
+                          VoiceNoteBubble(
+                            message: message,
+                            signedUrl: audioUrl,
+                            isResolvingUrl: audioUrlAsync.isLoading,
+                            playback: voicePlayback,
+                            isMine: isMine,
                           ),
                           if (message.hasBody) const SizedBox(height: 8),
                         ],
@@ -887,9 +1083,18 @@ class _ChatComposerBar extends StatelessWidget {
     required this.replyAuthorLabel,
     required this.pendingPhotoBytes,
     required this.sending,
+    required this.isRecording,
+    required this.startingRecord,
+    required this.recordElapsed,
     required this.onCancelReply,
     required this.onRemovePhoto,
     required this.onPickPhoto,
+    required this.onOpenDoodle,
+    required this.onStartRecording,
+    required this.onHoldStartRecording,
+    required this.onHoldEndRecording,
+    required this.onCancelRecording,
+    required this.onSendRecording,
     required this.onSend,
   });
 
@@ -900,9 +1105,18 @@ class _ChatComposerBar extends StatelessWidget {
   final String? replyAuthorLabel;
   final Uint8List? pendingPhotoBytes;
   final bool sending;
+  final bool isRecording;
+  final bool startingRecord;
+  final Duration recordElapsed;
   final VoidCallback onCancelReply;
   final VoidCallback onRemovePhoto;
   final VoidCallback onPickPhoto;
+  final VoidCallback onOpenDoodle;
+  final VoidCallback onStartRecording;
+  final VoidCallback onHoldStartRecording;
+  final VoidCallback onHoldEndRecording;
+  final VoidCallback onCancelRecording;
+  final VoidCallback onSendRecording;
   final VoidCallback onSend;
 
   @override
@@ -1001,55 +1215,179 @@ class _ChatComposerBar extends StatelessWidget {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: 'Attach photo',
-                  onPressed: sending ? null : onPickPhoto,
-                  icon: Icon(
-                    Icons.add_photo_alternate_rounded,
-                    color: palette.emphasis,
-                  ),
-                ),
-                Expanded(
-                  child: TextField(
-                    readOnly: sending,
-                    controller: controller,
-                    focusNode: focusNode,
-                    maxLines: 4,
-                    minLines: 1,
-                    maxLength: CoupleMessage.maxBodyLength,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: 'Message $partnerName…',
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                final showMic =
+                    !isRecording &&
+                    value.text.trim().isEmpty &&
+                    pendingPhotoBytes == null;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (isRecording) ...[
+                      IconButton(
+                        tooltip: 'Cancel voice note',
+                        onPressed: sending ? null : onCancelRecording,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Container(
+                          height: 48,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: palette.surfaceSoft,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: palette.primary.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: palette.primaryDeep,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Recording voice note…',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: text.labelLarge?.copyWith(
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${ChatVoiceLogic.formatDuration(recordElapsed)} / 1:00',
+                                style: text.labelMedium?.copyWith(
+                                  color: palette.emphasis,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ] else ...[
+                      IconButton(
+                        tooltip: 'Attach photo',
+                        onPressed: sending ? null : onPickPhoto,
+                        icon: Icon(
+                          Icons.add_photo_alternate_rounded,
+                          color: palette.emphasis,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Draw a doodle',
+                        onPressed: sending ? null : onOpenDoodle,
+                        icon: Icon(
+                          Icons.brush_rounded,
+                          color: palette.emphasis,
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          readOnly: sending,
+                          controller: controller,
+                          focusNode: focusNode,
+                          maxLines: 4,
+                          minLines: 1,
+                          maxLength: CoupleMessage.maxBodyLength,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            counterText: '',
+                            hintText: 'Message $partnerName…',
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onLongPressStart: showMic && !sending && !startingRecord
+                          ? (_) => onHoldStartRecording()
+                          : null,
+                      onLongPressEnd: (_) => onHoldEndRecording(),
+                      child: CozyPressScale(
+                        enabled: !sending && !startingRecord,
+                        child: isRecording
+                            ? FilledButton(
+                                key: const ValueKey('voice-send-button'),
+                                onPressed: sending ? null : onSendRecording,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                ),
+                                child: const Icon(Icons.send_rounded, size: 20),
+                              )
+                            : showMic
+                            ? Tooltip(
+                                message: 'Tap or hold to record voice note',
+                                child: FilledButton(
+                                  key: const ValueKey('voice-mic-button'),
+                                  onPressed: sending || startingRecord
+                                      ? null
+                                      : onStartRecording,
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                    ),
+                                  ),
+                                  child: startingRecord || sending
+                                      ? const SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: Icon(
+                                            Icons.more_horiz_rounded,
+                                            size: 18,
+                                          ),
+                                        )
+                                      : const Icon(Icons.mic_rounded, size: 21),
+                                ),
+                              )
+                            : FilledButton(
+                                onPressed: sending ? null : onSend,
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                  ),
+                                ),
+                                child: sending
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: Icon(
+                                          Icons.more_horiz_rounded,
+                                          size: 18,
+                                        ),
+                                      )
+                                    : const Icon(Icons.send_rounded, size: 20),
+                              ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                CozyPressScale(
-                  enabled: !sending,
-                  child: FilledButton(
-                    onPressed: sending ? null : onSend,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                    ),
-                    child: sending
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: Icon(Icons.more_horiz_rounded, size: 18),
-                          )
-                        : const Icon(Icons.send_rounded, size: 20),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -1138,15 +1476,15 @@ class _SharedPostChatCard extends ConsumerWidget {
             ),
             if (thumbUrl != null) ...[
               const SizedBox(height: 8),
-              ClipRRect(
+              DearlyCachedImage(
+                imageUrl: thumbUrl,
+                storagePath: post?.photoPath,
+                height: 110,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                memCacheWidth: DearlyCachedImage.thumbnailMemCacheWidth,
                 borderRadius: BorderRadius.circular(10),
-                child: Image.network(
-                  thumbUrl,
-                  height: 110,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                ),
+                errorWidget: const SizedBox.shrink(),
               ),
             ],
             const SizedBox(height: 6),

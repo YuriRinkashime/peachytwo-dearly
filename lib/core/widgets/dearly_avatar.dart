@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/onboarding/domain/couple_models.dart';
+import '../storage/dearly_cached_image.dart';
 import '../storage/dearly_media_service.dart';
 import '../theme/dearly_theme.dart';
 
@@ -31,15 +32,7 @@ class DearlyAvatar extends ConsumerWidget {
         : const AsyncData<String?>(null);
     final signedUrl = signedUrlAsync.asData?.value;
 
-    final emojiFallback = Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: preset.tint,
-        shape: BoxShape.circle,
-        border: Border.all(color: palette.cardBorder, width: borderWidth),
-      ),
-      alignment: Alignment.center,
+    final emojiContent = Center(
       child: Text(
         preset.emoji,
         textScaler: TextScaler.noScaling,
@@ -48,7 +41,17 @@ class DearlyAvatar extends ConsumerWidget {
     );
 
     if (!isCustom || signedUrl == null || signedUrl.isEmpty) {
-      return emojiFallback;
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: preset.tint,
+          shape: BoxShape.circle,
+          border: Border.all(color: palette.cardBorder, width: borderWidth),
+        ),
+        alignment: Alignment.center,
+        child: emojiContent,
+      );
     }
 
     return Container(
@@ -60,18 +63,15 @@ class DearlyAvatar extends ConsumerWidget {
         border: Border.all(color: palette.cardBorder, width: borderWidth),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Image.network(
-        signedUrl,
-        fit: BoxFit.cover,
+      child: DearlyCachedImage(
+        imageUrl: signedUrl,
+        storagePath: avatarUrl,
         width: size,
         height: size,
-        errorBuilder: (_, _, _) => Center(
-          child: Text(
-            preset.emoji,
-            textScaler: TextScaler.noScaling,
-            style: TextStyle(fontSize: size * 0.5, height: 1.15),
-          ),
-        ),
+        fit: BoxFit.cover,
+        memCacheWidth: DearlyCachedImage.avatarMemCacheWidth,
+        placeholder: emojiContent,
+        errorWidget: emojiContent,
       ),
     );
   }

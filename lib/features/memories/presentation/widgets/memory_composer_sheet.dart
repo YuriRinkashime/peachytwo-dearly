@@ -44,6 +44,7 @@ class MemoryComposerSheet extends ConsumerStatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => MemoryComposerSheet(
         onSubmit: onSubmit,

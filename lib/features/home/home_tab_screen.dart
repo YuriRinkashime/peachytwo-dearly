@@ -14,6 +14,8 @@ import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/cozy_motion.dart';
 import '../chat/presentation/chat_providers.dart';
 import '../chat/presentation/chat_screen.dart';
+import '../doodle/presentation/doodle_providers.dart';
+import '../doodle/presentation/widgets/latest_doodle_home_card.dart';
 import '../memories/community_screen.dart';
 import '../monthsary/presentation/monthsary_hub_screen.dart';
 import '../monthsary/presentation/widgets/monthsary_home_card.dart';
@@ -35,7 +37,9 @@ import 'presentation/widgets/moments_inbox_sheet.dart';
 import 'presentation/widgets/shared_list_section.dart';
 
 class HomeTabScreen extends ConsumerStatefulWidget {
-  const HomeTabScreen({super.key});
+  const HomeTabScreen({super.key, this.openPartnerNote = false});
+
+  final bool openPartnerNote;
 
   @override
   ConsumerState<HomeTabScreen> createState() => _HomeTabScreenState();
@@ -44,13 +48,90 @@ class HomeTabScreen extends ConsumerStatefulWidget {
 class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
   bool _sendingBoop = false;
   bool _promptedNotificationsThisMount = false;
+  bool _handledOpenPartnerNote = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_maybePromptNotificationsOnce());
+      _maybeOpenPartnerNoteSheet();
     });
+  }
+
+  @override
+  void didUpdateWidget(HomeTabScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.openPartnerNote && !oldWidget.openPartnerNote) {
+      _handledOpenPartnerNote = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _maybeOpenPartnerNoteSheet();
+      });
+    } else if (!widget.openPartnerNote) {
+      _handledOpenPartnerNote = false;
+    }
+  }
+
+  void _maybeOpenPartnerNoteSheet() {
+    if (!mounted || !widget.openPartnerNote || _handledOpenPartnerNote) return;
+    _handledOpenPartnerNote = true;
+    final session = ref.read(coupleSessionProvider).asData?.value;
+    final statuses =
+        ref.read(coupleStatusesProvider).asData?.value ??
+        const <PartnerStatus>[];
+    final me = session?.profile;
+    final partner = session?.partnerProfile;
+    final couple = session?.couple;
+    final myUserId = me?.id;
+    final partnerUserId =
+        partner?.id ??
+        (myUserId != null ? couple?.partnerIdFor(myUserId) : null);
+    final partnerName = (partner?.nickname?.isNotEmpty ?? false)
+        ? partner!.nickname!
+        : 'Your Partner';
+    final partnerAvatar = AvatarPreset.fromStorageValue(partner?.avatarUrl);
+
+    PartnerStatus? partnerStatus;
+    for (final status in statuses) {
+      if (partnerUserId != null && status.userId == partnerUserId) {
+        partnerStatus = status;
+        break;
+      } else if (partnerStatus == null && status.userId != myUserId) {
+        partnerStatus = status;
+      }
+    }
+
+    unawaited(
+      MoodStatusSection.showPartnerNoteSheet(
+        context,
+        partnerName: partnerName,
+        partnerAvatar: partnerAvatar,
+        partnerAvatarUrl: partner?.avatarUrl,
+        partnerBio: partner?.bio,
+        partnerStatus: partnerStatus,
+        onReact: (status, emoji) => ref
+            .read(coupleStatusesProvider.notifier)
+            .reactToPartnerStatus(targetStatus: status, emoji: emoji),
+        onReplyInChat: (replyText, quotedNote) async {
+          final messenger = ScaffoldMessenger.of(context);
+          await ref
+              .read(coupleMessagesProvider.notifier)
+              .sendMessage(body: replyText, quotedNoteText: quotedNote);
+          if (!mounted) return;
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text('Sent reply to $partnerName 💌'),
+                action: SnackBarAction(
+                  label: 'Open Chat',
+                  onPressed: _openChat,
+                ),
+              ),
+            );
+        },
+      ),
+    );
   }
 
   Future<void> _maybePromptNotificationsOnce() async {
@@ -258,6 +339,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
       ref.read(pendingUnlinkProvider.notifier).refresh(),
       ref.read(coupleMessagesProvider.notifier).refresh(),
       ref.read(couplePetProvider.notifier).refresh(),
+      ref.read(coupleDoodlesProvider.notifier).refresh(),
     ]);
   }
 
@@ -284,6 +366,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     final unreadCount = ref.watch(unreadNotificationCountProvider);
     final unreadChatCount = ref.watch(unreadChatCountProvider);
     final couplePet = ref.watch(couplePetProvider).asData?.value;
+    final latestDoodle = ref.watch(latestHomeDoodleProvider);
     final boopCooldownSeconds = ref.watch(boopCooldownProvider);
     final pendingUnlink = ref.watch(pendingUnlinkProvider).asData?.value;
     final statuses =
@@ -338,7 +421,12 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
           onRefresh: _refreshAll,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 112),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              context.bottomNavClearance,
+            ),
             children: [
               if (pendingUnlink != null && pendingUnlink.isPending) ...[
                 _PendingUnlinkBanner(
@@ -500,9 +588,16 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   partnerBio: partner?.bio,
                   myStatus: myStatus,
                   partnerStatus: partnerStatus,
-                  onUpdateMyStatus: (mood, note) => ref
+                  onSaveStatusDraft: (draft) => ref
                       .read(coupleStatusesProvider.notifier)
-                      .setMyStatus(mood: mood, statusNote: note),
+                      .setMyStatus(
+                        mood: draft.mood,
+                        statusNote: draft.statusNote,
+                        statusExpiresAt: draft.statusExpiresAt,
+                        nowPlayingType: draft.nowPlayingType,
+                        nowPlayingTitle: draft.nowPlayingTitle,
+                        nowPlayingUrl: draft.nowPlayingUrl,
+                      ),
                   onReactToPartnerStatus: (status, emoji) => ref
                       .read(coupleStatusesProvider.notifier)
                       .reactToPartnerStatus(targetStatus: status, emoji: emoji),
@@ -604,6 +699,16 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   ),
                 ),
               ],
+              const SizedBox(height: 16),
+              CozyEntrance(
+                delayMs: 100,
+                child: LatestDoodleHomeCard(
+                  doodle: latestDoodle,
+                  myUserId: myUserId,
+                  myName: myName,
+                  partnerName: partnerName,
+                ),
+              ),
               const SizedBox(height: 16),
               CozyEntrance(
                 delayMs: 120,

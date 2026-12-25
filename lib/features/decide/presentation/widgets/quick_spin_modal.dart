@@ -59,6 +59,7 @@ class QuickSpinWheelModal extends StatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) =>
           QuickSpinWheelModal(initialOptions: initialOptions, random: random),
@@ -322,18 +323,20 @@ class _QuickSpinWheelModalState extends State<QuickSpinWheelModal>
                               SizedBox(
                                 width: 204,
                                 height: 204,
-                                child: AnimatedBuilder(
-                                  animation: _animController,
-                                  builder: (_, child) => Transform.rotate(
-                                    angle: _angleAnim?.value ?? _currentAngle,
-                                    child: child,
-                                  ),
-                                  child: RepaintBoundary(
-                                    child: CustomPaint(
-                                      size: const Size.square(204),
-                                      painter: _QuickWheelPainter(
-                                        options: displaySlices,
-                                        palette: palette,
+                                child: RepaintBoundary(
+                                  child: AnimatedBuilder(
+                                    animation: _animController,
+                                    builder: (_, child) => Transform.rotate(
+                                      angle: _angleAnim?.value ?? _currentAngle,
+                                      child: child,
+                                    ),
+                                    child: RepaintBoundary(
+                                      child: CustomPaint(
+                                        size: const Size.square(204),
+                                        painter: _QuickWheelPainter(
+                                          options: displaySlices,
+                                          palette: palette,
+                                        ),
                                       ),
                                     ),
                                   ),

@@ -707,6 +707,7 @@ class _CustomLikelyPromptSheet extends StatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => const _CustomLikelyPromptSheet(),
     );

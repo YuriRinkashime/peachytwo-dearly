@@ -25,6 +25,7 @@ class TiebreakerWheelModal extends StatefulWidget {
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) =>
           TiebreakerWheelModal(activeMatches: activeMatches, random: random),
@@ -184,131 +185,146 @@ class _TiebreakerWheelModalState extends State<TiebreakerWheelModal>
     final entries = _wheelEntries;
     final isSampled = widget.activeMatches.length > entries.length;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Tiebreaker Wheel',
-              textAlign: TextAlign.center,
-              style: text.headlineSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isSampled
-                  ? 'Sampled ${entries.length} of ${widget.activeMatches.length} active matches — let fate pick!'
-                  : 'Can’t decide between your ${entries.length} matches? Let fate pick!',
-              textAlign: TextAlign.center,
-              style: text.bodySmall,
-            ),
-            const SizedBox(height: 20),
-            Center(
-              child: SizedBox(
-                width: 256,
-                height: 274,
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [
-                    // GPU-composited rotating wheel inside RepaintBoundary.
-                    SizedBox(
-                      width: 248,
-                      height: 248,
-                      child: AnimatedBuilder(
-                        animation: _controller,
-                        builder: (context, child) {
-                          final angle = _angleAnimation?.value ?? _currentAngle;
-                          return Transform.rotate(angle: angle, child: child);
-                        },
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Tiebreaker Wheel',
+                textAlign: TextAlign.center,
+                style: text.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isSampled
+                    ? 'Sampled ${entries.length} of ${widget.activeMatches.length} active matches — let fate pick!'
+                    : 'Can’t decide between your ${entries.length} matches? Let fate pick!',
+                textAlign: TextAlign.center,
+                style: text.bodySmall,
+              ),
+              const SizedBox(height: 20),
+              Center(
+                child: SizedBox(
+                  width: 256,
+                  height: 274,
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      // GPU-composited rotating wheel inside RepaintBoundary.
+                      SizedBox(
+                        width: 248,
+                        height: 248,
+                        child: RepaintBoundary(
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, child) {
+                              final angle =
+                                  _angleAnimation?.value ?? _currentAngle;
+                              return Transform.rotate(
+                                angle: angle,
+                                child: child,
+                              );
+                            },
+                            child: RepaintBoundary(
+                              child: CustomPaint(
+                                painter: _PastelWheelPainter(
+                                  entries: entries,
+                                  palette: palette,
+                                ),
+                                size: const Size.square(248),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Center hub badge
+                      Positioned(
+                        bottom: 95,
+                        child: Container(
+                          width: 58,
+                          height: 58,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: palette.cardSurface,
+                            border: Border.all(
+                              color: palette.primary,
+                              width: 2.6,
+                            ),
+                          ),
+                          child: Text(
+                            _winner != null && !_spinning
+                                ? _winner!.card.emoji
+                                : '✨',
+                            style: const TextStyle(fontSize: 24),
+                          ),
+                        ),
+                      ),
+                      // Top 12-o'clock pastel pointer pin
+                      Positioned(
+                        top: 0,
                         child: RepaintBoundary(
                           child: CustomPaint(
-                            painter: _PastelWheelPainter(
-                              entries: entries,
-                              palette: palette,
+                            size: const Size(26, 24),
+                            painter: _WheelPointerPainter(
+                              fillColor: palette.primaryDeep,
+                              strokeColor: palette.cardSurface,
                             ),
-                            size: const Size.square(248),
                           ),
                         ),
                       ),
-                    ),
-                    // Center hub badge
-                    Positioned(
-                      bottom: 95,
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: palette.cardSurface,
-                          border: Border.all(
-                            color: palette.primary,
-                            width: 2.6,
-                          ),
-                        ),
-                        child: Text(
-                          _winner != null && !_spinning
-                              ? _winner!.card.emoji
-                              : '✨',
-                          style: const TextStyle(fontSize: 24),
-                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              if (_winner != null && !_spinning) ...[
+                _WinnerRevealCard(
+                  key: ValueKey('winner-${_winner!.id}-$_revealGeneration'),
+                  entry: _winner!,
+                  reduceMotion: reduceMotion,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _spin,
+                        child: const Text('Spin Again'),
                       ),
                     ),
-                    // Top 12-o'clock pastel pointer pin
-                    Positioned(
-                      top: 0,
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          size: const Size(26, 24),
-                          painter: _WheelPointerPainter(
-                            fillColor: palette.primaryDeep,
-                            strokeColor: palette.cardSurface,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () {
+                          context.selectionFeedback();
+                          Navigator.of(context).pop(_winner);
+                        },
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 14,
                           ),
                         ),
+                        child: const Text('Pick This One!'),
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (_winner != null && !_spinning) ...[
-              _WinnerRevealCard(
-                key: ValueKey('winner-${_winner!.id}-$_revealGeneration'),
-                entry: _winner!,
-                reduceMotion: reduceMotion,
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _spin,
-                      child: const Text('Spin Again'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () {
-                        context.selectionFeedback();
-                        Navigator.of(context).pop(_winner);
-                      },
-                      child: const Text('Pick This One!'),
-                    ),
-                  ),
-                ],
-              ),
-            ] else ...[
-              FilledButton.icon(
-                onPressed: _spinning ? null : _spin,
-                icon: const Icon(Icons.casino_rounded, size: 20),
-                label: Text(_spinning ? 'Spinning…' : 'Spin the Wheel'),
-              ),
+              ] else ...[
+                FilledButton.icon(
+                  onPressed: _spinning ? null : _spin,
+                  icon: const Icon(Icons.casino_rounded, size: 20),
+                  label: Text(_spinning ? 'Spinning…' : 'Spin the Wheel'),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -413,19 +429,21 @@ class _WinnerRevealCard extends StatelessWidget {
 
     if (reduceMotion) return content;
 
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.0, end: 1.0),
-      duration: const Duration(milliseconds: 340),
-      curve: context.motionCurve,
-      child: content,
-      builder: (context, value, child) {
-        final scale = 0.86 + (0.14 * value);
-        final opacity = value.clamp(0.0, 1.0);
-        return Opacity(
-          opacity: opacity,
-          child: Transform.scale(scale: scale, child: child),
-        );
-      },
+    return RepaintBoundary(
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 340),
+        curve: context.motionCurve,
+        child: content,
+        builder: (context, value, child) {
+          final scale = 0.86 + (0.14 * value);
+          final opacity = value.clamp(0.0, 1.0);
+          return Opacity(
+            opacity: opacity,
+            child: Transform.scale(scale: scale, child: child),
+          );
+        },
+      ),
     );
   }
 }
@@ -496,6 +514,7 @@ class _PastelWheelPainter extends CustomPainter {
         canvas,
         emojiOffset - Offset(textPainter.width / 2, textPainter.height / 2),
       );
+      textPainter.dispose();
     }
 
     // Outer pastel rim

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_mood_label">Us Right Now</string>
+    <string name="widget_mood_description">See your partner’s live mood, status note, and next countdown at a glance.</string>
+    <string name="widget_note_label">Sticky Love Note</string>
+    <string name="widget_note_description">Keep your latest pastel sticky love note pinned on your home screen.</string>
+    <string name="widget_pet_label">Couple Pet</string>
+    <string name="widget_pet_description">Check on your shared couple pet’s mood, hunger, and care streak.</string>
+</resources>

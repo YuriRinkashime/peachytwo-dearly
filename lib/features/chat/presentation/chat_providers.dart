@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,7 +32,15 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
       unawaited(repo.unsubscribeChannel(channel));
     });
 
-    return repo.fetchMessages(coupleId);
+    final messages = await repo.fetchMessages(coupleId);
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (media != null) {
+      await media.prefetchSignedUrls([
+        for (final m in messages) m.photoPath,
+        for (final m in messages) m.audioPath,
+      ]);
+    }
+    return messages;
   }
 
   void _handleRealtime(PostgresChangePayload payload) {
@@ -55,7 +64,17 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
     final coupleId = ref.read(activeCoupleIdProvider);
     final repo = ref.read(chatRepositoryProvider);
     if (coupleId == null || repo == null) return;
-    state = await AsyncValue.guard(() => repo.fetchMessages(coupleId));
+    state = await AsyncValue.guard(() async {
+      final messages = await repo.fetchMessages(coupleId);
+      final media = ref.read(dearlyMediaServiceProvider);
+      if (media != null) {
+        await media.prefetchSignedUrls([
+          for (final m in messages) m.photoPath,
+          for (final m in messages) m.audioPath,
+        ]);
+      }
+      return messages;
+    });
   }
 
   Future<CoupleMessage> sendMessage({
@@ -101,6 +120,42 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
       if (uploadedPath != null && media != null) {
         unawaited(media.deleteObject(uploadedPath).catchError((_) {}));
       }
+      rethrow;
+    }
+  }
+
+  Future<CoupleMessage> sendVoiceNote({
+    required Uint8List audioBytes,
+    required int durationMs,
+    String? replyToId,
+  }) async {
+    final coupleId = ref.read(activeCoupleIdProvider);
+    final userId = ref.read(chatCurrentUserIdProvider);
+    final repo = ref.read(chatRepositoryProvider);
+    final media = ref.read(dearlyMediaServiceProvider);
+    if (coupleId == null || userId == null || repo == null || media == null) {
+      throw StateError('Voice notes require a live connection and paired space.');
+    }
+
+    final uploadedPath = await media.uploadVoiceNote(
+      coupleId: coupleId,
+      bytes: audioBytes,
+    );
+
+    try {
+      final sent = await repo.sendMessage(
+        coupleId: coupleId,
+        senderId: userId,
+        body: '',
+        audioPath: uploadedPath,
+        audioDurationMs: ChatVoiceLogic.clampDurationMs(durationMs),
+        replyToId: replyToId,
+      );
+      final current = state.asData?.value ?? const <CoupleMessage>[];
+      state = AsyncData(_mergeAndSort(current, sent));
+      return sent;
+    } catch (_) {
+      unawaited(media.deleteObject(uploadedPath).catchError((_) {}));
       rethrow;
     }
   }
@@ -166,9 +221,14 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
     state = AsyncData(previous.where((m) => m.id != message.id).toList());
     try {
       await repo.deleteMessage(message.id);
-      if (message.photoPath != null) {
+      if (message.photoPath != null || message.audioPath != null) {
         final media = ref.read(dearlyMediaServiceProvider);
-        unawaited(media?.deleteObject(message.photoPath!).catchError((_) {}));
+        if (message.photoPath != null) {
+          unawaited(media?.deleteObject(message.photoPath!).catchError((_) {}));
+        }
+        if (message.audioPath != null) {
+          unawaited(media?.deleteObject(message.audioPath!).catchError((_) {}));
+        }
       }
     } catch (_) {
       state = AsyncData(previous);

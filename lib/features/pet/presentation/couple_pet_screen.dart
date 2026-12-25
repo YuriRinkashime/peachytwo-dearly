@@ -7,10 +7,12 @@ import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/pastel_card.dart';
+import '../../home/domain/dashboard_models.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../domain/pet_models.dart';
 import 'pet_providers.dart';
 import 'widgets/couple_pet_illustration.dart';
+import 'widgets/cozy_room.dart';
 
 class CouplePetScreen extends ConsumerStatefulWidget {
   const CouplePetScreen({super.key});
@@ -25,6 +27,9 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   bool _busy = false;
   (int, PetCareAction)? _reaction;
   Timer? _tickTimer;
+  Timer? _bubbleTimer;
+  String? _speechBubble;
+  int _tapCount = 0;
 
   @override
   void initState() {
@@ -37,6 +42,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   @override
   void dispose() {
     _tickTimer?.cancel();
+    _bubbleTimer?.cancel();
     _nameController.dispose();
     super.dispose();
   }
@@ -51,6 +57,33 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
             ? AnimationStyle.noAnimation
             : null,
       );
+  }
+
+  void _handleTapToPet(
+    CouplePet pet, {
+    required String? myUserId,
+    required String partnerName,
+  }) {
+    ref.read(devicePreferencesProvider.notifier).hapticLight();
+    final line = CouplePetMath.tapSpeechBubble(
+      pet,
+      myUserId: myUserId,
+      partnerName: partnerName,
+      tapIndex: _tapCount,
+    );
+    _tapCount++;
+    _react(PetCareAction.cuddle, line);
+  }
+
+  void _react(PetCareAction action, String line) {
+    _bubbleTimer?.cancel();
+    setState(() {
+      _speechBubble = line;
+      _reaction = ((_reaction?.$1 ?? 0) + 1, action);
+    });
+    _bubbleTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _speechBubble = null);
+    });
   }
 
   Future<void> _adopt() async {
@@ -143,7 +176,12 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
         return;
       }
       ref.read(devicePreferencesProvider.notifier).hapticLight();
-      _reaction = ((_reaction?.$1 ?? 0) + 1, action);
+      _react(action, switch (action) {
+        PetCareAction.feed => 'Yummy Peach Treat! 🍑✨',
+        PetCareAction.cuddle => 'Warmest hugs ever! 💕',
+        PetCareAction.play => 'Wheee! Let’s play again soon! 🧶',
+        PetCareAction.tuckIn => 'Sweet dreams… Zzz 🌙',
+      });
       if (result.evolved) {
         _showSnack(
           '✨ ${pet.name} evolved into a ${result.pet?.stage.label ?? 'new stage'}! (+${result.xpGained} XP)',
@@ -174,9 +212,254 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     }
   }
 
+  Future<void> _openDecorShop(CouplePet pet) async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: context.sheetMotion,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => _PetDecorShopSheet(
+        onPurchaseOrEquip: (kind, itemId) async {
+          final result = await ref
+              .read(couplePetProvider.notifier)
+              .purchaseOrEquipDecor(kind: kind, itemId: itemId);
+          if (!mounted) return result;
+          if (!result.ok && result.reason == 'insufficient_treats') {
+            _showSnack('Need ${result.price} Peach Treats for that decor 🍑');
+          } else if (result.purchased) {
+            _showSnack('Unlocked & decorated your cozy room! ✨');
+          }
+          return result;
+        },
+      ),
+    );
+  }
+
+  Future<void> _startAdventure(PetAdventureDestination destination) async {
+    if (_busy) return;
+    ref.read(devicePreferencesProvider.notifier).hapticLight();
+    setState(() => _busy = true);
+    try {
+      final result = await ref
+          .read(couplePetProvider.notifier)
+          .startAdventure(destination);
+      if (!mounted) return;
+      if (result.ok) {
+        _showSnack(
+          'Off to ${destination.label} ${destination.emoji}! Returning in 2 hours.',
+        );
+      } else {
+        _showSnack('Your pet is already out on an adventure!');
+      }
+    } catch (_) {
+      _showSnack('Couldn’t start adventure right now. Try again!');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _claimAdventure(CouplePet pet) async {
+    if (_busy) return;
+    ref.read(devicePreferencesProvider.notifier).hapticLight();
+    setState(() => _busy = true);
+    try {
+      final result = await ref
+          .read(couplePetProvider.notifier)
+          .claimAdventure();
+      if (!mounted) return;
+      if (!result.ok) {
+        if (result.reason == 'in_progress') {
+          _showSnack(
+            'Still exploring — returns in ${CouplePetMath.formatCooldown(result.remainingSeconds)}!',
+          );
+        } else {
+          _showSnack('No finished adventure to claim yet.');
+        }
+        return;
+      }
+      await _showPostcardSheet(petName: pet.name, result: result);
+    } catch (_) {
+      _showSnack('Couldn’t claim postcard right now. Try again!');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showPostcardSheet({
+    required String petName,
+    required PetAdventureClaimResult result,
+  }) async {
+    final sticker = result.stickerId != null
+        ? PetCollectibleSticker.lookup(result.stickerId!)
+        : null;
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: context.sheetMotion,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (context) {
+        final palette = context.dearlyPalette;
+        final text = Theme.of(context).textTheme;
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Adventure Postcard 📮',
+                  style: text.headlineSmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                CozyEntrance(
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceSoft,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: palette.primary, width: 1.4),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'AIR MAIL',
+                                    style: text.labelSmall?.copyWith(
+                                      letterSpacing: 2,
+                                      color: palette.emphasis,
+                                    ),
+                                  ),
+                                  Text(
+                                    'From $petName',
+                                    style: text.titleMedium,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  for (int i = 0; i < 3; i++)
+                                    Container(
+                                      width: 94 - i * 12.0,
+                                      height: 1,
+                                      margin: const EdgeInsets.only(bottom: 3),
+                                      color: palette.primary,
+                                    ),
+                                ],
+                              ),
+                            ),
+                            Transform.rotate(
+                              angle: .11,
+                              child: CustomPaint(
+                                foregroundPainter: _StampEdge(
+                                  palette.primaryDeep,
+                                ),
+                                child: Container(
+                                  width: 62,
+                                  height: 70,
+                                  color: palette.cardSurface,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    sticker?.emoji ?? '💌',
+                                    style: const TextStyle(fontSize: 30),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          result.postcardNote ??
+                              '$petName returned with sweet memories!',
+                          style: text.bodyMedium?.copyWith(
+                            color: palette.textPrimary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 14),
+                        if (sticker != null) ...[
+                          Transform.rotate(
+                            angle: -.045,
+                            child: DecoratedBox(
+                              decoration: ShapeDecoration(
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: palette.cardSurface,
+                                    width: 3,
+                                  ),
+                                ),
+                                color: palette.accentGlow,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: 10,
+                                ),
+                                child: Text(
+                                  '${sticker.emoji} ${sticker.title}',
+                                  style: text.titleSmall,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            result.isNewSticker
+                                ? 'NEW STICKER UNLOCKED ✨'
+                                : 'KEEPSAKE POSTCARD 💕',
+                            style: text.labelSmall?.copyWith(
+                              color: palette.emphasis,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            _PetBadge(
+                              label: '+${result.treatsAwarded} 🍑 Treats',
+                              highlighted: true,
+                            ),
+                            _PetBadge(
+                              label: '+${result.xpGained} XP',
+                              icon: Icons.auto_awesome_rounded,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Collect & Save to Diary'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final petAsync = ref.watch(couplePetProvider);
+    final diary =
+        ref.watch(petDiaryProvider).asData?.value ?? const <PetDiaryEntry>[];
     final session = ref.watch(coupleSessionProvider).asData?.value;
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
@@ -193,12 +476,18 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
       appBar: AppBar(
         title: Text(pet?.name ?? 'Couple Pet'),
         actions: [
-          if (pet != null)
+          if (pet != null) ...[
+            IconButton(
+              tooltip: 'Cozy Room Shop',
+              onPressed: () => _openDecorShop(pet),
+              icon: const Icon(Icons.storefront_rounded),
+            ),
             IconButton(
               tooltip: 'Rename pet',
               onPressed: () => _renamePet(pet),
               icon: const Icon(Icons.edit_rounded),
             ),
+          ],
         ],
       ),
       body: DearlyBackground(
@@ -215,25 +504,31 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
               : RefreshIndicator(
                   color: palette.primaryDeep,
                   backgroundColor: palette.cardSurface,
-                  onRefresh: () =>
-                      ref.read(couplePetProvider.notifier).refresh(),
-                  child: ListView(
+                  onRefresh: () => Future.wait([
+                    ref.read(couplePetProvider.notifier).refresh(),
+                    ref.read(petDiaryProvider.notifier).refresh(),
+                  ]),
+                  child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-                    children: [
-                      if (pet == null)
-                        _buildAdoptionView(context, palette, text)
-                      else
-                        ..._buildHabitatView(
-                          context,
-                          pet: pet,
-                          myUserId: me?.id,
-                          myName: myName,
-                          partnerName: partnerName,
-                          palette: palette,
-                          text: text,
-                        ),
-                    ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (pet == null)
+                          _buildAdoptionView(context, palette, text)
+                        else
+                          ..._buildHabitatView(
+                            context,
+                            pet: pet,
+                            diary: diary,
+                            myUserId: me?.id,
+                            myName: myName,
+                            partnerName: partnerName,
+                            palette: palette,
+                            text: text,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
         ),
@@ -267,7 +562,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              'Pick a companion to hatch together. Feed, cuddle, play, and tuck them in — they never die, just get sleepy when missed!',
+              'Pick a companion to hatch together. Feed, cuddle, play, decorate their room, and send them on 2-hour adventures!',
               style: text.bodyMedium,
               textAlign: TextAlign.center,
             ),
@@ -359,6 +654,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   List<Widget> _buildHabitatView(
     BuildContext context, {
     required CouplePet pet,
+    required List<PetDiaryEntry> diary,
     required String? myUserId,
     required String myName,
     required String partnerName,
@@ -375,46 +671,98 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
       myName: myName,
       partnerName: partnerName,
     );
+    final backdrop = pet.roomBackdrop;
+    final placedProps = {
+      for (final propId in pet.roomProps) ?PetRoomProp.tryFromDbValue(propId),
+    };
 
     return [
+      // 1. Cozy Room Stage + Interactive Tap-to-Pet
       CozyEntrance(
         child: PastelCard(
-          padding: const EdgeInsets.all(22),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
+                spacing: 8,
                 runSpacing: 6,
                 children: [
                   _PetBadge(
                     label: pet.stage.label,
                     icon: Icons.auto_awesome_rounded,
                   ),
+                  if (pet.careStreak > 0)
+                    _PetBadge(label: '🔥 ${pet.careStreak}d streak'),
                   _PetBadge(
                     label: '🍑 ${pet.treats} Treats',
                     highlighted: true,
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Center(
-                child: Container(
-                  width: 170,
-                  height: 170,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: palette.surfaceSoft.withValues(alpha: 0.72),
-                    border: Border.all(color: palette.cardBorder, width: 1.4),
-                  ),
-                  alignment: Alignment.center,
-                  child: CouplePetIllustration(
-                    species: pet.species,
-                    stage: pet.stage,
-                    accessory: pet.accessory,
-                    sleepy: stats.isSleepy,
-                    size: 146,
-                    reaction: _reaction,
+              const SizedBox(height: 14),
+              // Interactive Cozy Room Canvas
+              GestureDetector(
+                onTap: () => _handleTapToPet(
+                  pet,
+                  myUserId: myUserId,
+                  partnerName: partnerName,
+                ),
+                behavior: HitTestBehavior.opaque,
+                child: Semantics(
+                  button: true,
+                  label: backdrop.label,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CozyRoom(
+                        backdrop: backdrop,
+                        props: placedProps,
+                        child: CouplePetIllustration(
+                          species: pet.species,
+                          stage: pet.stage,
+                          accessory: pet.accessory,
+                          sleepy: stats.isSleepy,
+                          size: 136,
+                          reaction: _reaction,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      RepaintBoundary(
+                        child: AnimatedSwitcher(
+                          duration: context.switchDuration,
+                          child: Semantics(
+                            liveRegion: true,
+                            key: ValueKey(_speechBubble),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.surfaceSoft,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(22),
+                                ).copyWith(topLeft: const Radius.circular(6)),
+                                border: Border.all(
+                                  color: _speechBubble == null
+                                      ? palette.cardBorder
+                                      : palette.primary,
+                                ),
+                              ),
+                              child: Text(
+                                _speechBubble ?? 'Tap ${pet.name} to say hi 💕',
+                                textAlign: TextAlign.center,
+                                style: text.labelLarge?.copyWith(
+                                  color: palette.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -459,13 +807,33 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                     ),
                 ],
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _openDecorShop(pet),
+                icon: const Icon(Icons.storefront_rounded, size: 18),
+                label: const Text('Cozy Room & Decor Shop'),
+              ),
             ],
           ),
         ),
       ),
       const SizedBox(height: 16),
+
+      // 2. 2-Hour Adventures Card
       CozyEntrance(
-        delayMs: 70,
+        delayMs: 50,
+        child: _PetAdventureCard(
+          pet: pet,
+          busy: _busy,
+          onStart: _startAdventure,
+          onClaim: () => _claimAdventure(pet),
+        ),
+      ),
+      const SizedBox(height: 16),
+
+      // 3. Stats & Growth XP
+      CozyEntrance(
+        delayMs: 90,
         child: PastelCard(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -474,7 +842,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
               Text('Care Together', style: text.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'Earn Peach Treats from Daily Questions, Love Notes and Monthsary tasks, up to the daily limit.',
+                'Earn Peach Treats from Daily Questions, Love Notes, Monthsary tasks, and 2-Hour Adventures.',
                 style: text.bodySmall,
               ),
               const SizedBox(height: 14),
@@ -512,8 +880,10 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
         ),
       ),
       const SizedBox(height: 16),
+
+      // 4. Cozy Wardrobe
       CozyEntrance(
-        delayMs: 130,
+        delayMs: 120,
         child: PastelCard(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -543,7 +913,492 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
           ),
         ),
       ),
+      const SizedBox(height: 16),
+
+      // 5. Care Diary, Care Streak & Sticker Album
+      CozyEntrance(
+        delayMs: 150,
+        child: PastelCard(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Care Diary & Keepsakes', style: text.titleLarge),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${pet.collectedStickers.length}/${PetCollectibleSticker.catalog.length} adventure stickers collected',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _PetBadge(
+                    label: '🔥 ${pet.careStreak}d Streak',
+                    highlighted: pet.careStreak > 0,
+                  ),
+                ],
+              ),
+              if (pet.collectedStickers.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final id in pet.collectedStickers)
+                      Builder(
+                        builder: (context) {
+                          final sticker = PetCollectibleSticker.lookup(id);
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.surfaceSoft,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: palette.cardBorder),
+                            ),
+                            child: Text(
+                              '${sticker.emoji} ${sticker.title}',
+                              style: text.labelSmall?.copyWith(
+                                color: palette.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (diary.isEmpty)
+                Text(
+                  'Care actions, decor unlocks, and adventure postcards will be recorded here together 🐾',
+                  style: text.bodySmall,
+                )
+              else
+                for (var i = 0; i < diary.take(8).length; i++) ...[
+                  if (i > 0) Divider(height: 16, color: palette.cardBorder),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        diary[i].emoji,
+                        style: const TextStyle(fontSize: 18),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              diary[i].summary,
+                              style: text.bodyMedium?.copyWith(
+                                color: palette.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              formatRelativeTime(diary[i].createdAt),
+                              style: text.bodySmall?.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+            ],
+          ),
+        ),
+      ),
     ];
+  }
+}
+
+class _PetAdventureCard extends StatelessWidget {
+  const _PetAdventureCard({
+    required this.pet,
+    required this.busy,
+    required this.onStart,
+    required this.onClaim,
+  });
+
+  final CouplePet pet;
+  final bool busy;
+  final ValueChanged<PetAdventureDestination> onStart;
+  final VoidCallback onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final isActive = pet.isOnAdventure;
+    final ready = pet.isAdventureReady();
+    final remaining = pet.adventureRemaining();
+
+    return PastelCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('2-Hour Adventures', style: text.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Send ${pet.name} out to bring back +2 🍑 & collectible stickers!',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const Text('🎒', style: TextStyle(fontSize: 24)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (isActive) ...[
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: palette.surfaceSoft,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: ready ? palette.primaryDeep : palette.cardBorder,
+                  width: ready ? 1.5 : 1.1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        pet.adventureDestination!.emoji,
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              pet.adventureDestination!.label,
+                              style: text.titleMedium,
+                            ),
+                            Text(
+                              ready
+                                  ? '${pet.name} is back with a postcard!'
+                                  : CouplePetMath.formatAdventureRemaining(
+                                      remaining,
+                                    ),
+                              style: text.labelMedium?.copyWith(
+                                color: palette.emphasis,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  LinearProgressIndicator(
+                    value: ready
+                        ? 1.0
+                        : (1.0 -
+                                  (remaining.inSeconds /
+                                      PetAdventureDestination
+                                          .adventureDuration
+                                          .inSeconds))
+                              .clamp(0.05, 1.0),
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(10),
+                    backgroundColor: palette.cardSurface,
+                    color: palette.primaryDeep,
+                  ),
+                  if (ready) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: busy ? null : onClaim,
+                      icon: const Icon(Icons.mail_rounded, size: 18),
+                      label: const Text('Claim Postcard & +2 🍑'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ] else ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final dest in PetAdventureDestination.values)
+                  ActionChip(
+                    avatar: Text(
+                      dest.emoji,
+                      style: const TextStyle(fontSize: 15),
+                    ),
+                    label: Text(dest.label),
+                    backgroundColor: palette.surfaceSoft,
+                    side: BorderSide(color: palette.cardBorder),
+                    shape: const StadiumBorder(),
+                    onPressed: busy ? null : () => onStart(dest),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PetDecorShopSheet extends ConsumerStatefulWidget {
+  const _PetDecorShopSheet({required this.onPurchaseOrEquip});
+
+  final Future<PetDecorResult> Function(String kind, String itemId)
+  onPurchaseOrEquip;
+
+  @override
+  ConsumerState<_PetDecorShopSheet> createState() => _PetDecorShopSheetState();
+}
+
+class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
+  int _tab = 0; // 0 = Backdrops, 1 = Cozy Props
+  bool _busy = false;
+
+  Future<void> _tapItem(String kind, String itemId) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onPurchaseOrEquip(kind, itemId);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pet = ref.watch(couplePetProvider).asData?.value;
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+
+    if (pet == null) return const SizedBox.shrink();
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cozy Room & Decor Shop',
+                      style: text.titleLarge,
+                    ),
+                  ),
+                  _PetBadge(label: '🍑 ${pet.treats}', highlighted: true),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: const Center(child: Text('Backdrops')),
+                      selected: _tab == 0,
+                      onSelected: (_) => setState(() => _tab = 0),
+                      shape: const StadiumBorder(),
+                      selectedColor: palette.surfaceSoft,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      showCheckmark: false,
+                      label: const Center(child: Text('Placeable Props')),
+                      selected: _tab == 1,
+                      onSelected: (_) => setState(() => _tab = 1),
+                      shape: const StadiumBorder(),
+                      selectedColor: palette.surfaceSoft,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    if (_tab == 0)
+                      for (final bg in PetRoomBackdrop.values) ...[
+                        _DecorShopTile(
+                          emoji: bg.emoji,
+                          title: bg.label,
+                          owned: pet.ownsBackdrop(bg),
+                          equipped: pet.roomBackdrop == bg,
+                          price: bg.priceTreats,
+                          busy: _busy,
+                          backdrop: bg,
+                          onTap: () => _tapItem('backdrop', bg.dbValue),
+                        ),
+                        const SizedBox(height: 10),
+                      ]
+                    else
+                      for (final prop in PetRoomProp.values) ...[
+                        _DecorShopTile(
+                          emoji: prop.emoji,
+                          title: switch (prop) {
+                            PetRoomProp.moonLamp => 'Moon Lamp & Cat Tree',
+                            PetRoomProp.plushCushion =>
+                              'Bear Plushie & Cushion',
+                            _ => prop.label,
+                          },
+                          owned: pet.ownsProp(prop),
+                          equipped: pet.hasPropPlaced(prop),
+                          price: prop.priceTreats,
+                          busy: _busy,
+                          onTap: () => _tapItem('prop', prop.dbValue),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DecorShopTile extends StatelessWidget {
+  const _DecorShopTile({
+    required this.emoji,
+    required this.title,
+    required this.owned,
+    required this.equipped,
+    required this.price,
+    required this.busy,
+    this.backdrop,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final String title;
+  final bool owned;
+  final bool equipped;
+  final int price;
+  final bool busy;
+  final PetRoomBackdrop? backdrop;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final actionLabel = equipped
+        ? backdrop == null
+              ? 'Remove'
+              : 'Equipped'
+        : owned
+        ? 'Place'
+        : 'Unlock · $price 🍑';
+
+    return Material(
+      color: equipped ? palette.surfaceSoft : palette.background,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: busy ? null : onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: equipped ? palette.primaryDeep : palette.cardBorder,
+              width: equipped ? 1.6 : 1.1,
+            ),
+          ),
+          child: Row(
+            children: [
+              if (backdrop case final room?)
+                RoomPreview(backdrop: room)
+              else
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: palette.cardSurface,
+                    border: Border.all(color: palette.cardBorder),
+                  ),
+                  child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: text.titleMedium),
+                    if (backdrop case final room?)
+                      Text(switch (room) {
+                        PetRoomBackdrop.sunnyWindow => 'Morning sunshine',
+                        PetRoomBackdrop.starryLoft => 'Starry attic',
+                        PetRoomBackdrop.sakuraCafe => 'Sakura balcony',
+                        PetRoomBackdrop.peachMeadow => 'Matcha cafe',
+                        PetRoomBackdrop.cozyLibrary => 'Reading nook',
+                      }, style: text.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: equipped ? palette.primary : palette.cardSurface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: palette.cardBorder),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: text.labelSmall?.copyWith(
+                    color: equipped ? palette.onPrimary : palette.emphasis,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -767,4 +1622,30 @@ class _AccessoryChip extends StatelessWidget {
       ),
     );
   }
+}
+
+class _StampEdge extends CustomPainter {
+  const _StampEdge(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+    canvas.drawRect((Offset.zero & size).deflate(6), pen);
+    for (double x = 3; x < size.width; x += 7) {
+      for (final y in [3.0, size.height - 3]) {
+        canvas.drawCircle(Offset(x, y), 1, pen);
+      }
+    }
+    for (double y = 10; y < size.height - 6; y += 7) {
+      for (final x in [3.0, size.width - 3]) {
+        canvas.drawCircle(Offset(x, y), 1, pen);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StampEdge old) => old.color != color;
 }

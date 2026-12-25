@@ -8,7 +8,7 @@ import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/welcome_screen.dart';
 import '../../features/chat/presentation/chat_screen.dart';
 import '../../features/decide/decide_screen.dart';
-import '../../features/goals/goals_placeholder_screen.dart';
+import '../../features/goals/goals_screen.dart';
 import '../../features/home/home_shell_screen.dart';
 import '../../features/home/home_tab_screen.dart';
 import '../../features/home/presentation/boop_received_screen.dart';
@@ -177,7 +177,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomeTabScreen(),
+                builder: (context, state) => HomeTabScreen(
+                  openPartnerNote:
+                      state.uri.queryParameters['openPartnerNote'] == '1',
+                ),
               ),
             ],
           ),
@@ -216,7 +219,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/goals',
-                builder: (context, state) => const GoalsPlaceholderScreen(),
+                builder: (context, state) => GoalsScreen(
+                  initialTab: GoalsScreen.tabIndexFromQuery(
+                    state.uri.queryParameters['tab'],
+                  ),
+                ),
               ),
             ],
           ),

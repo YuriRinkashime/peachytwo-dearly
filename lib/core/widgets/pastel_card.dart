@@ -177,10 +177,7 @@ class DearlyBackground extends StatelessWidget {
               left: -50,
               child: glow(palette.primary.withValues(alpha: .22)),
             ),
-            if (ambient)
-              const IgnorePointer(
-                child: RepaintBoundary(child: AmbientPetals()),
-              ),
+            if (ambient) const IgnorePointer(child: AmbientPetals()),
           ],
           child,
         ],

@@ -30,6 +30,7 @@ class LoveNotesSection extends StatelessWidget {
       context: context,
       sheetAnimationStyle: context.sheetMotion,
       isScrollControlled: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _LoveNoteComposerSheet(
         partnerName: partnerName,
@@ -241,11 +242,13 @@ class _StickyNoteCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
                       icon: note.isHearted && context.ultraMotion
-                          ? heart.animate().scaleXY(
-                              begin: .35,
-                              end: 1,
-                              duration: 420.ms,
-                              curve: Curves.elasticOut,
+                          ? RepaintBoundary(
+                              child: heart.animate().scaleXY(
+                                begin: .35,
+                                end: 1,
+                                duration: 420.ms,
+                                curve: const DearlySpring(),
+                              ),
                             )
                           : heart,
                       label: Text(note.isHearted ? 'Loved' : 'Love'),

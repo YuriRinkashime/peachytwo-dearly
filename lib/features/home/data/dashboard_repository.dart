@@ -29,8 +29,16 @@ class DashboardRepository {
     required String moodEmoji,
     required String moodLabel,
     String? statusNote,
+    DateTime? statusExpiresAt,
+    NowPlayingType? nowPlayingType,
+    String? nowPlayingTitle,
+    String? nowPlayingUrl,
   }) async {
     final cleanNote = statusNote?.trim();
+    final cleanTitle = nowPlayingTitle?.trim();
+    final cleanUrl = nowPlayingUrl?.trim();
+    final hasNowPlaying =
+        nowPlayingType != null && cleanTitle != null && cleanTitle.isNotEmpty;
     final row = await _client
         .from('couple_statuses')
         .upsert(
@@ -42,6 +50,13 @@ class DashboardRepository {
             'status_note': (cleanNote == null || cleanNote.isEmpty)
                 ? null
                 : cleanNote,
+            'status_expires_at': statusExpiresAt?.toUtc().toIso8601String(),
+            'now_playing_type': hasNowPlaying ? nowPlayingType.dbValue : null,
+            'now_playing_title': hasNowPlaying ? cleanTitle : null,
+            'now_playing_url':
+                (hasNowPlaying && cleanUrl != null && cleanUrl.isNotEmpty)
+                ? cleanUrl
+                : null,
             'partner_reaction': null,
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           },

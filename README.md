@@ -54,7 +54,7 @@
   <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
 </p>
 
-Tap any illustration for a closer look. [Read the v0.9.0 highlights](docs/releases/v0.9.0.md).
+Tap any illustration for a closer look. [Read the v0.10.0 highlights](docs/releases/v0.10.0.md).
 
 ## Install Peachytwo Dearly (Android)
 
@@ -81,7 +81,17 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v0.9.0 · Shipped
+### New in v0.10.0 · All five tabs shipped
+
+- [x] **Home** · Decorate your Pet 2.0 room, collect adventure postcards and stickers, and set Living Pet Notifications. Share music or a show on Right Now, set a status countdown and get partner notifications.
+- [x] **Decide** · Quick Spin and the Tiebreaker Wheel open above the floating navigation bar.
+- [x] **Play** · Swipe between five games with compact controls, streak feedback and motion that follows your graphics setting.
+- [x] **Memories** · Fast Cached Photos speed up return visits to shared posts and Chat.
+- [x] **Goals** · Keep a Bucket List, track contributions in Date Fund Jars and seal Open-When Time Capsules in `/goals`.
+
+The **Shared Doodle Pad** connects Home and Chat. Pin a sketch, send it privately or do both. **Chat Voice Notes** add up to a minute of audio with a seekable waveform. **Android Home Screen Widgets** show Us Right Now, a Sticky Love Note or your Couple Pet.
+
+### Introduced in v0.9.0
 
 - **Swipe navigation** connects all five main tabs. Play and Decide have swipeable modes, and Monthsary groups gifts, photos and plans by month.
 - **This or That** and **Finish My Sentence** join Daily, Most Likely and Trivia. New packs and sentence prompts arrive every two hours.
@@ -204,9 +214,14 @@ flowchart LR
   Send private messages, care for a pet together, and revisit shared moments in a feed.
 - [x] **Phase 8 (`v0.9.0`) — Community, Five Play Modes & Swipe Navigation** · Shipped
   Share public moments, reply to partner notes, swipe through each month and meet the redesigned characters.
-- [ ] **Phase 9 (`v0.10.0`) — Bucket List & Date Fund (`/goals`)** · Next
-- [ ] **Phase 10 (`v1.0.0`) — Public Launch**
-  Push reminders, offline-first caching, accessibility pass, and full `v1.0.0` production release.
+- [x] **Phase 9 (`v0.10.0`) — Goals, Pet 2.0 & everyday sharing** · Shipped
+  - [x] Bucket List, Date Fund Jars and Open-When Time Capsules in `/goals`
+  - [x] Cozy rooms, adventure postcards, care diary and Living Pet Notifications
+  - [x] Shared Doodle Pad, Chat Voice Notes and the Right Now music and watch card
+  - [x] Android Home Screen Widgets, Status Countdowns and partner notifications
+  - [x] Fast Cached Photos, Spin the Wheel fix, Play and animation upgrades
+- [ ] **Phase 10 (`v1.0.0`) — Public Launch & Final Stability Pass** · Next
+  Finish accessibility checks, verify offline behavior and test stability across Android devices.
 
 ---
 
