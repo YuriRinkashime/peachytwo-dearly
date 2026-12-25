@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.9.0...v0.10.0) (2026-12-25)
+
+
+### ✨ What's New
+
+* add Pet 2.0 with living care alerts, Goals hub, Time Capsules, Doodle Pad, Chat Voice Notes, Android Widgets, fast photo caching, and GUI/wheel fixes ([eed64ec](https://github.com/YuriRinkashime/peachytwo-dearly/commit/eed64ec37c3cd1544677b2c0bfb6d84f1273f302))
+
 ## [0.9.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
