@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/dearly_icons.dart';
 import '../../../../core/notifications/notification_models.dart';
 import '../../../../core/notifications/notification_providers.dart';
 import '../../../../core/theme/dearly_theme.dart';
@@ -234,10 +235,7 @@ class _MomentTile extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: p.cardSurface,
-                    child: Text(
-                      item.type.emoji,
-                      style: const TextStyle(fontSize: 20),
-                    ),
+                    child: DearlyIcon(item.type.glyph, active: !item.isRead),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

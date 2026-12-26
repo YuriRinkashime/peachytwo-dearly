@@ -193,7 +193,6 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
 
   Future<void> toggleReaction(CoupleMessage message, String emoji) async {
     final repo = ref.read(chatRepositoryProvider);
-    if (repo == null) return;
     final nextEmoji = message.reactionEmoji == emoji ? null : emoji;
     final previous = state.asData?.value ?? const <CoupleMessage>[];
     final optimistic = nextEmoji == null
@@ -201,6 +200,7 @@ class CoupleMessagesController extends AsyncNotifier<List<CoupleMessage>> {
         : message.copyWith(reactionEmoji: nextEmoji);
     state = AsyncData(_mergeAndSort(previous, optimistic));
 
+    if (repo == null) return;
     try {
       final saved = await repo.setReaction(
         messageId: message.id,

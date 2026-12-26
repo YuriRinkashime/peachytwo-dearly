@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/dearly_icons.dart';
 import '../../core/widgets/pastel_selector.dart';
 
 class HomeShellScreen extends ConsumerStatefulWidget {
@@ -120,11 +121,11 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
               ),
               labels: const ['Home', 'Decide', 'Play', 'Memories', 'Goals'],
               icons: const [
-                (Icons.home_outlined, Icons.home_rounded),
-                (Icons.explore_outlined, Icons.explore_rounded),
-                (Icons.sports_esports_outlined, Icons.sports_esports_rounded),
-                (Icons.photo_library_outlined, Icons.photo_library_rounded),
-                (Icons.flag_outlined, Icons.flag_rounded),
+                DearlyGlyph.home,
+                DearlyGlyph.decide,
+                DearlyGlyph.play,
+                DearlyGlyph.photos,
+                DearlyGlyph.goals,
               ],
             ),
           ),

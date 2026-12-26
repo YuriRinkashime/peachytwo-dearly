@@ -7,10 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/dearly_icons.dart';
 import '../../../core/widgets/cozy_motion.dart';
+import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/dismissible_tip_banner.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../../core/widgets/photo_preview.dart';
+import '../../../core/widgets/profile_preview_sheet.dart';
 import '../../../core/widgets/swipe_section.dart';
 import '../../../core/widgets/pastel_selector.dart';
 import '../../home/domain/dashboard_models.dart';
@@ -332,7 +335,7 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('🎀', style: TextStyle(fontSize: 40)),
+                      const DearlyIcon(DearlyGlyph.gift, size: 40),
                       const SizedBox(height: 12),
                       Text(
                         'Set your anniversary date first',
@@ -402,6 +405,15 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
       final d => '${d.abs()}d ago',
     };
 
+    final partner = session?.partnerProfile;
+    final partnerPreview = partner == null
+        ? null
+        : ProfilePreviewData.fromUserProfile(
+            partner,
+            isSelf: false,
+            isPartner: true,
+          );
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Monthsary Hub'),
@@ -411,6 +423,17 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/home'),
         ),
+        actions: [
+          if (partnerPreview != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 14),
+              child: DearlyAvatar(
+                avatarUrl: partner?.avatarUrl,
+                size: 34,
+                profilePreview: partnerPreview,
+              ),
+            ),
+        ],
       ),
       body: DearlyBackground(
         ambient: true,
@@ -456,10 +479,7 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
                               border: Border.all(color: palette.cardBorder),
                             ),
                             alignment: Alignment.center,
-                            child: const Text(
-                              '🎀',
-                              style: TextStyle(fontSize: 24),
-                            ),
+                            child: const DearlyIcon(DearlyGlyph.gift, size: 24),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -817,14 +837,6 @@ class _GiftSurpriseCard extends ConsumerWidget {
   final VoidCallback? onOpenUrl;
   final VoidCallback onDelete;
 
-  IconData get _leadingIcon => switch (item.itemType) {
-    MonthsaryItemType.giftLink => Icons.card_giftcard_rounded,
-    MonthsaryItemType.giftCard => Icons.confirmation_number_outlined,
-    MonthsaryItemType.giftPhoto => Icons.photo_camera_back_rounded,
-    MonthsaryItemType.giftNote => Icons.mail_outline_rounded,
-    _ => Icons.card_giftcard_rounded,
-  };
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.dearlyPalette;
@@ -886,10 +898,9 @@ class _GiftSurpriseCard extends ConsumerWidget {
                               CircleAvatar(
                                 radius: 17,
                                 backgroundColor: palette.cardSurface,
-                                child: Icon(
-                                  _leadingIcon,
-                                  size: 20,
-                                  color: palette.emphasis,
+                                child: DearlyIcon(
+                                  _giftGlyph(item.itemType),
+                                  size: 22,
                                 ),
                               ),
                             ],
@@ -920,7 +931,7 @@ class _GiftSurpriseCard extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '${item.itemType.emoji} ${item.itemType.label}',
+                            item.itemType.label,
                             style: text.labelSmall?.copyWith(
                               color: palette.emphasis,
                               fontWeight: FontWeight.w700,
@@ -1205,7 +1216,8 @@ class _AddGiftSurpriseSheetState extends ConsumerState<_AddGiftSurpriseSheet> {
               for (final type in MonthsaryItemType.giftTypes)
                 ChoiceChip(
                   showCheckmark: false,
-                  label: Text('${type.emoji} ${type.label}'),
+                  avatar: DearlyIcon(_giftGlyph(type), size: 18),
+                  label: Text(type.label),
                   selected: _selectedType == type,
                   onSelected: (_) {
                     context.selectionFeedback();
@@ -1345,3 +1357,13 @@ class _AddGiftSurpriseSheetState extends ConsumerState<_AddGiftSurpriseSheet> {
     );
   }
 }
+
+DearlyGlyph _giftGlyph(MonthsaryItemType type) => switch (type) {
+  MonthsaryItemType.giftCard => DearlyGlyph.voucher,
+  MonthsaryItemType.giftPhoto ||
+  MonthsaryItemType.proofPhoto => DearlyGlyph.photos,
+  MonthsaryItemType.giftNote => DearlyGlyph.letter,
+  MonthsaryItemType.giftLink => DearlyGlyph.link,
+  MonthsaryItemType.todo => DearlyGlyph.bucket,
+  MonthsaryItemType.idea => DearlyGlyph.star,
+};

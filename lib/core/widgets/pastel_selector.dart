@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dearly_icons.dart';
 import '../preferences/device_preferences.dart';
 import '../theme/dearly_theme.dart';
 import 'pastel_card.dart';
@@ -22,7 +23,7 @@ class PastelSelector extends StatelessWidget {
   final List<String> labels;
   final int selectedIndex;
   final ValueChanged<int>? onChanged;
-  final List<(IconData, IconData)>? icons;
+  final List<DearlyGlyph>? icons;
   final PageController? pages;
   final List<int>? counts;
   final List<bool>? dots;
@@ -32,7 +33,7 @@ class PastelSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.dearlyPalette;
-    final navigation = icons != null;
+    final navigation = pages != null;
     final tier = quality ?? context.dearlyGraphicsQuality;
     final high =
         tier.enableSparklesAndGlow && !MediaQuery.disableAnimationsOf(context);
@@ -141,7 +142,11 @@ class PastelSelector extends StatelessWidget {
                               onChanged!(i);
                             },
                       child: Container(
-                        height: navigation ? 60 : 48,
+                        height: navigation
+                            ? 60
+                            : icons == null
+                            ? 48
+                            : 54,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -152,10 +157,10 @@ class PastelSelector extends StatelessWidget {
                                   scale: selected ? (high ? 1.18 : 1.09) : .96,
                                   curve: curve,
                                   duration: duration,
-                                  child: Icon(
-                                    selected ? symbols[i].$2 : symbols[i].$1,
-                                    color: color,
-                                    size: 23,
+                                  child: DearlyIcon(
+                                    symbols[i],
+                                    active: selected,
+                                    size: navigation ? 23 : 20,
                                   ),
                                 ),
                               ),

@@ -4,6 +4,7 @@ import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../domain/play_models.dart';
+import '../../../../core/widgets/dearly_icons.dart';
 import 'play_controls.dart';
 
 class ThisOrThatView extends StatefulWidget {
@@ -100,6 +101,7 @@ class _ThisOrThatViewState extends State<ThisOrThatView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const PlayHowItWorksBanner(
+            glyph: DearlyGlyph.decide,
             tipId: 'play_tot_tip',
             text: 'Tap through 5 rapid picks — your Sync % unlocks together every 2 hours!',
           ),
@@ -142,6 +144,7 @@ class _ThisOrThatViewState extends State<ThisOrThatView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PlayHowItWorksBanner(
+          glyph: DearlyGlyph.decide,
           tipId: 'play_tot_tip',
           text: 'Tap through 5 rapid picks — your Sync % unlocks together every 2 hours!',
         ),

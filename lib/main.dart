@@ -72,6 +72,8 @@ class AppLifecycleObserver with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final inForeground = state == AppLifecycleState.resumed;
+    _ref.read(isAppInForegroundProvider.notifier).setForeground(inForeground);
     if (state == AppLifecycleState.paused) {
       _ref.read(pinLockControllerProvider.notifier).lockIfEnabled();
     } else if (state == AppLifecycleState.resumed) {
@@ -155,10 +157,22 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
     return false;
   }
 
+  void _syncActiveRoute() {
+    final path = ref
+        .read(appRouterProvider)
+        .routerDelegate
+        .currentConfiguration
+        .uri
+        .path;
+    ref.read(activeRouteProvider.notifier).setRoute(path);
+  }
+
   void _onRouteChanged() {
-    if (!mounted || _isTransientRoute()) return;
+    if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _syncActiveRoute();
+      if (_isTransientRoute()) return;
       _flushPendingNotificationRoute();
       ref
           .read(updateControllerProvider.notifier)
@@ -202,6 +216,14 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _syncActiveRoute();
+      ref
+          .read(isAppInForegroundProvider.notifier)
+          .setForeground(
+            WidgetsBinding.instance.lifecycleState == null ||
+                WidgetsBinding.instance.lifecycleState ==
+                    AppLifecycleState.resumed,
+          );
       ref
           .read(updateControllerProvider.notifier)
           .checkOnLaunch(
@@ -398,6 +420,7 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
     });
     final activeTheme = ref.watch(themeControllerProvider);
     final quality = ref.watch(graphicsQualityProvider);
+    final cardCornerStyle = ref.watch(cardCornerStyleProvider);
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
@@ -408,6 +431,7 @@ class _DearlyAppState extends ConsumerState<DearlyApp> {
         hapticsEnabled: ref.watch(
           devicePreferencesProvider.select((p) => p.hapticsEnabled),
         ),
+        cardCornerStyle: cardCornerStyle,
       ),
       themeAnimationDuration: Duration.zero,
       routerConfig: router,

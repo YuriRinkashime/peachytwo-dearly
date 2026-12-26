@@ -67,6 +67,12 @@ class AvatarPreset {
 
   String get storageValue => 'preset:$id';
 
+  String get portraitId => switch (id) {
+    'bear' => 'teddy',
+    'sakura' => 'blossom',
+    _ => id,
+  };
+
   static const List<AvatarPreset> presets = [
     AvatarPreset(
       id: 'peach',
@@ -116,12 +122,40 @@ class AvatarPreset {
       label: 'Starry',
       tint: Color(0xFFFFF6CC),
     ),
+    AvatarPreset(
+      id: 'puppy',
+      emoji: '🐶',
+      label: 'Puppy',
+      tint: Color(0xFFFFEDDA),
+    ),
+    AvatarPreset(
+      id: 'panda',
+      emoji: '🐼',
+      label: 'Panda',
+      tint: Color(0xFFE1F4E4),
+    ),
+  ];
+
+  // Keep legacy spellings intact when a saved profile is edited.
+  static const _aliases = [
+    AvatarPreset(
+      id: 'bear',
+      emoji: '🧸',
+      label: 'Teddy',
+      tint: Color(0xFFF7E8D8),
+    ),
+    AvatarPreset(
+      id: 'sakura',
+      emoji: '🌸',
+      label: 'Blossom',
+      tint: Color(0xFFFFE6F0),
+    ),
   ];
 
   static AvatarPreset fromStorageValue(String? value) {
     if (value == null || value.isEmpty) return presets.first;
     final cleanId = value.startsWith('preset:') ? value.substring(7) : value;
-    for (final preset in presets) {
+    for (final preset in presets.followedBy(_aliases)) {
       if (preset.id == cleanId) return preset;
     }
     return presets.first;

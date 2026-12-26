@@ -30,6 +30,16 @@ enum DearlyThemeId {
     id: 'warm_peach',
     label: 'Warm Peach',
     tagline: 'Golden apricot & honey',
+  ),
+  skyBlueberry(
+    id: 'sky_blueberry',
+    label: 'Sky Blueberry',
+    tagline: 'Airy powder-blue pastel',
+  ),
+  butterHoney(
+    id: 'butter_honey',
+    label: 'Butter Honey',
+    tagline: 'Warm sunlit cream & honey',
   );
 
   const DearlyThemeId({
@@ -41,6 +51,10 @@ enum DearlyThemeId {
   final String id;
   final String label;
   final String tagline;
+
+  /// Whether this palette was introduced in the expanded local theme set.
+  bool get isExtendedPalette =>
+      this == DearlyThemeId.skyBlueberry || this == DearlyThemeId.butterHoney;
 
   static DearlyThemeId fromId(String? value) {
     if (value == null) return DearlyThemeId.strawberryMilk;
@@ -55,15 +69,19 @@ enum DearlyThemeId {
     DearlyThemeId.matchaCream => DearlyPalette.matchaCream,
     DearlyThemeId.midnightLavender => DearlyPalette.midnightLavender,
     DearlyThemeId.warmPeach => DearlyPalette.warmPeach,
+    DearlyThemeId.skyBlueberry => DearlyPalette.skyBlueberry,
+    DearlyThemeId.butterHoney => DearlyPalette.butterHoney,
   };
 
   ThemeData toThemeData({
     GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
     bool hapticsEnabled = true,
+    CardCornerStyle cardCornerStyle = CardCornerStyle.cozy,
   }) => DearlyTheme.build(
     this,
     graphicsQuality: graphicsQuality,
     hapticsEnabled: hapticsEnabled,
+    cardCornerStyle: cardCornerStyle,
   );
 }
 
@@ -72,16 +90,22 @@ class DearlyGraphicsTheme extends ThemeExtension<DearlyGraphicsTheme> {
   const DearlyGraphicsTheme({
     required this.quality,
     this.hapticsEnabled = true,
+    this.cardCornerStyle = CardCornerStyle.cozy,
   });
   final bool hapticsEnabled;
-
   final GraphicsQuality quality;
+  final CardCornerStyle cardCornerStyle;
 
   @override
-  DearlyGraphicsTheme copyWith({GraphicsQuality? quality}) {
+  DearlyGraphicsTheme copyWith({
+    GraphicsQuality? quality,
+    bool? hapticsEnabled,
+    CardCornerStyle? cardCornerStyle,
+  }) {
     return DearlyGraphicsTheme(
       quality: quality ?? this.quality,
-      hapticsEnabled: hapticsEnabled,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      cardCornerStyle: cardCornerStyle ?? this.cardCornerStyle,
     );
   }
 
@@ -206,6 +230,36 @@ class DearlyPalette extends ThemeExtension<DearlyPalette> {
     gradientColors: [Color(0xFFFFF7F2), Color(0xFFFFEDE0), Color(0xFFFFF6E8)],
   );
 
+  static const skyBlueberry = DearlyPalette(
+    brightness: Brightness.light,
+    background: Color(0xFFF3F8FE),
+    surfaceSoft: Color(0xFFE1EFFC),
+    cardSurface: Color(0xFFFBFDFF),
+    cardBorder: Color(0xFFC7DFF8),
+    primary: Color(0xFF7EB4F0),
+    primaryDeep: Color(0xFF4B7FC2),
+    accentGlow: Color(0xFFD8D4FA),
+    textPrimary: Color(0xFF23324A),
+    textSecondary: Color(0xFF536988),
+    onPrimary: Color(0xFF172B47),
+    gradientColors: [Color(0xFFF3F8FE), Color(0xFFE8F3FD), Color(0xFFF2F0FE)],
+  );
+
+  static const butterHoney = DearlyPalette(
+    brightness: Brightness.light,
+    background: Color(0xFFFFFBF0),
+    surfaceSoft: Color(0xFFFFF1CE),
+    cardSurface: Color(0xFFFFFEF8),
+    cardBorder: Color(0xFFF6DFAB),
+    primary: Color(0xFFF2BC57),
+    primaryDeep: Color(0xFFB87B1B),
+    accentGlow: Color(0xFFFFDFC2),
+    textPrimary: Color(0xFF47341B),
+    textSecondary: Color(0xFF7D623C),
+    onPrimary: Color(0xFF3E2A10),
+    gradientColors: [Color(0xFFFFFBF0), Color(0xFFFFF4D9), Color(0xFFFFF7E6)],
+  );
+
   @override
   DearlyPalette copyWith({
     Brightness? brightness,
@@ -325,6 +379,12 @@ extension DearlyThemeContextX on BuildContext {
   GraphicsQuality get dearlyGraphicsQuality =>
       Theme.of(this).extension<DearlyGraphicsTheme>()?.quality ??
       GraphicsQuality.balanced;
+
+  CardCornerStyle get dearlyCardCornerStyle =>
+      Theme.of(this).extension<DearlyGraphicsTheme>()?.cardCornerStyle ??
+      CardCornerStyle.cozy;
+
+  double get dearlyCardRadius => dearlyCardCornerStyle.radius;
 }
 
 /// Sample the same damped spring for implicit animations and modal routes.
@@ -412,6 +472,7 @@ abstract final class DearlyTheme {
     DearlyThemeId themeId, {
     GraphicsQuality graphicsQuality = GraphicsQuality.balanced,
     bool hapticsEnabled = true,
+    CardCornerStyle cardCornerStyle = CardCornerStyle.cozy,
   }) {
     final p = themeId.palette;
     final isDark = p.brightness == Brightness.dark;
@@ -516,6 +577,7 @@ abstract final class DearlyTheme {
         DearlyGraphicsTheme(
           quality: graphicsQuality,
           hapticsEnabled: hapticsEnabled,
+          cardCornerStyle: cardCornerStyle,
         ),
       ],
       appBarTheme: AppBarTheme(
@@ -530,7 +592,7 @@ abstract final class DearlyTheme {
         color: p.cardSurface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(cardCornerStyle.radius),
           side: BorderSide(color: p.cardBorder, width: 1.2),
         ),
       ),

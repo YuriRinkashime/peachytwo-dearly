@@ -109,6 +109,33 @@ class CoupleDoodlesController extends AsyncNotifier<List<CoupleDoodle>> {
     }
   }
 
+  Future<CoupleDoodle?> toggleReaction(
+    CoupleDoodle doodle,
+    String emoji,
+  ) async {
+    final repo = ref.read(doodleRepositoryProvider);
+    final nextReaction = doodle.partnerReaction == emoji ? null : emoji;
+    final previous = state.asData?.value ?? const <CoupleDoodle>[];
+    final optimistic = nextReaction == null
+        ? doodle.copyWith(clearPartnerReaction: true)
+        : doodle.copyWith(partnerReaction: nextReaction);
+    state = AsyncData(_upsert(previous, optimistic));
+
+    if (repo == null) return optimistic;
+    try {
+      final saved = await repo.reactToDoodle(
+        doodleId: doodle.id,
+        reaction: nextReaction,
+      );
+      final latest = state.asData?.value ?? previous;
+      state = AsyncData(_upsert(latest, saved));
+      return saved;
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
+    }
+  }
+
   List<CoupleDoodle> _upsert(List<CoupleDoodle> list, CoupleDoodle item) {
     final next = [
       item,

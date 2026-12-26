@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_icons.dart';
 import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../../home/domain/dashboard_models.dart';
@@ -56,7 +57,7 @@ class MonthsaryHomeCard extends StatelessWidget {
                         border: Border.all(color: palette.cardBorder),
                       ),
                       alignment: Alignment.center,
-                      child: const Text('🎀', style: TextStyle(fontSize: 22)),
+                      child: const DearlyIcon(DearlyGlyph.gift),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -97,8 +98,8 @@ class MonthsaryHomeCard extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _MiniChip(label: '🎁 Gifts'),
-                          _MiniChip(label: '📸 Proofs'),
+                          _MiniChip(label: 'Gifts'),
+                          _MiniChip(label: 'Proofs'),
                           _MiniChip(label: '✅ Plans'),
                         ],
                       ),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/dearly_icons.dart';
 import '../theme/dearly_theme.dart';
 import 'notification_models.dart';
 import 'notification_providers.dart';
@@ -225,9 +226,9 @@ class NotificationInboxSheet extends ConsumerWidget {
                                   border: Border.all(color: palette.cardBorder),
                                 ),
                                 alignment: Alignment.center,
-                                child: Text(
-                                  item.type.emoji,
-                                  style: const TextStyle(fontSize: 20),
+                                child: DearlyIcon(
+                                  item.type.glyph,
+                                  active: !item.isRead,
                                 ),
                               ),
                               const SizedBox(width: 12),

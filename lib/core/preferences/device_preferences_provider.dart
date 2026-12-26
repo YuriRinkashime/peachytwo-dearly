@@ -25,6 +25,13 @@ abstract final class DevicePreferenceKeys {
   static const hasAskedNotificationPermission =
       'dearly.has_asked_notification_permission';
   static const cachedThemeId = 'dearly.cached_theme_id';
+  static const defaultReactionEmoji = 'dearly.default_reaction_emoji';
+  static const chatWallpaper = 'dearly.chat_wallpaper';
+  static const cardCornerStyle = 'dearly.card_corner_style';
+  static const showHomeQuickList = 'dearly.show_home_quick_list';
+  static const showHomeLatestDoodle = 'dearly.show_home_latest_doodle';
+  static const showHomeCouplePet = 'dearly.show_home_couple_pet';
+  static const showHomeMonthsary = 'dearly.show_home_monthsary';
   static const dismissedDecideExplainer = 'dearly.dismissed_decide_explainer';
   static const dismissedTips = 'dearly.dismissed_tips';
   static const boopCooldownUntilMs = 'dearly.boop_cooldown_until_ms';
@@ -90,6 +97,23 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
       cachedThemeId:
           prefs.getString(DevicePreferenceKeys.cachedThemeId) ??
           'strawberry_milk',
+      defaultReactionEmoji: normalizeDefaultReactionEmoji(
+        prefs.getString(DevicePreferenceKeys.defaultReactionEmoji),
+      ),
+      chatWallpaper: ChatWallpaperStyle.fromStorage(
+        prefs.getString(DevicePreferenceKeys.chatWallpaper),
+      ),
+      cardCornerStyle: CardCornerStyle.fromStorage(
+        prefs.getString(DevicePreferenceKeys.cardCornerStyle),
+      ),
+      showHomeQuickList:
+          prefs.getBool(DevicePreferenceKeys.showHomeQuickList) ?? true,
+      showHomeLatestDoodle:
+          prefs.getBool(DevicePreferenceKeys.showHomeLatestDoodle) ?? true,
+      showHomeCouplePet:
+          prefs.getBool(DevicePreferenceKeys.showHomeCouplePet) ?? true,
+      showHomeMonthsary:
+          prefs.getBool(DevicePreferenceKeys.showHomeMonthsary) ?? true,
       dismissedDecideExplainer:
           prefs.getBool(DevicePreferenceKeys.dismissedDecideExplainer) ?? false,
       dismissedTips: Set<String>.unmodifiable(
@@ -166,6 +190,58 @@ class DevicePreferencesController extends Notifier<DevicePreferences> {
     }
     final prefs = await _ensurePrefs();
     await prefs?.setString(DevicePreferenceKeys.cachedThemeId, themeId);
+  }
+
+  Future<void> setDefaultReactionEmoji(String emoji) async {
+    final normalized = normalizeDefaultReactionEmoji(emoji);
+    state = state.copyWith(defaultReactionEmoji: normalized);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(
+      DevicePreferenceKeys.defaultReactionEmoji,
+      normalized,
+    );
+  }
+
+  Future<void> setChatWallpaper(ChatWallpaperStyle style) async {
+    state = state.copyWith(chatWallpaper: style);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(
+      DevicePreferenceKeys.chatWallpaper,
+      style.storageValue,
+    );
+  }
+
+  Future<void> setCardCornerStyle(CardCornerStyle style) async {
+    state = state.copyWith(cardCornerStyle: style);
+    final prefs = await _ensurePrefs();
+    await prefs?.setString(
+      DevicePreferenceKeys.cardCornerStyle,
+      style.storageValue,
+    );
+  }
+
+  Future<void> setShowHomeQuickList(bool show) async {
+    state = state.copyWith(showHomeQuickList: show);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.showHomeQuickList, show);
+  }
+
+  Future<void> setShowHomeLatestDoodle(bool show) async {
+    state = state.copyWith(showHomeLatestDoodle: show);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.showHomeLatestDoodle, show);
+  }
+
+  Future<void> setShowHomeCouplePet(bool show) async {
+    state = state.copyWith(showHomeCouplePet: show);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.showHomeCouplePet, show);
+  }
+
+  Future<void> setShowHomeMonthsary(bool show) async {
+    state = state.copyWith(showHomeMonthsary: show);
+    final prefs = await _ensurePrefs();
+    await prefs?.setBool(DevicePreferenceKeys.showHomeMonthsary, show);
   }
 
   Future<void> setDismissedDecideExplainer(bool dismissed) async {
@@ -267,6 +343,21 @@ final devicePreferencesProvider =
 final graphicsQualityProvider = Provider<GraphicsQuality>(
   (ref) =>
       ref.watch(devicePreferencesProvider.select((p) => p.graphicsQuality)),
+);
+
+final defaultReactionEmojiProvider = Provider<String>(
+  (ref) => ref.watch(
+    devicePreferencesProvider.select((p) => p.defaultReactionEmoji),
+  ),
+);
+
+final chatWallpaperProvider = Provider<ChatWallpaperStyle>(
+  (ref) => ref.watch(devicePreferencesProvider.select((p) => p.chatWallpaper)),
+);
+
+final cardCornerStyleProvider = Provider<CardCornerStyle>(
+  (ref) =>
+      ref.watch(devicePreferencesProvider.select((p) => p.cardCornerStyle)),
 );
 
 @immutable

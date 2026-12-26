@@ -112,6 +112,22 @@ class PetRepository {
     return PetAdventureClaimResult.fromJson(result);
   }
 
+  Future<PetMinigameResult> completeMinigame(int score) async {
+    final result = await _client.rpc<Map<String, dynamic>>(
+      'complete_pet_minigame',
+      params: {'p_score': score},
+    );
+    return PetMinigameResult.fromJson(result);
+  }
+
+  Future<PetDailyWishResult> claimDailyWish(String wishId) async {
+    final result = await _client.rpc<Map<String, dynamic>>(
+      'claim_pet_daily_wish',
+      params: {'p_wish_id': wishId},
+    );
+    return PetDailyWishResult.fromJson(result);
+  }
+
   RealtimeChannel subscribeToPet({
     required String coupleId,
     required void Function(PostgresChangePayload payload) onEvent,

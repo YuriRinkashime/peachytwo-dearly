@@ -37,7 +37,7 @@
     <a href="#app-preview">App Preview</a> ·
     <a href="#install-peachytwo-dearly-android">Download APK</a> ·
     <a href="#why-peachytwo-dearly">Features</a> ·
-    <a href="#4-cozy-themes">Themes</a> ·
+    <a href="#6-cozy-themes">Themes</a> ·
     <a href="#architecture--privacy">Privacy &amp; Architecture</a> ·
     <a href="#roadmap">Roadmap</a>
   </p>
@@ -54,7 +54,7 @@
   <a href="docs/assets/preview-settings.svg"><img width="24%" src="docs/assets/preview-settings.svg" alt="Matcha Cream settings for graphics quality, nudges, Privacy PIN and gentle care" /></a>
 </p>
 
-Tap any illustration for a closer look. [Read the v0.10.0 highlights](docs/releases/v0.10.0.md).
+Tap any illustration for a closer look. [Read the v1.0.0 highlights](docs/releases/v1.0.0.md).
 
 ## Install Peachytwo Dearly (Android)
 
@@ -81,7 +81,18 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v0.10.0 · All five tabs shipped
+### New in v1.0.0
+
+- **Tap-to-view profiles** open from avatars across Home, Chat, Play, Goals, Memories and Community. See shared profile details or start a chat and send a Boop from your partner’s profile.
+- **Illustrated avatars and icons** give the original presets a new look and add Puppy and Panda. Rounded vector icons carry the chosen theme through navigation, games, gifts and settings.
+- **Foreground notifications** slide in while Dearly is open. Tap to open the relevant screen or swipe up to dismiss. Chat marks conversation alerts as read and suppresses duplicate banners while you’re there.
+- **Emoji reactions** work on chat messages, photos, voice notes and doodles. Double-tap to send your chosen reaction, including on Memories and Community photos. Lite and Android reduced motion show the badge instantly.
+- **Pet 3.0** adds the 15-second Catch the Peach mini-game, Daily Wishes and Milestone Badges. Preview the Flower Crown, Cozy Hoodie, Tiny Glasses and Strawberry Hat on all four species.
+- **Most Likely** separates Unanswered votes from Answered rounds, with a summary of agreements and plot twists.
+- **Customization Hub** combines six themes, Cozy or Crisp card corners, Home section visibility and a default reaction. Pick a Chat Wallpaper on each phone from Clean, Soft Hearts, Tiny Stars, Cozy Grid and Warm Dots.
+- **Private developer feedback** lets you report a bug, suggest a feature or send a comment from Settings. The form shows which app and device details accompany the report.
+
+### Introduced in v0.10.0 · All five tabs shipped
 
 - [x] **Home** · Decorate your Pet 2.0 room, collect adventure postcards and stickers, and set Living Pet Notifications. Share music or a show on Right Now, set a status countdown and get partner notifications.
 - [x] **Decide** · Quick Spin and the Tiebreaker Wheel open above the floating navigation bar.
@@ -96,13 +107,13 @@ The **Shared Doodle Pad** connects Home and Chat. Pin a sketch, send it privatel
 - **Swipe navigation** connects all five main tabs. Play and Decide have swipeable modes, and Monthsary groups gifts, photos and plans by month.
 - **This or That** and **Finish My Sentence** join Daily, Most Likely and Trivia. New packs and sentence prompts arrive every two hours.
 - **Us Right Now** adds custom moods, note reactions and quoted replies. Open a Boop to respond directly, or send a public Community post to your partner in private chat.
-- **New character art** brings Bunny, Bear and four growing pets to all four themes. High / Ultra adds spring motion, interactive back gestures and pull-down photo dismissal.
+- **New character art** brings Bunny, Bear and four growing pets to the original four themes. High / Ultra adds spring motion, interactive back gestures and pull-down photo dismissal.
 
 ### Introduced in v0.8.0
 
 - **Private Partner Chat** lets you exchange texts and photo updates, reply to a specific message, react, and see when your partner has read it.
 - **Shared Couple Pet** gives you a Peach Cat, Mochi Bunny, Matcha Bear, or Lavender Puppy to raise together. Earn Peach Treats through Daily Questions, Love Notes, and Monthsary tasks. Care for your pet to unlock accessories.
-- **Memories Feed** keeps private posts in Our Memories. Choose Public to share a post with Community. Add comments, threaded replies, and reactions, or double-tap a photo to heart it.
+- **Memories Feed** keeps private posts in Our Memories. Choose Public to share a post with Community. Add comments, threaded replies, and reactions, or double-tap a photo to react.
 - **Markdown changelogs** bring headings, bold highlights, and inline code to the in-app update sheet.
 
 ### Also in Dearly
@@ -124,13 +135,9 @@ The **Shared Doodle Pad** connects Home and Chat. Pin a sketch, send it privatel
 
 ---
 
-## 4 Cozy Themes
+## 6 Cozy Themes
 
-Every screen, card, pill button, and surface adapts effortlessly across four handcrafted palettes defined in [`lib/core/theme/dearly_theme.dart`](lib/core/theme/dearly_theme.dart) — three airy light themes and one dreamy twilight dark theme:
-
-<div align="center">
-  <img src="docs/assets/themes-showcase.svg" alt="Peachytwo Dearly 4 Cozy Themes: Strawberry Milk, Matcha Cream, Midnight Lavender, and Warm Peach" width="100%" />
-</div>
+Choose one of five light palettes or the dark Midnight Lavender theme in Settings. The [theme definitions](lib/core/theme/dearly_theme.dart) supply colors for icons, cards, chat bubbles and wallpaper patterns.
 
 | Theme | Theme ID | Mode | Vibe |
 | :--- | :--- | :---: | :--- |
@@ -138,6 +145,8 @@ Every screen, card, pill button, and surface adapts effortlessly across four han
 | **Matcha Cream** | `matcha_cream` | Light | Calm sage & oat milk (`#F5F9EF` / `#91C39B`) |
 | **Midnight Lavender** | `midnight_lavender` | Dark | Dreamy twilight lilac (`#201B2C` / `#C3A9F5`) |
 | **Warm Peach** | `warm_peach` | Light | Golden apricot & honey (`#FFF7F2` / `#FFAA80`) |
+| **Sky Blueberry** | `sky_blueberry` | Light | Powder blue & lilac (`#F3F8FE` / `#7EB4F0`) |
+| **Butter Honey** | `butter_honey` | Light | Sunlit cream & honey (`#FFFBF0` / `#F2BC57`) |
 
 ---
 
@@ -220,8 +229,8 @@ flowchart LR
   - [x] Shared Doodle Pad, Chat Voice Notes and the Right Now music and watch card
   - [x] Android Home Screen Widgets, Status Countdowns and partner notifications
   - [x] Fast Cached Photos, Spin the Wheel fix, Play and animation upgrades
-- [ ] **Phase 10 (`v1.0.0`) — Public Launch & Final Stability Pass** · Next
-  Finish accessibility checks, verify offline behavior and test stability across Android devices.
+- [x] **Phase 10 (`v1.0.0`) — Profiles, Pet 3.0 & Customization Hub** · Shipped
+  Open the [release highlights](docs/releases/v1.0.0.md) for the new profiles, reactions, notifications, Pet 3.0, Most Likely filters, six themes, five wallpapers and private feedback.
 
 ---
 

@@ -73,13 +73,24 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     final session = await repo.fetchSessionState(user.id);
     if (session.profile != null) {
       Future.microtask(() {
-        ref
-            .read(themeControllerProvider.notifier)
-            .setThemeById(session.profile!.themeId);
+        _syncThemeFromProfile(session.profile!.themeId);
         _syncMonthsaryReminders(session.couple);
       });
     }
     return session;
+  }
+
+  void _syncThemeFromProfile(String? profileThemeId) {
+    final cached = DearlyThemeId.fromId(
+      ref.read(devicePreferencesProvider).cachedThemeId,
+    );
+    final remote = DearlyThemeId.fromId(profileThemeId);
+    // Preserve locally selected extended palettes when cloud column still holds
+    // a legacy fallback id.
+    if (cached.isExtendedPalette && !remote.isExtendedPalette) {
+      return;
+    }
+    ref.read(themeControllerProvider.notifier).setTheme(remote);
   }
 
   void _syncMonthsaryReminders(CoupleSpace? couple) {
@@ -111,7 +122,7 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
     state = updated;
     final profile = updated.asData?.value.profile;
     if (profile != null) {
-      ref.read(themeControllerProvider.notifier).setThemeById(profile.themeId);
+      _syncThemeFromProfile(profile.themeId);
     }
   }
 

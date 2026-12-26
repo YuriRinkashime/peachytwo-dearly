@@ -6,11 +6,14 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/preferences/device_preferences_provider.dart';
 import '../../../../core/storage/dearly_media_service.dart';
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/reaction_burst.dart';
 import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../../../core/widgets/photo_preview.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../../home/domain/dashboard_models.dart';
+import '../../../onboarding/presentation/couple_state_provider.dart';
 import '../../domain/memory_models.dart';
 
 class MemoryPostCard extends ConsumerWidget {
@@ -82,6 +85,20 @@ class MemoryPostCard extends ConsumerWidget {
     final isOwner = post.isOwnedBy(myUserId);
     final counts = MemoryFeedLogic.reactionCounts(reactions);
     final myEmoji = MemoryFeedLogic.myReactionEmoji(reactions, myUserId);
+    final defaultReactionEmoji = ref.watch(defaultReactionEmojiProvider);
+    final session = ref.watch(coupleSessionProvider).asData?.value;
+    final authorPreview = author == null
+        ? ProfilePreviewData(
+            userId: post.authorId,
+            nickname: 'Dearly Couple',
+            isSelf: isOwner,
+          )
+        : ProfilePreviewData.fromMemoryAuthor(
+            author!,
+            myUserId: myUserId,
+            myProfile: session?.profile,
+            partnerProfile: session?.partnerProfile,
+          );
 
     final signedUrlAsync = post.hasPhoto
         ? ref.watch(signedMediaUrlProvider(post.photoPath))
@@ -95,24 +112,35 @@ class MemoryPostCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              DearlyAvatar(avatarUrl: author?.avatarUrl, size: 42),
+              DearlyAvatar(
+                avatarUrl: author?.avatarUrl,
+                size: 42,
+                profilePreview: authorPreview,
+              ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      author?.displayName ?? 'Dearly Couple',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${formatShortDate(post.memoryDate)} · ${formatRelativeTime(post.createdAt)}',
-                      style: text.bodySmall?.copyWith(fontSize: 12),
-                    ),
-                  ],
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    context.selectionFeedback();
+                    ProfilePreviewSheet.show(context, data: authorPreview);
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        author?.displayName ?? 'Dearly Couple',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${formatShortDate(post.memoryDate)} · ${formatRelativeTime(post.createdAt)}',
+                        style: text.bodySmall?.copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (isOwner && (onDelete != null || onToggleVisibility != null))
@@ -192,11 +220,14 @@ class MemoryPostCard extends ConsumerWidget {
                         tag: 'memory-${post.id}',
                         url: signedUrl,
                         storagePath: post.photoPath,
+                        burstEmoji: defaultReactionEmoji,
                         onHeart: () {
                           ref
                               .read(devicePreferencesProvider.notifier)
                               .hapticSelection();
-                          if (myEmoji != '❤️') onToggleReaction('❤️');
+                          if (myEmoji != defaultReactionEmoji) {
+                            onToggleReaction(defaultReactionEmoji);
+                          }
                         },
                       )
                     : Icon(
@@ -471,108 +502,39 @@ class _MemoryPhoto extends StatefulWidget {
     required this.tag,
     required this.url,
     this.storagePath,
+    this.burstEmoji = '❤️',
     required this.onHeart,
   });
   final String tag;
   final String url;
   final String? storagePath;
+  final String burstEmoji;
   final VoidCallback onHeart;
 
   @override
   State<_MemoryPhoto> createState() => _MemoryPhotoState();
 }
 
-class _MemoryPhotoState extends State<_MemoryPhoto>
-    with SingleTickerProviderStateMixin {
-  AnimationController? _pop;
+class _MemoryPhotoState extends State<_MemoryPhoto> {
+  final _burst = GlobalKey<ReactionBurstState>();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!context.ultraMotion) {
-      _pop?.stop();
-    } else {
-      _pop ??= AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 580),
-      );
-      if (!_pop!.isAnimating) _pop!.reset();
-    }
-  }
-
-  @override
-  void dispose() {
-    _pop?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pop = context.ultraMotion ? _pop : null;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        PhotoPreview(
-          tag: widget.tag,
-          url: widget.url,
-          storagePath: widget.storagePath,
-          radius: 12,
-          onDoubleTap: () {
-            pop?.forward(from: 0);
-            widget.onHeart();
-          },
-        ),
-        if (pop != null)
-          IgnorePointer(
-            child: Center(
-              child: RepaintBoundary(
-                child: FadeTransition(
-                  opacity: pop.drive(
-                    TweenSequence([
-                      TweenSequenceItem(
-                        tween: Tween(begin: 0.0, end: 1.0),
-                        weight: 15,
-                      ),
-                      TweenSequenceItem(tween: ConstantTween(1.0), weight: 45),
-                      TweenSequenceItem(
-                        tween: Tween(begin: 1.0, end: 0.0),
-                        weight: 40,
-                      ),
-                    ]),
-                  ),
-                  child: ScaleTransition(
-                    scale: pop.drive(
-                      CurveTween(
-                        curve: const Interval(
-                          0,
-                          .56,
-                          curve: Curves.easeOutBack,
-                        ),
-                      ),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(
-                          Icons.favorite_rounded,
-                          size: 92,
-                          color: context.dearlyPalette.cardSurface,
-                        ),
-                        Icon(
-                          Icons.favorite_rounded,
-                          size: 78,
-                          color: context.dearlyPalette.primaryDeep,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      PhotoPreview(
+        tag: widget.tag,
+        url: widget.url,
+        storagePath: widget.storagePath,
+        radius: 12,
+        onDoubleTap: () {
+          _burst.currentState?.play();
+          widget.onHeart();
+        },
+      ),
+      ReactionBurst(key: _burst, emoji: widget.burstEmoji, size: 80),
+    ],
+  );
 }
 
 class _VisibilityPill extends StatelessWidget {

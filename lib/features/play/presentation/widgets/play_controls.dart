@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/preferences/device_preferences_provider.dart';
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_icons.dart';
 import '../../../../core/widgets/cozy_motion.dart';
 import '../../domain/play_models.dart';
 
@@ -80,7 +81,29 @@ class PlayPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: p.emphasis, size: 17),
+            switch (icon) {
+              Icons.nightlight_round => const DearlyIcon(
+                DearlyGlyph.moon,
+                size: 18,
+              ),
+              Icons.rocket_launch_rounded => const DearlyIcon(
+                DearlyGlyph.goals,
+                size: 18,
+              ),
+              Icons.bolt_rounded => const DearlyIcon(
+                DearlyGlyph.decide,
+                size: 18,
+              ),
+              Icons.favorite_rounded => const DearlyIcon(
+                DearlyGlyph.heart,
+                size: 18,
+              ),
+              Icons.edit_note_rounded ||
+              Icons.edit_rounded => const DearlyIcon(DearlyGlyph.pen, size: 18),
+              Icons.auto_awesome_rounded || Icons.celebration_rounded =>
+                const DearlyIcon(DearlyGlyph.star, size: 18),
+              _ => DearlyIconBadge(size: 23, child: Icon(icon, size: 16)),
+            },
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -106,12 +129,12 @@ class PlayHowItWorksBanner extends StatefulWidget {
     super.key,
     required this.text,
     this.tipId,
-    this.icon = Icons.tips_and_updates_outlined,
+    this.glyph = DearlyGlyph.play,
   });
 
   final String text;
   final String? tipId;
-  final IconData icon;
+  final DearlyGlyph glyph;
 
   @override
   State<PlayHowItWorksBanner> createState() => _PlayHowItWorksBannerState();
@@ -166,7 +189,7 @@ class _PlayHowItWorksBannerState extends State<PlayHowItWorksBanner> {
       ),
       child: Row(
         children: [
-          Icon(widget.icon, size: 18, color: p.emphasis),
+          DearlyIconBadge(size: 32, child: DearlyIcon(widget.glyph, size: 21)),
           const SizedBox(width: 7),
           Expanded(
             child: Text(

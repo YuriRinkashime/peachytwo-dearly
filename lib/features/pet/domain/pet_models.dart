@@ -174,6 +174,34 @@ enum PetAccessory {
     label: 'Knit Scarf',
     emoji: '🧣',
     requiredXp: 120,
+  ),
+  flowerCrown(
+    dbValue: 'flower_crown',
+    label: 'Flower Crown',
+    emoji: '🌼',
+    requiredXp: 0,
+    priceTreats: 5,
+  ),
+  cozyHoodie(
+    dbValue: 'cozy_hoodie',
+    label: 'Cozy Hoodie',
+    emoji: '🧥',
+    requiredXp: 0,
+    priceTreats: 6,
+  ),
+  tinyGlasses(
+    dbValue: 'tiny_glasses',
+    label: 'Tiny Glasses',
+    emoji: '🤓',
+    requiredXp: 0,
+    priceTreats: 5,
+  ),
+  strawberryHat(
+    dbValue: 'strawberry_hat',
+    label: 'Strawberry Hat',
+    emoji: '🍓',
+    requiredXp: 0,
+    priceTreats: 7,
   );
 
   const PetAccessory({
@@ -181,14 +209,21 @@ enum PetAccessory {
     required this.label,
     required this.emoji,
     required this.requiredXp,
+    this.priceTreats = 0,
   });
 
   final String dbValue;
   final String label;
   final String emoji;
   final int requiredXp;
+  final int priceTreats;
 
-  bool isUnlockedFor(int xp) => xp >= requiredXp;
+  bool get isShopOutfit => priceTreats > 0;
+
+  bool isUnlockedFor(int xp, {List<String> ownedAccessories = const []}) {
+    if (isShopOutfit) return ownedAccessories.contains(dbValue);
+    return xp >= requiredXp || ownedAccessories.contains(dbValue);
+  }
 
   static PetAccessory? tryFromDbValue(String? value) {
     if (value == null) return null;
@@ -516,6 +551,9 @@ class PetDiaryEntry {
     'adventure_claim' => '📮',
     'decor_buy' => '🏡',
     'evolve' => '✨',
+    'minigame' => '🎮',
+    'daily_wish' => '🌟',
+    'badge' => '🏅',
     _ => '🐾',
   };
 
@@ -556,6 +594,12 @@ class CouplePet {
     this.adventureStartedAt,
     this.adventureEndsAt,
     this.collectedStickers = const [],
+    this.minigameLastPlayedAt,
+    this.minigameHighScore = 0,
+    this.unlockedBadges = const [],
+    this.dailyWishDate,
+    this.completedWishes = const [],
+    this.ownedAccessories = const [],
     this.lastFedAt,
     this.lastCuddledAt,
     this.lastPlayedAt,
@@ -588,6 +632,12 @@ class CouplePet {
   final DateTime? adventureStartedAt;
   final DateTime? adventureEndsAt;
   final List<String> collectedStickers;
+  final DateTime? minigameLastPlayedAt;
+  final int minigameHighScore;
+  final List<String> unlockedBadges;
+  final DateTime? dailyWishDate;
+  final List<String> completedWishes;
+  final List<String> ownedAccessories;
   final DateTime? lastFedAt;
   final DateTime? lastCuddledAt;
   final DateTime? lastPlayedAt;
@@ -619,6 +669,12 @@ class CouplePet {
   bool ownsProp(PetRoomProp prop) => ownedProps.contains(prop.dbValue);
 
   bool hasPropPlaced(PetRoomProp prop) => roomProps.contains(prop.dbValue);
+
+  bool ownsAccessory(PetAccessory item) =>
+      item.isUnlockedFor(xp, ownedAccessories: ownedAccessories);
+
+  bool hasBadge(PetMilestoneBadge badge) =>
+      unlockedBadges.contains(badge.dbValue);
 
   DateTime? lastActionTime(PetCareAction action) => switch (action) {
     PetCareAction.feed => lastFedAt,
@@ -672,6 +728,12 @@ class CouplePet {
       adventureStartedAt: parseTs(json['adventure_started_at']),
       adventureEndsAt: parseTs(json['adventure_ends_at']),
       collectedStickers: parseStringList(json['collected_stickers']),
+      minigameLastPlayedAt: parseTs(json['minigame_last_played_at']),
+      minigameHighScore: (json['minigame_high_score'] as num?)?.toInt() ?? 0,
+      unlockedBadges: parseStringList(json['unlocked_badges']),
+      dailyWishDate: parseTs(json['daily_wish_date']),
+      completedWishes: parseStringList(json['completed_wishes']),
+      ownedAccessories: parseStringList(json['owned_accessories']),
       lastFedAt: parseTs(json['last_fed_at']),
       lastCuddledAt: parseTs(json['last_cuddled_at']),
       lastPlayedAt: parseTs(json['last_played_at']),
@@ -809,9 +871,261 @@ class PetAdventureClaimResult {
   }
 }
 
+// -----------------------------------------------------------------------------
+// Pet 3.0: Catch-the-Peach Mini-Game, Daily Wishes & Milestone Badges
+// -----------------------------------------------------------------------------
+
+enum PetDailyWish {
+  petCuddle(
+    dbValue: 'pet_cuddle',
+    title: 'Give your pet a cuddle or feed',
+    subtitle: 'Tap Feed or Cuddle above to make them smile',
+    emoji: '🤗',
+  ),
+  dailyConnect(
+    dbValue: 'daily_connect',
+    title: 'Connect with your partner today',
+    subtitle: 'Share a mood, love note, chat, or cozy check-in',
+    emoji: '💌',
+  );
+
+  const PetDailyWish({
+    required this.dbValue,
+    required this.title,
+    required this.subtitle,
+    required this.emoji,
+  });
+
+  final String dbValue;
+  final String title;
+  final String subtitle;
+  final String emoji;
+
+  static PetDailyWish? tryFromDbValue(String? value) {
+    for (final w in PetDailyWish.values) {
+      if (w.dbValue == value) return w;
+    }
+    return null;
+  }
+}
+
+enum PetMilestoneBadge {
+  firstFriend(
+    dbValue: 'first_friend',
+    label: 'First Friend',
+    emoji: '🐾',
+    description: 'Play or fulfill a wish with your pet',
+  ),
+  streak7(
+    dbValue: 'streak_7',
+    label: '7-Day Streak',
+    emoji: '🔥',
+    description: 'Reach a 7-day care streak together',
+  ),
+  explorer5(
+    dbValue: 'explorer_5',
+    label: 'Explorer',
+    emoji: '🧭',
+    description: 'Collect 5 adventure stickers',
+  ),
+  gamer20(
+    dbValue: 'gamer_20',
+    label: 'Peach Catcher',
+    emoji: '🍑',
+    description: 'Score 20+ in Catch the Peach',
+  );
+
+  const PetMilestoneBadge({
+    required this.dbValue,
+    required this.label,
+    required this.emoji,
+    required this.description,
+  });
+
+  final String dbValue;
+  final String label;
+  final String emoji;
+  final String description;
+
+  static PetMilestoneBadge? tryFromDbValue(String? value) {
+    for (final b in PetMilestoneBadge.values) {
+      if (b.dbValue == value) return b;
+    }
+    return null;
+  }
+}
+
+@immutable
+class PetMinigameResult {
+  const PetMinigameResult({
+    required this.ok,
+    this.reason,
+    this.retryAfterSeconds = 0,
+    this.score = 0,
+    this.isNewHighScore = false,
+    this.treatsAwarded = 0,
+    this.xpGained = 0,
+    this.evolved = false,
+    this.newlyUnlockedBadges = const [],
+    this.pet,
+  });
+
+  final bool ok;
+  final String? reason;
+  final int retryAfterSeconds;
+  final int score;
+  final bool isNewHighScore;
+  final int treatsAwarded;
+  final int xpGained;
+  final bool evolved;
+  final List<PetMilestoneBadge> newlyUnlockedBadges;
+  final CouplePet? pet;
+
+  factory PetMinigameResult.fromJson(Map<String, dynamic> json) {
+    final petJson = json['pet'];
+    final rawBadges = json['newly_unlocked_badges'];
+    final badges = <PetMilestoneBadge>[];
+    if (rawBadges is List) {
+      for (final raw in rawBadges.whereType<String>()) {
+        final badge = PetMilestoneBadge.tryFromDbValue(raw);
+        if (badge != null) badges.add(badge);
+      }
+    }
+    return PetMinigameResult(
+      ok: json['ok'] == true,
+      reason: json['reason'] as String?,
+      retryAfterSeconds: (json['retry_after_seconds'] as num?)?.toInt() ?? 0,
+      score: (json['score'] as num?)?.toInt() ?? 0,
+      isNewHighScore: json['is_new_high_score'] == true,
+      treatsAwarded: (json['treats_awarded'] as num?)?.toInt() ?? 0,
+      xpGained: (json['xp_gained'] as num?)?.toInt() ?? 0,
+      evolved: json['evolved'] == true,
+      newlyUnlockedBadges: List.unmodifiable(badges),
+      pet: petJson is Map<String, dynamic> ? CouplePet.fromJson(petJson) : null,
+    );
+  }
+}
+
+@immutable
+class PetDailyWishResult {
+  const PetDailyWishResult({
+    required this.ok,
+    this.reason,
+    this.wish,
+    this.treatsAwarded = 0,
+    this.xpGained = 0,
+    this.evolved = false,
+    this.pet,
+  });
+
+  final bool ok;
+  final String? reason;
+  final PetDailyWish? wish;
+  final int treatsAwarded;
+  final int xpGained;
+  final bool evolved;
+  final CouplePet? pet;
+
+  factory PetDailyWishResult.fromJson(Map<String, dynamic> json) {
+    final petJson = json['pet'];
+    return PetDailyWishResult(
+      ok: json['ok'] == true,
+      reason: json['reason'] as String?,
+      wish: PetDailyWish.tryFromDbValue(json['wish_id'] as String?),
+      treatsAwarded: (json['treats_awarded'] as num?)?.toInt() ?? 0,
+      xpGained: (json['xp_gained'] as num?)?.toInt() ?? 0,
+      evolved: json['evolved'] == true,
+      pet: petJson is Map<String, dynamic> ? CouplePet.fromJson(petJson) : null,
+    );
+  }
+}
+
 /// Pure evolution, gentle decay (sleepy floor 20, never permadeath),
 /// adventure timing, and cooldown math for Shared Couple Pet.
 abstract final class CouplePetMath {
+  static const Duration minigameCooldown = Duration(minutes: 30);
+
+  /// Remaining cooldown seconds before Catch the Peach can award rewards again.
+  static int remainingMinigameCooldownSeconds(CouplePet pet, {DateTime? now}) {
+    final last = pet.minigameLastPlayedAt;
+    if (last == null) return 0;
+    final current = (now ?? DateTime.now()).toUtc();
+    final unlockAt = last.toUtc().add(minigameCooldown);
+    final diffMs = unlockAt.difference(current).inMilliseconds;
+    if (diffMs <= 0) return 0;
+    return (diffMs / 1000).ceil();
+  }
+
+  /// Mirrors `complete_pet_minigame` server reward tiers (`>= 15` -> 2 treats).
+  static int previewMinigameTreats(int score) => score >= 15 ? 2 : 1;
+
+  /// Mirrors `complete_pet_minigame` server XP (`least(20, 6 + score / 3)`).
+  static int previewMinigameXp(int score) {
+    final clamped = score < 0 ? 0 : score;
+    return (6 + (clamped ~/ 3)).clamp(6, 20);
+  }
+
+  static bool _isSameUtcDate(DateTime a, DateTime b) {
+    final ua = a.toUtc();
+    final ub = b.toUtc();
+    return ua.year == ub.year && ua.month == ub.month && ua.day == ub.day;
+  }
+
+  static bool _isSameLocalDate(DateTime a, DateTime b) {
+    final la = a.toLocal();
+    final lb = b.toLocal();
+    return la.year == lb.year && la.month == lb.month && la.day == lb.day;
+  }
+
+  /// Whether [wish] has already been claimed on today's UTC day.
+  static bool isWishClaimedToday(
+    CouplePet pet,
+    PetDailyWish wish, {
+    DateTime? now,
+  }) {
+    final wishDate = pet.dailyWishDate;
+    if (wishDate == null) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    if (!_isSameUtcDate(wishDate, ref)) return false;
+    return pet.completedWishes.contains(wish.dbValue);
+  }
+
+  /// Count of daily wishes claimed on today's UTC day (`0..2`).
+  static int dailyWishesClaimedCount(CouplePet pet, {DateTime? now}) {
+    var count = 0;
+    for (final w in PetDailyWish.values) {
+      if (isWishClaimedToday(pet, w, now: now)) count++;
+    }
+    return count;
+  }
+
+  /// Live progress check for *"Give your pet a cuddle or feed"*.
+  static bool isPetCuddleWishComplete(CouplePet pet, {DateTime? now}) {
+    final ref = now ?? DateTime.now();
+    bool isToday(DateTime? ts) =>
+        ts != null && (_isSameUtcDate(ts, ref) || _isSameLocalDate(ts, ref));
+    return isToday(pet.lastCuddledAt) || isToday(pet.lastFedAt);
+  }
+
+  /// Friendly progress label for locked milestone badges.
+  static String badgeProgressHint(CouplePet pet, PetMilestoneBadge badge) {
+    return switch (badge) {
+      PetMilestoneBadge.firstFriend =>
+        pet.hasBadge(badge) ? 'Unlocked' : 'Play or claim a wish',
+      PetMilestoneBadge.streak7 =>
+        pet.hasBadge(badge)
+            ? 'Unlocked'
+            : '${pet.careStreak.clamp(0, 7)}/7 days',
+      PetMilestoneBadge.explorer5 =>
+        pet.hasBadge(badge)
+            ? 'Unlocked'
+            : '${pet.collectedStickers.length.clamp(0, 5)}/5 stickers',
+      PetMilestoneBadge.gamer20 =>
+        pet.hasBadge(badge)
+            ? 'Best: ${pet.minigameHighScore}'
+            : 'Best: ${pet.minigameHighScore}/20',
+    };
+  }
   static PetStage stageForXp(int xp) {
     if (xp >= 120) return PetStage.companion;
     if (xp >= 30) return PetStage.baby;
@@ -957,6 +1271,9 @@ abstract final class CouplePetMath {
     final action = PetCareAction.tryFromDbValue(pet.lastAction);
     if (actor != null && action != null) {
       return '$actor ${action.pastVerb} ${pet.name} $timeStr';
+    }
+    if (actor != null && pet.lastAction == 'minigame') {
+      return '$actor played Catch the Peach with ${pet.name} $timeStr';
     }
     if (actor != null && pet.lastAction == 'adopted') {
       return '$actor adopted ${pet.name} $timeStr';

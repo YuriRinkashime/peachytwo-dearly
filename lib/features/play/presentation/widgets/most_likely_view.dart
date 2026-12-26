@@ -3,11 +3,50 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_icons.dart';
+import '../../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/pastel_card.dart';
+import '../../../../core/widgets/pastel_selector.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../domain/play_models.dart';
 import 'play_controls.dart';
+
+/// Partitions Most Likely rounds into open/unanswered (`bothVotedAt == null`)
+/// vs revealed/answered (`bothVotedAt != null`).
+///
+/// When [myUserId] is supplied, open rounds that still need the current user's
+/// vote are placed ahead of rounds waiting on their partner so nothing gets
+/// buried.
+({List<LikelyRound> unanswered, List<LikelyRound> answered})
+partitionLikelyRounds(
+  List<LikelyRound> rounds, {
+  Set<String> keepInUnansweredIds = const {},
+  String? myUserId,
+}) {
+  final needsMyVote = <LikelyRound>[];
+  final waitingOnPartner = <LikelyRound>[];
+  final answered = <LikelyRound>[];
+  for (final round in rounds) {
+    if (!round.isRevealed || keepInUnansweredIds.contains(round.id)) {
+      if (myUserId != null &&
+          !round.isRevealed &&
+          round.voteFor(myUserId) == null) {
+        needsMyVote.add(round);
+      } else {
+        waitingOnPartner.add(round);
+      }
+    }
+    if (round.isRevealed) {
+      answered.add(round);
+    }
+  }
+  return (
+    unanswered: [...needsMyVote, ...waitingOnPartner],
+    answered: answered,
+  );
+}
 
 class MostLikelyView extends StatefulWidget {
   const MostLikelyView({
@@ -21,6 +60,8 @@ class MostLikelyView extends StatefulWidget {
     required this.partnerAvatarEmoji,
     this.myAvatarUrl,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.onCreatePresetRound,
     required this.onCreateCustomRound,
     required this.onSubmitVote,
@@ -37,6 +78,8 @@ class MostLikelyView extends StatefulWidget {
   final String partnerAvatarEmoji;
   final String? myAvatarUrl;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final Future<void> Function() onCreatePresetRound;
   final Future<void> Function(String customPrompt) onCreateCustomRound;
   final Future<void> Function(
@@ -54,7 +97,11 @@ class MostLikelyView extends StatefulWidget {
 
 class _MostLikelyViewState extends State<MostLikelyView> {
   bool _creating = false;
+  int _filterTab = 0; // 0 = Unanswered, 1 = Answered
   final Set<String> _votingRoundIds = <String>{};
+  // Keep rounds just voted on visible in Unanswered so couples immediately see
+  // the reveal card without it vanishing mid-tap.
+  final Set<String> _revealedHere = <String>{};
   Timer? _cooldownTimer;
 
   DateTime _currentTime() => (widget.nowProvider ?? DateTime.now)();
@@ -130,7 +177,10 @@ class _MostLikelyViewState extends State<MostLikelyView> {
   }) async {
     if (_votingRoundIds.contains(roundId)) return;
     context.selectionFeedback();
-    setState(() => _votingRoundIds.add(roundId));
+    setState(() {
+      _votingRoundIds.add(roundId);
+      _revealedHere.add(roundId);
+    });
     try {
       await widget.onSubmitVote(
         roundId,
@@ -156,10 +206,17 @@ class _MostLikelyViewState extends State<MostLikelyView> {
       now: _currentTime(),
     );
     final presetCoolingDown = presetCooldown > Duration.zero;
+    final split = partitionLikelyRounds(
+      widget.rounds,
+      keepInUnansweredIds: _revealedHere,
+      myUserId: widget.myUserId,
+    );
+    final visibleRounds = _filterTab == 0 ? split.unanswered : split.answered;
 
     return SliverList.list(
       children: [
         const PlayHowItWorksBanner(
+          glyph: DearlyGlyph.community,
           tipId: 'play_likely_tip',
           text: 'Vote secretly — both picks unlock together once you both choose!',
         ),
@@ -316,29 +373,88 @@ class _MostLikelyViewState extends State<MostLikelyView> {
               ],
             ),
           )
-        else
-          for (var i = 0; i < widget.rounds.length; i++) ...[
-            if (i > 0) const SizedBox(height: 14),
-            _LikelyRoundCard(
-              key: ValueKey(widget.rounds[i].id),
-              round: widget.rounds[i],
-              myUserId: widget.myUserId,
-              partnerUserId: widget.partnerUserId,
-              myName: widget.myName,
-              partnerName: widget.partnerName,
-              myAvatarEmoji: widget.myAvatarEmoji,
-              partnerAvatarEmoji: widget.partnerAvatarEmoji,
-              myAvatarUrl: widget.myAvatarUrl,
-              partnerAvatarUrl: widget.partnerAvatarUrl,
-              submitting: _votingRoundIds.contains(widget.rounds[i].id),
-              onVote: ({pickedUserId, isNobody = false}) => _handleVote(
-                widget.rounds[i].id,
-                pickedUserId: pickedUserId,
-                isNobody: isNobody,
-              ),
-              onDelete: () => widget.onDeleteRound(widget.rounds[i].id),
+        else ...[
+          if (split.answered.isNotEmpty || _filterTab != 0) ...[
+            PastelSelector(
+              icons: const [DearlyGlyph.lock, DearlyGlyph.letter],
+              labels: [
+                'Unanswered ($openCount)',
+                'Answered (${split.answered.length})',
+              ],
+              selectedIndex: _filterTab,
+              dots: [openCount > 0 && _filterTab != 0, false],
+              onChanged: (idx) {
+                setState(() {
+                  _filterTab = idx;
+                  if (idx == 1) _revealedHere.clear();
+                });
+              },
             ),
+            const SizedBox(height: 14),
           ],
+          if (_filterTab == 1 && split.answered.isNotEmpty) ...[
+            _LikelyAgreementSummaryBanner(
+              key: const ValueKey('likely-answered-summary'),
+              summary: summary,
+            ),
+            const SizedBox(height: 14),
+          ],
+          if (visibleRounds.isEmpty)
+            PastelCard(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+              child: Column(
+                children: [
+                  Text(
+                    _filterTab == 0
+                        ? 'All caught up on open rounds! ✨'
+                        : 'No answered rounds yet',
+                    style: text.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _filterTab == 0
+                        ? 'Start a new round above or revisit your ${split.answered.length} answered rounds.'
+                        : 'Once you and ${widget.partnerName} both vote, revealed rounds will live right here.',
+                    style: text.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                  if (_filterTab == 0 && split.answered.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _filterTab = 1),
+                      child: Text('View Answered (${split.answered.length})'),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else
+            for (var i = 0; i < visibleRounds.length; i++) ...[
+              if (i > 0) const SizedBox(height: 14),
+              _LikelyRoundCard(
+                key: ValueKey(visibleRounds[i].id),
+                round: visibleRounds[i],
+                myUserId: widget.myUserId,
+                partnerUserId: widget.partnerUserId,
+                myName: widget.myName,
+                partnerName: widget.partnerName,
+                myAvatarEmoji: widget.myAvatarEmoji,
+                partnerAvatarEmoji: widget.partnerAvatarEmoji,
+                myAvatarUrl: widget.myAvatarUrl,
+                partnerAvatarUrl: widget.partnerAvatarUrl,
+                myProfilePreview: widget.myProfilePreview,
+                partnerProfilePreview: widget.partnerProfilePreview,
+                submitting: _votingRoundIds.contains(visibleRounds[i].id),
+                onVote: ({pickedUserId, isNobody = false}) => _handleVote(
+                  visibleRounds[i].id,
+                  pickedUserId: pickedUserId,
+                  isNobody: isNobody,
+                ),
+                onDelete: () => widget.onDeleteRound(visibleRounds[i].id),
+              ),
+            ],
+        ],
       ],
     );
   }
@@ -356,6 +472,8 @@ class _LikelyRoundCard extends StatelessWidget {
     required this.partnerAvatarEmoji,
     this.myAvatarUrl,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.submitting,
     required this.onVote,
     required this.onDelete,
@@ -370,6 +488,8 @@ class _LikelyRoundCard extends StatelessWidget {
   final String partnerAvatarEmoji;
   final String? myAvatarUrl;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final bool submitting;
   final void Function({String? pickedUserId, bool isNobody}) onVote;
   final VoidCallback onDelete;
@@ -389,7 +509,7 @@ class _LikelyRoundCard extends StatelessWidget {
     final partnerVote = round.partnerVoteFor(myUserId);
 
     return PastelCard(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -400,7 +520,7 @@ class _LikelyRoundCard extends StatelessWidget {
                 child: PlayPill(
                   label: round.isPreset ? 'Preset' : 'Custom',
                   icon: round.isPreset
-                      ? Icons.casino_rounded
+                      ? Icons.auto_awesome_rounded
                       : Icons.edit_rounded,
                 ),
               ),
@@ -507,11 +627,7 @@ class _LikelyRoundCard extends StatelessWidget {
                         shape: BoxShape.circle,
                         border: Border.all(color: palette.cardBorder),
                       ),
-                      child: Icon(
-                        Icons.lock_clock_rounded,
-                        size: 20,
-                        color: palette.primaryDeep,
-                      ),
+                      child: const DearlyIcon(DearlyGlyph.lock),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -585,7 +701,13 @@ class _LikelyRoundCard extends StatelessWidget {
     final me = !isNobody && vote?.pickedUserId == myUserId;
     return Column(
       children: [
-        Text(title, style: text.bodySmall, textAlign: TextAlign.center),
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: text.titleSmall,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 6),
         _AvatarTile(
           emoji: vote == null
@@ -598,6 +720,9 @@ class _LikelyRoundCard extends StatelessWidget {
           avatarUrl: (vote == null || isNobody)
               ? null
               : (me ? myAvatarUrl : partnerAvatarUrl),
+          profilePreview: (vote == null || isNobody)
+              ? null
+              : (me ? myProfilePreview : partnerProfilePreview),
           label: vote == null ? '—' : _labelForVote(vote),
           fill: isNobody
               ? p.background
@@ -644,11 +769,13 @@ class _AvatarTile extends StatelessWidget {
   const _AvatarTile({
     required this.emoji,
     this.avatarUrl,
+    this.profilePreview,
     required this.label,
     required this.fill,
   });
   final String emoji;
   final String? avatarUrl;
+  final ProfilePreviewData? profilePreview;
   final String label;
   final Color fill;
 
@@ -665,24 +792,23 @@ class _AvatarTile extends StatelessWidget {
       ),
       child: Column(
         children: [
-          ExcludeSemantics(
-            child: avatarUrl != null && avatarUrl!.startsWith('avatars/')
-                ? DearlyAvatar(avatarUrl: avatarUrl, size: 54)
-                : Container(
-                    width: 54,
-                    height: 54,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: p.cardSurface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      emoji,
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 32, height: 1.2),
-                    ),
-                  ),
-          ),
+          if (avatarUrl != null || profilePreview != null)
+            DearlyAvatar(
+              avatarUrl: avatarUrl,
+              size: 54,
+              profilePreview: profilePreview,
+            )
+          else if (emoji == '🤷' || emoji == '…')
+            DearlyIconBadge(
+              size: 54,
+              child: Icon(
+                emoji == '🤷'
+                    ? Icons.person_off_rounded
+                    : Icons.more_horiz_rounded,
+              ),
+            )
+          else
+            DearlyPresetAvatar.fromEmoji(emoji, size: 54),
           const SizedBox(height: 8),
           Text(
             label,
@@ -691,6 +817,69 @@ class _AvatarTile extends StatelessWidget {
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(color: p.textPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LikelyAgreementSummaryBanner extends StatelessWidget {
+  const _LikelyAgreementSummaryBanner({super.key, required this.summary});
+
+  final LikelyAgreementSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final plotTwists = (summary.revealedCount - summary.agreedCount).clamp(
+      0,
+      summary.revealedCount,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: palette.surfaceSoft,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: palette.cardBorder, width: 1.2),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const DearlyIcon(DearlyGlyph.medal, size: 22),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${summary.agreementPercent}% in sync',
+                  style: text.titleSmall?.copyWith(
+                    color: palette.emphasis,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              PlayPill(
+                label: 'Twins: ${summary.agreedCount}',
+                icon: Icons.favorite_rounded,
+              ),
+              PlayPill(
+                label: 'Plot twists: $plotTwists',
+                icon: Icons.shuffle_rounded,
+              ),
+            ],
           ),
         ],
       ),

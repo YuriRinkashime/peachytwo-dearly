@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:dearly/core/widgets/dearly_icons.dart';
 import 'package:dearly/core/notifications/notification_models.dart';
 import 'package:dearly/core/notifications/notification_providers.dart';
 import 'package:dearly/core/notifications/sweet_nudge_scheduler.dart';
@@ -206,7 +207,12 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 650));
       expect(find.byType(AmbientPetals), findsOneWidget);
-      expect(find.byIcon(Icons.card_giftcard_rounded), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is DearlyIcon && w.glyph == DearlyGlyph.link,
+        ),
+        findsOneWidget,
+      );
       expect(find.byIcon(Icons.open_in_new_rounded), findsOneWidget);
       await tester.drag(find.text('Gifts & Surprises'), const Offset(-170, 0));
       await tester.pump();

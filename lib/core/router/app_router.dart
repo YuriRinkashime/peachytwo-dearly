@@ -20,6 +20,7 @@ import '../../features/onboarding/presentation/onboarding_wizard_screen.dart';
 import '../../features/onboarding/presentation/pairing_screen.dart';
 import '../../features/pet/presentation/couple_pet_screen.dart';
 import '../../features/play/play_screen.dart';
+import '../../features/settings/presentation/developer_feedback_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/settings/presentation/unlink_couple_screen.dart';
 import '../config/missing_config_screen.dart';
@@ -91,6 +92,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         '/boop',
         '/settings',
         '/settings/unlink',
+        '/settings/developer-feedback',
       };
       if (!pairedLocations.contains(location)) {
         return '/home';
@@ -164,6 +166,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'unlink',
             builder: (context, state) => const UnlinkCoupleScreen(),
+          ),
+          GoRoute(
+            path: 'developer-feedback',
+            builder: (context, state) => const DeveloperFeedbackScreen(),
           ),
         ],
       ),

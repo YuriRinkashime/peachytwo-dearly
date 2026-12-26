@@ -2,8 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/dearly_icons.dart';
+import '../../core/widgets/dearly_avatar.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/pastel_selector.dart';
+import '../../core/widgets/profile_preview_sheet.dart';
 import '../../core/widgets/swipe_section.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import 'presentation/goals_providers.dart';
@@ -73,11 +76,18 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(coupleSessionProvider).asData?.value;
-    final partnerName = (session?.partnerProfile?.nickname?.isNotEmpty ?? false)
-        ? session!.partnerProfile!.nickname!
+    final partner = session?.partnerProfile;
+    final partnerName = (partner?.nickname?.isNotEmpty ?? false)
+        ? partner!.nickname!
         : 'your partner';
-    final capsules =
-        ref.watch(timeCapsulesProvider).asData?.value ?? const [];
+    final partnerPreview = partner == null
+        ? null
+        : ProfilePreviewData.fromUserProfile(
+            partner,
+            isSelf: false,
+            isPartner: true,
+          );
+    final capsules = ref.watch(timeCapsulesProvider).asData?.value ?? const [];
     final hasReadyCapsule = capsules.any((c) => c.isReadyToUnsealAt());
 
     final text = Theme.of(context).textTheme;
@@ -94,16 +104,40 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Couple Goals', style: text.headlineSmall),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Dreams, savings & future letters with $partnerName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmall,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Couple Goals', style: text.headlineSmall),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Dreams, savings & future letters with $partnerName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (partnerPreview != null) ...[
+                        const SizedBox(width: 10),
+                        DearlyAvatar(
+                          avatarUrl: partner?.avatarUrl,
+                          size: 38,
+                          profilePreview: partnerPreview,
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 14),
                   PastelSelector(
+                    icons: const [
+                      DearlyGlyph.bucket,
+                      DearlyGlyph.jar,
+                      DearlyGlyph.letter,
+                    ],
                     labels: const ['Bucket List', 'Date Fund', 'Capsules'],
                     selectedIndex: _activeTab,
                     dots: [false, false, hasReadyCapsule],
@@ -179,12 +213,7 @@ class _KeepAliveGoalsTabState extends State<_KeepAliveGoalsTab>
       child: ListView(
         key: widget.storageKey,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          20,
-          2,
-          20,
-          context.bottomNavClearance,
-        ),
+        padding: EdgeInsets.fromLTRB(20, 2, 20, context.bottomNavClearance),
         children: [widget.child],
       ),
     );

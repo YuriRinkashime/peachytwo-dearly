@@ -15,13 +15,59 @@ import '../preferences/device_preferences.dart';
 import 'notification_models.dart';
 import 'sweet_nudge_scheduler.dart';
 
+/// Delivery channel chosen for an incoming Realtime `couple_notifications` row.
+enum IncomingNotificationChannel { suppress, inAppBanner, systemTray }
+
+/// Pure foreground/background routing policy for incoming partner notifications.
+///
+/// Guarantees that system tray notifications (`flutter_local_notifications.show`)
+/// are NEVER fired while the app is in the foreground, and suppresses even the
+/// in-app banner for incoming chat messages while the user is already on `/chat`.
+abstract final class NotificationDeliveryPolicy {
+  static bool isChatRoute(String route) {
+    final normalized = route.trim();
+    return normalized == '/chat' || normalized.startsWith('/chat?');
+  }
+
+  static IncomingNotificationChannel decide({
+    required CoupleNotification notification,
+    required bool isAppInForeground,
+    required String activeRoute,
+    required bool notificationsEnabled,
+    String? currentUserId,
+  }) {
+    if (notification.isRead) return IncomingNotificationChannel.suppress;
+    if (currentUserId != null && notification.senderId == currentUserId) {
+      return IncomingNotificationChannel.suppress;
+    }
+    if (notification.type == CoupleNotificationType.unlinkCompleted) {
+      return IncomingNotificationChannel.suppress;
+    }
+
+    if (isAppInForeground) {
+      if (notification.type == CoupleNotificationType.chat &&
+          isChatRoute(activeRoute)) {
+        return IncomingNotificationChannel.suppress;
+      }
+      return IncomingNotificationChannel.inAppBanner;
+    }
+
+    if (!notificationsEnabled) {
+      return IncomingNotificationChannel.suppress;
+    }
+    return IncomingNotificationChannel.systemTray;
+  }
+}
+
 /// Safe Android-first wrapper around `flutter_local_notifications`.
 ///
 /// Gracefully no-ops in widget tests or unsupported environments so UI tests
 /// and non-Android hosts never crash on missing platform channels.
 class NotificationService {
-  NotificationService({FlutterLocalNotificationsPlugin? plugin})
-    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+  NotificationService({
+    FlutterLocalNotificationsPlugin? plugin,
+    this.isAndroidOverride,
+  }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const _nudgesChannelId = 'dearly_sweet_nudges';
   static const _nudgesChannelName = 'Sweet Nudges';
@@ -49,11 +95,23 @@ class NotificationService {
       'Sweet unlock-day reminders when your sealed Open-When Time Capsules are ready to read.';
 
   final FlutterLocalNotificationsPlugin _plugin;
+  final bool? isAndroidOverride;
   bool _initialized = false;
   bool _tzInitialized = false;
+  bool isAppInForeground = true;
+  String activeRoute = '/home';
+  final Set<int> _activeChatNotificationIds = <int>{};
   void Function(String? payload)? _onNotificationTap;
 
-  bool get _isAndroid => !kIsWeb && Platform.isAndroid;
+  bool get _isAndroid => isAndroidOverride ?? (!kIsWeb && Platform.isAndroid);
+
+  /// Stable Android notification ID derived from a `couple_notifications` row ID.
+  static int partnerNotificationNumericId(String notificationId) =>
+      2000 + (notificationId.hashCode.abs() % 50000);
+
+  @visibleForTesting
+  Set<int> get activeChatNotificationIds =>
+      Set<int>.unmodifiable(_activeChatNotificationIds);
 
   bool get supportsRuntimePermissionPrompt => _isAndroid;
 
@@ -440,14 +498,21 @@ class NotificationService {
     return msg;
   }
 
-  Future<void> showPartnerEventNotification(
+  Future<bool> showPartnerEventNotification(
     CoupleNotification notification, {
     required bool enabled,
+    bool? inForegroundOverride,
   }) async {
-    if (!enabled || !_isAndroid) return;
+    final inForeground = inForegroundOverride ?? isAppInForeground;
+    // Strict foreground split: NEVER show an Android system tray alert
+    // while the app is open in the foreground.
+    if (inForeground || !enabled || !_isAndroid) return false;
     await initialize();
     try {
-      final numericId = 2000 + (notification.id.hashCode.abs() % 50000);
+      final numericId = partnerNotificationNumericId(notification.id);
+      if (notification.type == CoupleNotificationType.chat) {
+        _activeChatNotificationIds.add(numericId);
+      }
       await _plugin.show(
         id: numericId,
         title: notification.title,
@@ -463,8 +528,31 @@ class NotificationService {
         ),
         payload: NotificationDeepLink.serializePayload(notification),
       );
+      return true;
     } catch (_) {
       // Safe no-op in tests.
+      return false;
+    }
+  }
+
+  /// Cancels any active Android system-tray notifications belonging to chat
+  /// messages so opening `/chat` clears stale tray badges immediately.
+  Future<void> cancelActiveChatNotifications({
+    Iterable<String> notificationIds = const [],
+  }) async {
+    final idsToCancel = <int>{
+      ..._activeChatNotificationIds,
+      for (final id in notificationIds) partnerNotificationNumericId(id),
+    };
+    _activeChatNotificationIds.clear();
+    if (!_isAndroid || idsToCancel.isEmpty) return;
+    await initialize();
+    for (final numericId in idsToCancel) {
+      try {
+        await _plugin.cancel(id: numericId);
+      } catch (_) {
+        // Ignore individual cancellation errors.
+      }
     }
   }
 }

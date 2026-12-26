@@ -122,6 +122,108 @@ abstract final class PinHasher {
   }
 }
 
+/// Curated emoji choices for the per-device double-tap default reaction.
+const List<String> kDefaultReactionChoices = [
+  '❤️',
+  '🥰',
+  '🥺',
+  '😂',
+  '🍑',
+  '✨',
+  '🔥',
+];
+
+const String kFallbackDefaultReactionEmoji = '❤️';
+
+String normalizeDefaultReactionEmoji(String? raw) {
+  final trimmed = raw?.trim();
+  if (trimmed != null && kDefaultReactionChoices.contains(trimmed)) {
+    return trimmed;
+  }
+  return kFallbackDefaultReactionEmoji;
+}
+
+/// Local per-device chat background pattern painted behind chat bubbles.
+enum ChatWallpaperStyle {
+  clean(
+    storageValue: 'clean',
+    label: 'Clean',
+    subtitle: 'Pure soft pastel canvas',
+  ),
+  softHearts(
+    storageValue: 'soft_hearts',
+    label: 'Soft Hearts',
+    subtitle: 'Subtle floating pastel hearts',
+  ),
+  tinyStars(
+    storageValue: 'tiny_stars',
+    label: 'Tiny Stars',
+    subtitle: 'Gentle twinkling starlight',
+  ),
+  cozyGrid(
+    storageValue: 'cozy_grid',
+    label: 'Cozy Grid',
+    subtitle: 'Stationery notebook grid',
+  ),
+  warmDots(
+    storageValue: 'warm_dots',
+    label: 'Warm Dots',
+    subtitle: 'Soft polka-dot paper',
+  );
+
+  const ChatWallpaperStyle({
+    required this.storageValue,
+    required this.label,
+    required this.subtitle,
+  });
+
+  final String storageValue;
+  final String label;
+  final String subtitle;
+
+  static ChatWallpaperStyle fromStorage(String? value) {
+    for (final style in ChatWallpaperStyle.values) {
+      if (style.storageValue == value) return style;
+    }
+    return ChatWallpaperStyle.clean;
+  }
+}
+
+/// Local per-device card corner style read by `PastelCard`.
+enum CardCornerStyle {
+  cozy(
+    storageValue: 'cozy',
+    label: 'Cozy',
+    subtitle: '24px soft rounded corners',
+    radius: 24.0,
+  ),
+  crisp(
+    storageValue: 'crisp',
+    label: 'Crisp',
+    subtitle: '14px clean modern corners',
+    radius: 14.0,
+  );
+
+  const CardCornerStyle({
+    required this.storageValue,
+    required this.label,
+    required this.subtitle,
+    required this.radius,
+  });
+
+  final String storageValue;
+  final String label;
+  final String subtitle;
+  final double radius;
+
+  static CardCornerStyle fromStorage(String? value) {
+    for (final style in CardCornerStyle.values) {
+      if (style.storageValue == value) return style;
+    }
+    return CardCornerStyle.cozy;
+  }
+}
+
 @immutable
 class DevicePreferences {
   const DevicePreferences({
@@ -134,6 +236,13 @@ class DevicePreferences {
     this.petRemindersEnabled = true,
     this.hasAskedNotificationPermission = false,
     this.cachedThemeId = 'strawberry_milk',
+    this.defaultReactionEmoji = kFallbackDefaultReactionEmoji,
+    this.chatWallpaper = ChatWallpaperStyle.clean,
+    this.cardCornerStyle = CardCornerStyle.cozy,
+    this.showHomeQuickList = true,
+    this.showHomeLatestDoodle = true,
+    this.showHomeCouplePet = true,
+    this.showHomeMonthsary = true,
     this.dismissedDecideExplainer = false,
     this.dismissedTips = const <String>{},
     this.boopCooldownUntilMs,
@@ -149,10 +258,23 @@ class DevicePreferences {
   final bool petRemindersEnabled;
   final bool hasAskedNotificationPermission;
   final String cachedThemeId;
+  final String defaultReactionEmoji;
+  final ChatWallpaperStyle chatWallpaper;
+  final CardCornerStyle cardCornerStyle;
+  final bool showHomeQuickList;
+  final bool showHomeLatestDoodle;
+  final bool showHomeCouplePet;
+  final bool showHomeMonthsary;
   final bool dismissedDecideExplainer;
   final Set<String> dismissedTips;
   final int? boopCooldownUntilMs;
   final String? pinHash;
+
+  int get visibleOptionalHomeSectionCount =>
+      (showHomeQuickList ? 1 : 0) +
+      (showHomeLatestDoodle ? 1 : 0) +
+      (showHomeCouplePet ? 1 : 0) +
+      (showHomeMonthsary ? 1 : 0);
 
   bool isTipDismissed(String tipId) {
     if (tipId == 'decide_explainer' && dismissedDecideExplainer) return true;
@@ -175,6 +297,13 @@ class DevicePreferences {
     bool? petRemindersEnabled,
     bool? hasAskedNotificationPermission,
     String? cachedThemeId,
+    String? defaultReactionEmoji,
+    ChatWallpaperStyle? chatWallpaper,
+    CardCornerStyle? cardCornerStyle,
+    bool? showHomeQuickList,
+    bool? showHomeLatestDoodle,
+    bool? showHomeCouplePet,
+    bool? showHomeMonthsary,
     bool? dismissedDecideExplainer,
     Set<String>? dismissedTips,
     int? boopCooldownUntilMs,
@@ -193,6 +322,15 @@ class DevicePreferences {
       hasAskedNotificationPermission:
           hasAskedNotificationPermission ?? this.hasAskedNotificationPermission,
       cachedThemeId: cachedThemeId ?? this.cachedThemeId,
+      defaultReactionEmoji: defaultReactionEmoji == null
+          ? this.defaultReactionEmoji
+          : normalizeDefaultReactionEmoji(defaultReactionEmoji),
+      chatWallpaper: chatWallpaper ?? this.chatWallpaper,
+      cardCornerStyle: cardCornerStyle ?? this.cardCornerStyle,
+      showHomeQuickList: showHomeQuickList ?? this.showHomeQuickList,
+      showHomeLatestDoodle: showHomeLatestDoodle ?? this.showHomeLatestDoodle,
+      showHomeCouplePet: showHomeCouplePet ?? this.showHomeCouplePet,
+      showHomeMonthsary: showHomeMonthsary ?? this.showHomeMonthsary,
       dismissedDecideExplainer:
           dismissedDecideExplainer ?? this.dismissedDecideExplainer,
       dismissedTips: dismissedTips ?? this.dismissedTips,
@@ -217,6 +355,13 @@ class DevicePreferences {
             other.hasAskedNotificationPermission ==
                 hasAskedNotificationPermission &&
             other.cachedThemeId == cachedThemeId &&
+            other.defaultReactionEmoji == defaultReactionEmoji &&
+            other.chatWallpaper == chatWallpaper &&
+            other.cardCornerStyle == cardCornerStyle &&
+            other.showHomeQuickList == showHomeQuickList &&
+            other.showHomeLatestDoodle == showHomeLatestDoodle &&
+            other.showHomeCouplePet == showHomeCouplePet &&
+            other.showHomeMonthsary == showHomeMonthsary &&
             other.dismissedDecideExplainer == dismissedDecideExplainer &&
             setEquals(other.dismissedTips, dismissedTips) &&
             other.boopCooldownUntilMs == boopCooldownUntilMs &&
@@ -224,7 +369,7 @@ class DevicePreferences {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     graphicsQuality,
     nudgeFrequency,
     quietStartHour,
@@ -234,9 +379,16 @@ class DevicePreferences {
     petRemindersEnabled,
     hasAskedNotificationPermission,
     cachedThemeId,
+    defaultReactionEmoji,
+    chatWallpaper,
+    cardCornerStyle,
+    showHomeQuickList,
+    showHomeLatestDoodle,
+    showHomeCouplePet,
+    showHomeMonthsary,
     dismissedDecideExplainer,
     Object.hashAllUnordered(dismissedTips),
     boopCooldownUntilMs,
     pinHash,
-  );
+  ]);
 }

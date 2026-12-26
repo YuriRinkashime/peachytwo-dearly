@@ -9,9 +9,11 @@ import '../../core/notifications/notification_models.dart';
 import '../../core/notifications/notification_providers.dart';
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/dearly_icons.dart';
 import '../../core/widgets/dismissible_tip_banner.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/cozy_motion.dart';
+import '../../core/widgets/profile_preview_sheet.dart';
 import '../chat/presentation/chat_providers.dart';
 import '../chat/presentation/chat_screen.dart';
 import '../doodle/presentation/doodle_providers.dart';
@@ -108,6 +110,14 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
         partnerAvatar: partnerAvatar,
         partnerAvatarUrl: partner?.avatarUrl,
         partnerBio: partner?.bio,
+        partnerProfilePreview: partner == null
+            ? null
+            : ProfilePreviewData.fromUserProfile(
+                partner,
+                isSelf: false,
+                isPartner: true,
+                partnerStatus: partnerStatus,
+              ),
         partnerStatus: partnerStatus,
         onReact: (status, emoji) => ref
             .read(coupleStatusesProvider.notifier)
@@ -306,15 +316,17 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
             duration: const Duration(milliseconds: 1800),
             content: !context.ultraMotion
                 ? toast
-                : toast
-                      .animate()
-                      .slideY(
-                        begin: .35,
-                        end: 0,
-                        duration: 320.ms,
-                        curve: Curves.easeOutBack,
-                      )
-                      .fadeIn(duration: 180.ms),
+                : RepaintBoundary(
+                    child: toast
+                        .animate()
+                        .slideY(
+                          begin: .35,
+                          end: 0,
+                          duration: 320.ms,
+                          curve: Curves.easeOutBack,
+                        )
+                        .fadeIn(duration: 180.ms),
+                  ),
           ),
           snackBarAnimationStyle: context.reduceMotion
               ? AnimationStyle.noAnimation
@@ -363,6 +375,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(coupleSessionProvider).asData?.value;
+    final prefs = ref.watch(devicePreferencesProvider);
     final unreadCount = ref.watch(unreadNotificationCountProvider);
     final unreadChatCount = ref.watch(unreadChatCountProvider);
     final couplePet = ref.watch(couplePetProvider).asData?.value;
@@ -540,10 +553,9 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(
-                                  Icons.public_rounded,
-                                  color: palette.emphasis,
-                                  size: 20,
+                                const DearlyIcon(
+                                  DearlyGlyph.community,
+                                  size: 23,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -586,6 +598,21 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   myAvatarUrl: me?.avatarUrl,
                   partnerAvatarUrl: partner?.avatarUrl,
                   partnerBio: partner?.bio,
+                  myProfilePreview: me == null
+                      ? null
+                      : ProfilePreviewData.fromUserProfile(
+                          me,
+                          isSelf: true,
+                          isPartner: false,
+                        ),
+                  partnerProfilePreview: partner == null
+                      ? null
+                      : ProfilePreviewData.fromUserProfile(
+                          partner,
+                          isSelf: false,
+                          isPartner: true,
+                          partnerStatus: partnerStatus,
+                        ),
                   myStatus: myStatus,
                   partnerStatus: partnerStatus,
                   onSaveStatusDraft: (draft) => ref
@@ -678,18 +705,21 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                       .removeCountdown(id),
                 ),
               ),
-              const SizedBox(height: 16),
-              CozyEntrance(
-                delayMs: 80,
-                child: CouplePetHomeCard(
-                  pet: couplePet,
-                  myUserId: myUserId,
-                  myName: myName,
-                  partnerName: partnerName,
-                  onTap: _openPet,
+              if (prefs.showHomeCouplePet) ...[
+                const SizedBox(height: 16),
+                CozyEntrance(
+                  delayMs: 80,
+                  child: CouplePetHomeCard(
+                    pet: couplePet,
+                    myUserId: myUserId,
+                    myName: myName,
+                    partnerName: partnerName,
+                    onTap: _openPet,
+                  ),
                 ),
-              ),
-              if (couple?.celebrateMonthsary == true) ...[
+              ],
+              if (couple?.celebrateMonthsary == true &&
+                  prefs.showHomeMonthsary) ...[
                 const SizedBox(height: 16),
                 CozyEntrance(
                   delayMs: 90,
@@ -699,16 +729,18 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              CozyEntrance(
-                delayMs: 100,
-                child: LatestDoodleHomeCard(
-                  doodle: latestDoodle,
-                  myUserId: myUserId,
-                  myName: myName,
-                  partnerName: partnerName,
+              if (prefs.showHomeLatestDoodle) ...[
+                const SizedBox(height: 16),
+                CozyEntrance(
+                  delayMs: 100,
+                  child: LatestDoodleHomeCard(
+                    doodle: latestDoodle,
+                    myUserId: myUserId,
+                    myName: myName,
+                    partnerName: partnerName,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               CozyEntrance(
                 delayMs: 120,
@@ -731,30 +763,35 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              CozyEntrance(
-                delayMs: 180,
-                child: SharedListSection(
-                  items: listItems,
-                  onAddItem: (title, category) => ref
-                      .read(sharedListProvider.notifier)
-                      .addItem(title: title, category: category),
-                  onToggleItem: (item) => _runSafe(
-                    () =>
-                        ref.read(sharedListProvider.notifier).toggleItem(item),
-                    'Couldn’t update item right now.',
-                  ),
-                  onDeleteItem: (id) => _runSafe(
-                    () => ref.read(sharedListProvider.notifier).deleteItem(id),
-                    'Couldn’t remove item right now.',
-                  ),
-                  onClearCompleted: () => _runSafe(
-                    () =>
-                        ref.read(sharedListProvider.notifier).clearCompleted(),
-                    'Couldn’t clear completed items right now.',
+              if (prefs.showHomeQuickList) ...[
+                const SizedBox(height: 16),
+                CozyEntrance(
+                  delayMs: 180,
+                  child: SharedListSection(
+                    items: listItems,
+                    onAddItem: (title, category) => ref
+                        .read(sharedListProvider.notifier)
+                        .addItem(title: title, category: category),
+                    onToggleItem: (item) => _runSafe(
+                      () => ref
+                          .read(sharedListProvider.notifier)
+                          .toggleItem(item),
+                      'Couldn’t update item right now.',
+                    ),
+                    onDeleteItem: (id) => _runSafe(
+                      () =>
+                          ref.read(sharedListProvider.notifier).deleteItem(id),
+                      'Couldn’t remove item right now.',
+                    ),
+                    onClearCompleted: () => _runSafe(
+                      () => ref
+                          .read(sharedListProvider.notifier)
+                          .clearCompleted(),
+                      'Couldn’t clear completed items right now.',
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -795,7 +832,9 @@ class _HeaderCircleButton extends StatelessWidget {
               child: SizedBox(
                 width: 48,
                 height: 48,
-                child: Icon(icon, size: 22, color: palette.emphasis),
+                child: icon == Icons.settings_rounded
+                    ? Icon(icon, size: 22, color: palette.emphasis)
+                    : const Center(child: DearlyIcon(DearlyGlyph.bell)),
               ),
             ),
           ),
@@ -888,10 +927,9 @@ class _BoopPartnerPill extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (!compact || !disabled) ...[
-                    Text(
-                      onCooldown ? '💕' : '🍑',
-                      textScaler: TextScaler.noScaling,
-                      style: const TextStyle(fontSize: 16),
+                    DearlyIcon(
+                      onCooldown ? DearlyGlyph.heart : DearlyGlyph.peach,
+                      size: 21,
                     ),
                     const SizedBox(width: 5),
                   ],
@@ -952,11 +990,7 @@ class _ChatPartnerPill extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.chat_bubble_rounded,
-                  size: 16,
-                  color: palette.emphasis,
-                ),
+                const DearlyIcon(DearlyGlyph.chat, size: 21),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(

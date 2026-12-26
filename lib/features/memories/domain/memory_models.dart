@@ -113,7 +113,15 @@ class MemoryPost {
   });
 
   static const int maxCaptionLength = 600;
-  static const List<String> reactionEmojis = ['❤️', '🥺', '😂', '✨', '🔥'];
+  static const List<String> reactionEmojis = [
+    '❤️',
+    '🥰',
+    '🥺',
+    '😂',
+    '🍑',
+    '✨',
+    '🔥',
+  ];
 
   final String id;
   final String coupleId;

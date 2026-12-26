@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../domain/play_models.dart';
+import '../../../../core/widgets/dearly_icons.dart';
 import 'play_controls.dart';
 
 class FinishSentenceView extends StatefulWidget {
@@ -21,6 +24,8 @@ class FinishSentenceView extends StatefulWidget {
     required this.partnerAvatarEmoji,
     this.myAvatarUrl,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.onSubmitAnswer,
     this.onRefreshDrop,
     this.nowProvider,
@@ -37,6 +42,8 @@ class FinishSentenceView extends StatefulWidget {
   final String partnerAvatarEmoji;
   final String? myAvatarUrl;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final Future<void> Function(String answerText) onSubmitAnswer;
   final VoidCallback? onRefreshDrop;
   final DateTime Function()? nowProvider;
@@ -95,6 +102,7 @@ class _FinishSentenceViewState extends State<FinishSentenceView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const PlayHowItWorksBanner(
+            glyph: DearlyGlyph.pen,
             tipId: 'play_sentence_tip',
             text: 'Finish the sentence secretly — both endings unlock side by side every 2 hours!',
           ),
@@ -137,6 +145,7 @@ class _FinishSentenceViewState extends State<FinishSentenceView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PlayHowItWorksBanner(
+          glyph: DearlyGlyph.pen,
           tipId: 'play_sentence_tip',
           text: 'Finish the sentence secretly — both endings unlock side by side every 2 hours!',
         ),
@@ -153,7 +162,7 @@ class _FinishSentenceViewState extends State<FinishSentenceView> {
                 runSpacing: 8,
                 children: [
                   PlayPill(
-                    label: '${round.category.emoji} ${round.category.label}',
+                    label: round.category.label,
                     icon: Icons.edit_note_rounded,
                   ),
                   PlayDropCountdownPill(
@@ -222,6 +231,8 @@ class _FinishSentenceViewState extends State<FinishSentenceView> {
                     partnerName: widget.partnerName,
                     partnerAvatarEmoji: widget.partnerAvatarEmoji,
                     partnerAvatarUrl: widget.partnerAvatarUrl,
+                    myProfilePreview: widget.myProfilePreview,
+                    partnerProfilePreview: widget.partnerProfilePreview,
                     partnerAnswerText: partnerAnswer?.answerText ?? '',
                   ),
                 },
@@ -423,6 +434,8 @@ class _RevealedKeepsakeBody extends StatelessWidget {
     required this.partnerName,
     required this.partnerAvatarEmoji,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.partnerAnswerText,
   });
 
@@ -433,6 +446,8 @@ class _RevealedKeepsakeBody extends StatelessWidget {
   final String partnerName;
   final String partnerAvatarEmoji;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final String partnerAnswerText;
 
   @override
@@ -459,6 +474,7 @@ class _RevealedKeepsakeBody extends StatelessWidget {
                   name: myName,
                   avatarEmoji: myAvatarEmoji,
                   avatarUrl: myAvatarUrl,
+                  profilePreview: myProfilePreview,
                   answerText: myAnswerText,
                   fill: palette.background,
                 ),
@@ -469,6 +485,7 @@ class _RevealedKeepsakeBody extends StatelessWidget {
                   name: partnerName,
                   avatarEmoji: partnerAvatarEmoji,
                   avatarUrl: partnerAvatarUrl,
+                  profilePreview: partnerProfilePreview,
                   answerText: partnerAnswerText,
                   fill: palette.surfaceSoft,
                 ),
@@ -486,6 +503,7 @@ class _KeepsakeColumnCard extends StatelessWidget {
     required this.name,
     required this.avatarEmoji,
     this.avatarUrl,
+    this.profilePreview,
     required this.answerText,
     required this.fill,
   });
@@ -493,6 +511,7 @@ class _KeepsakeColumnCard extends StatelessWidget {
   final String name;
   final String avatarEmoji;
   final String? avatarUrl;
+  final ProfilePreviewData? profilePreview;
   final String answerText;
   final Color fill;
 
@@ -513,10 +532,15 @@ class _KeepsakeColumnCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (avatarUrl != null && avatarUrl!.startsWith('avatars/'))
-                DearlyAvatar(avatarUrl: avatarUrl, size: 22, borderWidth: 1)
+              if (avatarUrl != null || profilePreview != null)
+                DearlyAvatar(
+                  avatarUrl: avatarUrl,
+                  size: 24,
+                  borderWidth: 1,
+                  profilePreview: profilePreview,
+                )
               else
-                Text(avatarEmoji, style: const TextStyle(fontSize: 15)),
+                DearlyPresetAvatar.fromEmoji(avatarEmoji, size: 26),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -667,7 +691,7 @@ class _PastSentenceTile extends StatelessWidget {
           Row(
             children: [
               Text(
-                '${round.category.emoji} ${round.category.label}',
+                round.category.label,
                 style: text.labelMedium?.copyWith(
                   color: palette.emphasis,
                   fontWeight: FontWeight.w800,

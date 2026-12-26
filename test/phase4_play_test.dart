@@ -696,7 +696,8 @@ void main() {
             ),
           );
           final today = DateTime.now();
-          final category = DailyPromptCategory.values[theme.index];
+          final category = DailyPromptCategory
+              .values[theme.index % DailyPromptCategory.values.length];
           final daily = _FakeDailyPromptController(
             DailyPromptEntry(
               id: 'today',

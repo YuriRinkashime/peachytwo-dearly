@@ -10,12 +10,15 @@ import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/updater/update_controller.dart';
+import '../../../core/widgets/dearly_icons.dart';
+import '../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/home_widget_sync.dart';
 import '../../../core/widgets/pastel_card.dart';
 import '../../auth/presentation/auth_controller.dart';
+import '../../chat/presentation/widgets/chat_wallpaper_layer.dart';
 import '../../home/domain/dashboard_models.dart';
 import '../../home/presentation/dashboard_providers.dart';
 import '../../monthsary/presentation/widgets/anniversary_monthsary_helper.dart';
@@ -23,7 +26,10 @@ import '../../onboarding/domain/couple_models.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../../onboarding/presentation/couple_type_picker.dart';
 import '../../pet/presentation/pet_providers.dart';
+import 'developer_feedback_screen.dart';
+import 'feedback_providers.dart';
 import 'unlink_providers.dart';
+import 'widgets/feedback_report_sheet.dart';
 import 'widgets/pin_lock_overlay.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -311,6 +317,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _openCustomizeHomeSheet() async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    await showModalBottomSheet<void>(
+      context: context,
+      sheetAnimationStyle: context.sheetMotion,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => const _CustomizeHomeSheet(),
+    );
+  }
+
   Future<void> _openHomeWidgetsSheet() async {
     ref.read(devicePreferencesProvider.notifier).hapticSelection();
     final widgetSync = ref.read(dearlyHomeWidgetSyncProvider);
@@ -435,6 +454,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final prefs = ref.watch(devicePreferencesProvider);
     final activeTheme = ref.watch(themeControllerProvider);
     final pendingUnlink = ref.watch(pendingUnlinkProvider).asData?.value;
+    final isDeveloper =
+        ref.watch(isAppDeveloperProvider).asData?.value ?? false;
     final versionAsync = ref.watch(appVersionProvider);
     final versionText = versionAsync.maybeWhen(
       data: (v) => 'v$v',
@@ -653,7 +674,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsActionRow(
                       icon: Icons.favorite_outline_rounded,
                       title: couple != null
-                          ? '${couple.coupleType.emoji} ${couple.coupleType.label}'
+                          ? couple.coupleType.label
                           : 'Couple Details',
                       subtitle: couple?.celebrateMonthsary == true
                           ? 'Anniversary: ${_formatDate(couple?.anniversaryDate)} · Monthsaries ON'
@@ -685,8 +706,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsActionRow(
                       icon: Icons.widgets_outlined,
                       title: 'Home Screen Widgets',
-                      subtitle:
-                          'Pin Us Right Now, Sticky Love Note & Couple Pet to your Android home screen',
+                      subtitle: 'Pin Us Right Now, Sticky Love Note & Couple Pet to your Android home screen',
                       trailing: Icon(
                         Icons.chevron_right_rounded,
                         color: palette.textSecondary,
@@ -698,18 +718,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 3. Visuals & Performance
+              // 3. Appearance & Personalization
               _SettingsGroup(
                 delayMs: 90,
                 icon: Icons.palette_outlined,
-                title: 'Visuals & Performance',
+                title: 'Appearance & Personalization',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text('Personal Theme', style: text.titleMedium),
                     const SizedBox(height: 2),
                     Text(
-                      'Pick a pastel mood for your screen.',
+                      'Pick from 6 curated pastel moods for your screen.',
                       style: text.bodySmall,
                     ),
                     const SizedBox(height: 10),
@@ -746,6 +766,180 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const SizedBox(height: 12),
                     const GraphicsQualityPicker(),
                     const Divider(height: 24),
+                    Text('Card Style', style: text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Switch between cozy soft corners and crisp modern edges.',
+                      style: text.bodySmall,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        for (
+                          var i = 0;
+                          i < CardCornerStyle.values.length;
+                          i++
+                        ) ...[
+                          if (i > 0) const SizedBox(width: 10),
+                          Expanded(
+                            child: _CardStyleTile(
+                              style: CardCornerStyle.values[i],
+                              selected:
+                                  prefs.cardCornerStyle ==
+                                  CardCornerStyle.values[i],
+                              onTap: () {
+                                ref
+                                    .read(devicePreferencesProvider.notifier)
+                                    .hapticSelection();
+                                ref
+                                    .read(devicePreferencesProvider.notifier)
+                                    .setCardCornerStyle(
+                                      CardCornerStyle.values[i],
+                                    );
+                              },
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Chat Wallpaper', style: text.titleMedium),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Cozy local pattern painted behind your private chat bubbles.',
+                                style: text.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            ref
+                                .read(devicePreferencesProvider.notifier)
+                                .hapticSelection();
+                            ChatWallpaperPickerSheet.show(context);
+                          },
+                          child: Container(
+                            width: 52,
+                            height: 48,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: palette.background,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: palette.primary,
+                                width: 1.4,
+                              ),
+                            ),
+                            child: ChatWallpaperLayer(
+                              style: prefs.chatWallpaper,
+                              preview: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final style in ChatWallpaperStyle.values)
+                          ChoiceChip(
+                            key: ValueKey(
+                              'settings-chat-wallpaper-${style.storageValue}',
+                            ),
+                            label: Text(style.label),
+                            selected: prefs.chatWallpaper == style,
+                            onSelected: (_) {
+                              ref
+                                  .read(devicePreferencesProvider.notifier)
+                                  .hapticSelection();
+                              ref
+                                  .read(devicePreferencesProvider.notifier)
+                                  .setChatWallpaper(style);
+                            },
+                            selectedColor: palette.surfaceSoft,
+                            side: BorderSide(
+                              color: prefs.chatWallpaper == style
+                                  ? palette.primary
+                                  : palette.cardBorder,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    Text('Double-Tap Reaction', style: text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Default emoji when you double-tap photos, voice notes, chat bubbles & doodles.',
+                      style: text.bodySmall,
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final emoji in kDefaultReactionChoices)
+                          InkWell(
+                            key: ValueKey('settings-default-reaction-$emoji'),
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              ref
+                                  .read(devicePreferencesProvider.notifier)
+                                  .hapticSelection();
+                              ref
+                                  .read(devicePreferencesProvider.notifier)
+                                  .setDefaultReactionEmoji(emoji);
+                            },
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: prefs.defaultReactionEmoji == emoji
+                                    ? palette.selectionGlow
+                                    : palette.surfaceSoft,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: prefs.defaultReactionEmoji == emoji
+                                      ? palette.primaryDeep
+                                      : palette.cardBorder,
+                                  width: prefs.defaultReactionEmoji == emoji
+                                      ? 1.8
+                                      : 1.1,
+                                ),
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                emoji,
+                                style: const TextStyle(fontSize: 21),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const Divider(height: 24),
+                    _SettingsActionRow(
+                      icon: Icons.dashboard_customize_outlined,
+                      title: 'Customize Home',
+                      subtitle:
+                          '${prefs.visibleOptionalHomeSectionCount} of 4 optional cards shown · Us Right Now always stays visible',
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: palette.textSecondary,
+                      ),
+                      onTap: _openCustomizeHomeSheet,
+                    ),
+                    const Divider(height: 24),
                     _SettingsSwitchRow(
                       title: 'Gentle Haptics',
                       subtitle: 'Soft tactile taps for buttons and boops',
@@ -777,8 +971,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     const Divider(height: 20),
                     _SettingsSwitchRow(
                       title: 'Living Pet Care Reminders',
-                      subtitle:
-                          'Remind you when your pet gets hungry, sleepy, or returns from adventures',
+                      subtitle: 'Remind you when your pet gets hungry, sleepy, or returns from adventures',
                       value: prefs.petRemindersEnabled,
                       onChanged: _togglePetReminders,
                     ),
@@ -981,6 +1174,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 20),
 
+              // 6.5 Feedback & Bug Reports (+ Developer-Only Inbox)
+              _SettingsGroup(
+                delayMs: 180,
+                icon: Icons.feedback_outlined,
+                title: 'Feedback & Bug Reports',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SettingsActionRow(
+                      icon: Icons.bug_report_outlined,
+                      title: 'Feedback & Bug Reports',
+                      subtitle: 'Report a bug, share a cozy suggestion, or send feedback',
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: palette.textSecondary,
+                      ),
+                      onTap: () async {
+                        final sent = await FeedbackReportSheet.show(context);
+                        if (sent == true && mounted) {
+                          _showSnack('Thank you! Your feedback was sent 💕');
+                        }
+                      },
+                    ),
+                    if (isDeveloper) ...[
+                      const Divider(height: 18),
+                      _SettingsActionRow(
+                        icon: Icons.admin_panel_settings_outlined,
+                        title: 'Developer Feedback Inbox',
+                        subtitle: 'View & triage submitted bugs, suggestions, and feedback',
+                        trailing: Icon(
+                          Icons.chevron_right_rounded,
+                          color: palette.emphasis,
+                        ),
+                        onTap: () {
+                          final router = GoRouter.maybeOf(context);
+                          if (router != null) {
+                            router.push('/settings/developer-feedback');
+                          } else {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const DeveloperFeedbackScreen(),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
               // 7. Gentle Care Zone
               _SettingsGroup(
                 delayMs: 180,
@@ -1036,7 +1281,7 @@ class _SettingsGroup extends StatelessWidget {
               header: true,
               child: Row(
                 children: [
-                  Icon(icon, size: 20, color: context.dearlyPalette.emphasis),
+                  DearlyIconBadge(size: 34, child: _settingsGlyph(icon)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1126,7 +1371,6 @@ class _SettingsActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     return CozyPressScale(
       enabled: onTap != null,
@@ -1137,15 +1381,7 @@ class _SettingsActionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: palette.surfaceSoft,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(icon, size: 21, color: palette.emphasis),
-              ),
+              DearlyIconBadge(child: _settingsGlyph(icon)),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1183,10 +1419,7 @@ class _SelectablePill extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
+      child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
@@ -1612,44 +1845,12 @@ class _EditProfileSheetState extends ConsumerState<_EditProfileSheet> {
               const SizedBox(height: 14),
               Text('Or Pick a Preset Avatar', style: text.titleSmall),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final preset in AvatarPreset.presets)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () => setState(() {
-                        _customAvatarPath = null;
-                        _avatar = preset;
-                      }),
-                      child: Container(
-                        width: 58,
-                        height: 58,
-                        decoration: BoxDecoration(
-                          color: preset.tint,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color:
-                                _customAvatarPath == null &&
-                                    _avatar.id == preset.id
-                                ? palette.primaryDeep
-                                : palette.cardBorder,
-                            width:
-                                _customAvatarPath == null &&
-                                    _avatar.id == preset.id
-                                ? 2.4
-                                : 1.2,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          preset.emoji,
-                          style: const TextStyle(fontSize: 25),
-                        ),
-                      ),
-                    ),
-                ],
+              DearlyPresetPicker(
+                selected: _customAvatarPath == null ? _avatar : null,
+                onSelect: (preset) => setState(() {
+                  _customAvatarPath = null;
+                  _avatar = preset;
+                }),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
@@ -1834,7 +2035,7 @@ class _EditCoupleSheetState extends State<_EditCoupleSheet> {
                           color: palette.onPrimary,
                         ),
                       )
-                      : const Text('Save Changes'),
+                    : const Text('Save Changes'),
               ),
             ],
           ),
@@ -1959,3 +2160,229 @@ class _HomeWidgetsSheetState extends State<_HomeWidgetsSheet> {
     );
   }
 }
+
+class _CardStyleTile extends StatelessWidget {
+  const _CardStyleTile({
+    required this.style,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final CardCornerStyle style;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+
+    return Material(
+      color: selected ? palette.surfaceSoft : palette.background,
+      borderRadius: BorderRadius.circular(style.radius),
+      child: InkWell(
+        key: ValueKey('settings-card-style-${style.storageValue}'),
+        borderRadius: BorderRadius.circular(style.radius),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(style.radius),
+            border: Border.all(
+              color: selected ? palette.primaryDeep : palette.cardBorder,
+              width: selected ? 1.8 : 1.1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 22,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: palette.cardSurface,
+                      borderRadius: BorderRadius.circular(
+                        style == CardCornerStyle.cozy ? 8 : 4,
+                      ),
+                      border: Border.all(
+                        color: selected
+                            ? palette.primaryDeep
+                            : palette.textSecondary,
+                        width: 1.5,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      style.label,
+                      style: text.titleSmall?.copyWith(
+                        color: selected
+                            ? palette.emphasis
+                            : palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                style.subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(fontSize: 11.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomizeHomeSheet extends ConsumerWidget {
+  const _CustomizeHomeSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prefs = ref.watch(devicePreferencesProvider);
+    final notifier = ref.read(devicePreferencesProvider.notifier);
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('Customize Home', style: text.titleLarge),
+            const SizedBox(height: 4),
+            Text(
+              'Choose which optional cards show on your Home tab on this device. Us Right Now always stays visible 💕',
+              style: text.bodySmall,
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.surfaceSoft.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: palette.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 18,
+                    color: palette.emphasis,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Us Right Now (Mood & Status) · Always Visible',
+                      style: text.labelLarge?.copyWith(color: palette.emphasis),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _HomeToggleTile(
+              key: const ValueKey('home-toggle-couple-pet'),
+              title: 'Couple Pet Card',
+              subtitle: 'Quick status & tap-through to your shared pet',
+              value: prefs.showHomeCouplePet,
+              onChanged: (v) {
+                notifier.hapticSelection();
+                notifier.setShowHomeCouplePet(v);
+              },
+            ),
+            const Divider(height: 14),
+            _HomeToggleTile(
+              key: const ValueKey('home-toggle-monthsary'),
+              title: 'Monthsary Card',
+              subtitle:
+                  'Monthly milestone reminder when Monthsaries are enabled',
+              value: prefs.showHomeMonthsary,
+              onChanged: (v) {
+                notifier.hapticSelection();
+                notifier.setShowHomeMonthsary(v);
+              },
+            ),
+            const Divider(height: 14),
+            _HomeToggleTile(
+              key: const ValueKey('home-toggle-latest-doodle'),
+              title: 'Latest Doodle Card',
+              subtitle: 'Pinned couple drawing polaroid on Home',
+              value: prefs.showHomeLatestDoodle,
+              onChanged: (v) {
+                notifier.hapticSelection();
+                notifier.setShowHomeLatestDoodle(v);
+              },
+            ),
+            const Divider(height: 14),
+            _HomeToggleTile(
+              key: const ValueKey('home-toggle-quick-list'),
+              title: 'Quick-List Card',
+              subtitle: 'Shared groceries, errands & little to-dos',
+              value: prefs.showHomeQuickList,
+              onChanged: (v) {
+                notifier.hapticSelection();
+                notifier.setShowHomeQuickList(v);
+              },
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HomeToggleTile extends StatelessWidget {
+  const _HomeToggleTile({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SettingsSwitchRow(
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
+Widget _settingsGlyph(IconData icon) => switch (icon) {
+  Icons.notifications_none_rounded => const DearlyIcon(DearlyGlyph.bell),
+  Icons.mark_email_read_outlined => const DearlyIcon(DearlyGlyph.letter),
+  Icons.lock_outline_rounded ||
+  Icons.pin_outlined => const DearlyIcon(DearlyGlyph.lock),
+  Icons.favorite_border_rounded ||
+  Icons.favorite_outline_rounded => const DearlyIcon(DearlyGlyph.heart),
+  Icons.celebration_outlined => const DearlyIcon(DearlyGlyph.gift),
+  Icons.feedback_outlined => const DearlyIcon(DearlyGlyph.chat),
+  Icons.tips_and_updates_outlined => const DearlyIcon(DearlyGlyph.star),
+  Icons.dashboard_customize_outlined => const DearlyIcon(DearlyGlyph.home),
+  _ => Icon(icon),
+};

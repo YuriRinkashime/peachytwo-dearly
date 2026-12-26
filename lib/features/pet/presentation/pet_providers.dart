@@ -158,6 +158,38 @@ class CouplePetController extends AsyncNotifier<CouplePet?> {
     return result;
   }
 
+  Future<PetMinigameResult> completeMinigame(int score) async {
+    final repo = ref.read(petRepositoryProvider);
+    if (repo == null) {
+      throw StateError('Sign in and pair with your partner first.');
+    }
+    final result = await repo.completeMinigame(score.clamp(0, 100));
+    if (result.pet != null) {
+      state = AsyncData(result.pet);
+      _syncNotifications(result.pet);
+    }
+    if (result.ok) {
+      unawaited(ref.read(petDiaryProvider.notifier).refresh());
+    }
+    return result;
+  }
+
+  Future<PetDailyWishResult> claimDailyWish(PetDailyWish wish) async {
+    final repo = ref.read(petRepositoryProvider);
+    if (repo == null) {
+      throw StateError('Sign in and pair with your partner first.');
+    }
+    final result = await repo.claimDailyWish(wish.dbValue);
+    if (result.pet != null) {
+      state = AsyncData(result.pet);
+      _syncNotifications(result.pet);
+    }
+    if (result.ok) {
+      unawaited(ref.read(petDiaryProvider.notifier).refresh());
+    }
+    return result;
+  }
+
   /// Safely awards Peach Treats (best-effort, daily-capped server-side).
   Future<int> awardTreats({required int amount, required String reason}) async {
     final repo = ref.read(petRepositoryProvider);

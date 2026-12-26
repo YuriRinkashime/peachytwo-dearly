@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../../onboarding/domain/couple_models.dart';
 import '../../domain/play_models.dart';
+import '../../../../core/widgets/dearly_icons.dart';
 import 'play_controls.dart';
 
 class DailyQuestionView extends StatefulWidget {
@@ -23,6 +26,8 @@ class DailyQuestionView extends StatefulWidget {
     required this.partnerAvatarEmoji,
     this.myAvatarUrl,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.onSubmitAnswer,
   });
 
@@ -38,6 +43,8 @@ class DailyQuestionView extends StatefulWidget {
   final String partnerAvatarEmoji;
   final String? myAvatarUrl;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final Future<void> Function(String answerText) onSubmitAnswer;
 
   @override
@@ -194,6 +201,8 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
                 partnerName: widget.partnerName,
                 partnerAvatarEmoji: widget.partnerAvatarEmoji,
                 partnerAvatarUrl: widget.partnerAvatarUrl,
+                myProfilePreview: widget.myProfilePreview,
+                partnerProfilePreview: widget.partnerProfilePreview,
                 partnerAnswerText: partnerAnswer?.answerText ?? '',
                 streakCount: liveStreak,
               ),
@@ -207,6 +216,7 @@ class _DailyQuestionViewState extends State<DailyQuestionView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const PlayHowItWorksBanner(
+          glyph: DearlyGlyph.chat,
           tipId: 'play_daily_tip',
           text: 'Answer today’s question secretly — replies unlock together & grow your streak!',
         ),
@@ -440,6 +450,8 @@ class _RevealedBody extends StatelessWidget {
     required this.partnerName,
     required this.partnerAvatarEmoji,
     this.partnerAvatarUrl,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.partnerAnswerText,
     required this.streakCount,
   });
@@ -451,6 +463,8 @@ class _RevealedBody extends StatelessWidget {
   final String partnerName;
   final String partnerAvatarEmoji;
   final String? partnerAvatarUrl;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final String partnerAnswerText;
   final int streakCount;
 
@@ -496,6 +510,7 @@ class _RevealedBody extends StatelessWidget {
           label: 'You ($myName)',
           avatarEmoji: myAvatarEmoji,
           avatarUrl: myAvatarUrl,
+          profilePreview: myProfilePreview,
           answerText: myAnswerText,
           highlighted: false,
         ),
@@ -504,6 +519,7 @@ class _RevealedBody extends StatelessWidget {
           label: partnerName,
           avatarEmoji: partnerAvatarEmoji,
           avatarUrl: partnerAvatarUrl,
+          profilePreview: partnerProfilePreview,
           answerText: partnerAnswerText,
           highlighted: true,
         ),
@@ -517,6 +533,7 @@ class _AnswerBubble extends StatelessWidget {
     required this.label,
     required this.avatarEmoji,
     this.avatarUrl,
+    this.profilePreview,
     required this.answerText,
     required this.highlighted,
   });
@@ -524,6 +541,7 @@ class _AnswerBubble extends StatelessWidget {
   final String label;
   final String avatarEmoji;
   final String? avatarUrl;
+  final ProfilePreviewData? profilePreview;
   final String answerText;
   final bool highlighted;
 
@@ -546,10 +564,15 @@ class _AnswerBubble extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (avatarUrl != null && avatarUrl!.startsWith('avatars/'))
-                DearlyAvatar(avatarUrl: avatarUrl, size: 24, borderWidth: 1)
+              if (avatarUrl != null || profilePreview != null)
+                DearlyAvatar(
+                  avatarUrl: avatarUrl,
+                  size: 26,
+                  borderWidth: 1,
+                  profilePreview: profilePreview,
+                )
               else
-                Text(avatarEmoji, style: const TextStyle(fontSize: 16)),
+                DearlyPresetAvatar.fromEmoji(avatarEmoji, size: 26),
               const SizedBox(width: 8),
               Expanded(child: Text(label, style: text.titleSmall)),
             ],

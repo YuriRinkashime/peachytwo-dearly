@@ -43,7 +43,7 @@ class PastelSurface extends StatelessWidget {
     final high =
         quality.enableSparklesAndGlow &&
         !MediaQuery.disableAnimationsOf(context);
-    final radius = BorderRadius.circular(pill ? 999 : 28);
+    final radius = BorderRadius.circular(pill ? 999 : context.dearlyCardRadius);
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,

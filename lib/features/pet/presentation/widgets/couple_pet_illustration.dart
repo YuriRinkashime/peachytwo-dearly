@@ -341,7 +341,11 @@ class _CouplePetPainter extends CustomPainter {
           ..close(),
         fur,
       );
-      _oval(c, 0, 124, 24, 18, cream);
+      if (accessory == PetAccessory.cozyHoodie) {
+        _hoodie(c);
+      } else {
+        _oval(c, 0, 124, 24, 18, cream);
+      }
       for (final side in [-1, 1]) {
         c.save();
         c.scale(side.toDouble(), 1);
@@ -353,7 +357,12 @@ class _CouplePetPainter extends CustomPainter {
         c.translate(0, -4);
         c.scale(1.08);
       }
+      if (accessory == PetAccessory.cozyHoodie) {
+        // The hood sits behind the ears. The folded collar covers the seam.
+        _oval(c, 0, 81, 61, 45, Color.lerp(palette.primary, cream, .3)!, 3);
+      }
       _art.head(sleepy: sleepy);
+      if (accessory == PetAccessory.cozyHoodie) _collar(c);
       if (accessory == PetAccessory.scarf) _scarf(c);
       for (final side in [-1.0, 1.0]) {
         _art.paw(side * (grown ? 30 : 19), 119, angle: side * .42);
@@ -414,6 +423,7 @@ class _CouplePetPainter extends CustomPainter {
     c.translate(0, 23);
     c.scale(.73);
     _art.face(sleepy);
+    if (accessory == PetAccessory.tinyGlasses) _glasses(c);
     c.restore();
     _shape(
       c,
@@ -437,6 +447,13 @@ class _CouplePetPainter extends CustomPainter {
       c.scale(.94);
       _scarf(c);
       c.restore();
+    } else if (accessory == PetAccessory.cozyHoodie) {
+      c.save();
+      c.translate(0, -10);
+      c.scale(.96);
+      _hoodie(c);
+      _collar(c);
+      c.restore();
     }
     for (final side in [-1.0, 1.0]) {
       _art.paw(side * 27, 100, angle: side * .18);
@@ -445,6 +462,62 @@ class _CouplePetPainter extends CustomPainter {
     c.translate(0, -5);
     c.scale(.8);
     _hat(c);
+  }
+
+  void _hoodie(Canvas c) {
+    final hoodieFill = Color.lerp(palette.primary, cream, 0.35)!;
+    final pocketFill = Color.lerp(palette.primaryDeep, cream, 0.55)!;
+    // Soft pullover body
+    _shape(
+      c,
+      Path()
+        ..moveTo(-33, 102)
+        ..cubicTo(-43, 126, -34, 145, 0, 145)
+        ..cubicTo(34, 145, 43, 126, 33, 102)
+        ..quadraticBezierTo(0, 112, -33, 102)
+        ..close(),
+      hoodieFill,
+      2.6,
+    );
+    // Cozy front kangaroo pocket
+    _shape(
+      c,
+      Path()
+        ..moveTo(-16, 124)
+        ..lineTo(16, 124)
+        ..quadraticBezierTo(20, 138, 12, 140)
+        ..lineTo(-12, 140)
+        ..quadraticBezierTo(-20, 138, -16, 124)
+        ..close(),
+      pocketFill,
+      2.0,
+    );
+  }
+
+  void _collar(Canvas c) {
+    _shape(
+      c,
+      Path()
+        ..moveTo(-34, 107)
+        ..quadraticBezierTo(0, 120, 34, 107)
+        ..quadraticBezierTo(38, 121, 0, 121)
+        ..quadraticBezierTo(-38, 121, -34, 107)
+        ..close(),
+      Color.lerp(palette.primary, cream, .55)!,
+      2,
+    );
+    c.save();
+    c.translate(0, 10);
+    final cordPaint = Paint()
+      ..color = cream
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    c.drawLine(const Offset(-7, 108), const Offset(-8, 120), cordPaint);
+    c.drawLine(const Offset(7, 108), const Offset(8, 120), cordPaint);
+    _oval(c, -8, 121, 2.5, 2.5, berry);
+    _oval(c, 8, 121, 2.5, 2.5, berry);
+    c.restore();
   }
 
   void _scarf(Canvas c) {
@@ -481,6 +554,40 @@ class _CouplePetPainter extends CustomPainter {
     _oval(c, 19, 1, 8, 7, berry, 2);
     _oval(c, 17, -1, 2.4, 1.6, cream);
     c.restore();
+  }
+
+  // Match CompanionArt.face in its own coordinate system, including eggs.
+  void _glasses(Canvas c) {
+    _pen.strokeWidth = 3;
+    c.drawPath(
+      Path()
+        ..moveTo(-7, 75)
+        ..quadraticBezierTo(0, 70, 7, 75),
+      _pen,
+    );
+    for (final side in [-1.0, 1.0]) {
+      c.save();
+      c.scale(side, 1);
+      c.drawLine(const Offset(35, 73), const Offset(48, 68), _pen);
+      _oval(
+        c,
+        21,
+        76,
+        14.5,
+        14.5,
+        StrawberryMilkColors.sky.withValues(alpha: .13),
+        3,
+      );
+      c.drawLine(
+        const Offset(28, 68),
+        const Offset(31, 72),
+        Paint()
+          ..color = cream
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = 2.5,
+      );
+      c.restore();
+    }
   }
 
   void _hat(Canvas c) {
@@ -547,6 +654,87 @@ class _CouplePetPainter extends CustomPainter {
         );
         _oval(c, 0, 7, 26, 5, rose, 2.5);
         _oval(c, 14, -3, 5, 2, cream);
+      case PetAccessory.flowerCrown:
+        for (final side in [-1.0, 1.0]) {
+          c.save();
+          c.scale(side, 1);
+          _shape(
+            c,
+            Path()
+              ..moveTo(29, 47)
+              ..quadraticBezierTo(43, 33, 47, 40)
+              ..quadraticBezierTo(44, 52, 29, 47),
+            StrawberryMilkColors.matcha,
+            2,
+          );
+          c.restore();
+        }
+        for (final i in [-2, 2, -1, 1, 0]) {
+          c.save();
+          c.translate(i * 16.0, 37 + i * i * 2.1);
+          c.rotate(i * .21);
+          final color = i.isEven ? cream : rose;
+          final petal = Path()..moveTo(0, -8);
+          for (var t = 0; t < 5; t++) {
+            final a = t * math.pi * 2 / 5;
+            petal.quadraticBezierTo(
+              math.sin(a + math.pi / 5) * 16,
+              -math.cos(a + math.pi / 5) * 16,
+              math.sin(a + 2 * math.pi / 5) * 8,
+              -math.cos(a + 2 * math.pi / 5) * 8,
+            );
+          }
+          _shape(c, petal..close(), color, 1.9);
+          _oval(c, 0, 0, 4.2, 4.2, StrawberryMilkColors.butter, 1.6);
+          c.restore();
+        }
+      case PetAccessory.tinyGlasses:
+        if (stage != PetStage.egg) _glasses(c);
+      case PetAccessory.strawberryHat:
+        c.translate(0, 40);
+        _shape(
+          c,
+          Path()
+            ..moveTo(-31, 3)
+            ..cubicTo(-31, -31, 31, -31, 31, 3)
+            ..close(),
+          rose,
+        );
+        _shape(
+          c,
+          Path()
+            ..moveTo(-32, 2)
+            ..quadraticBezierTo(0, -6, 32, 2)
+            ..quadraticBezierTo(37, 11, 28, 10)
+            ..quadraticBezierTo(0, 5, -28, 10)
+            ..quadraticBezierTo(-37, 11, -32, 2),
+          StrawberryMilkColors.blushSurface,
+          2.4,
+        );
+        _shape(
+          c,
+          Path()
+            ..moveTo(-17, -19)
+            ..quadraticBezierTo(-13, -28, -4, -24)
+            ..quadraticBezierTo(-3, -36, 5, -30)
+            ..lineTo(4, -24)
+            ..quadraticBezierTo(14, -26, 17, -19)
+            ..lineTo(6, -20)
+            ..quadraticBezierTo(0, -9, -6, -20)
+            ..close(),
+          StrawberryMilkColors.matcha,
+          2.2,
+        );
+        for (final dot in const [
+          Offset(-19, -6),
+          Offset(-11, -13),
+          Offset(0, -7),
+          Offset(11, -13),
+          Offset(19, -6),
+        ]) {
+          _oval(c, dot.dx, dot.dy, 1.9, 2.5, cream);
+        }
+      case PetAccessory.cozyHoodie:
       case PetAccessory.scarf:
       case null:
         break;

@@ -7,12 +7,17 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/notifications/notification_models.dart';
+import '../../../core/notifications/notification_providers.dart';
+import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/storage/dearly_cached_image.dart';
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/reaction_burst.dart';
 import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/photo_preview.dart';
+import '../../../core/widgets/profile_preview_sheet.dart';
 import '../../home/domain/dashboard_models.dart' show formatShortDate;
 import '../../../core/widgets/pastel_card.dart';
 import '../../doodle/domain/doodle_models.dart';
@@ -21,6 +26,7 @@ import '../../memories/presentation/memories_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../domain/chat_models.dart';
 import 'chat_providers.dart';
+import 'widgets/chat_wallpaper_layer.dart';
 import 'widgets/voice_note_service.dart';
 
 class CoupleChatScreen extends ConsumerStatefulWidget {
@@ -74,6 +80,11 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
       if (!mounted) return;
       unawaited(
         ref.read(coupleMessagesProvider.notifier).markPartnerMessagesRead(),
+      );
+      unawaited(
+        ref
+            .read(coupleNotificationsProvider.notifier)
+            .markNotificationsReadByTypes(const [CoupleNotificationType.chat]),
       );
     });
   }
@@ -366,8 +377,8 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
                           );
                         },
                         child: Container(
-                          width: 48,
-                          height: 48,
+                          width: 44,
+                          height: 44,
                           decoration: BoxDecoration(
                             color: message.reactionEmoji == emoji
                                 ? palette.selectionGlow
@@ -382,7 +393,7 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
                           alignment: Alignment.center,
                           child: Text(
                             emoji,
-                            style: const TextStyle(fontSize: 22),
+                            style: const TextStyle(fontSize: 21),
                           ),
                         ),
                       ),
@@ -436,6 +447,25 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
     final myUserId = ref.watch(chatCurrentUserIdProvider);
     final messagesAsync = ref.watch(coupleMessagesProvider);
 
+    ref.listen<AsyncValue<List<CoupleNotification>>>(
+      coupleNotificationsProvider,
+      (_, next) {
+        final items = next.asData?.value;
+        if (items != null &&
+            items.any(
+              (n) => n.type == CoupleNotificationType.chat && !n.isRead,
+            )) {
+          unawaited(
+            ref
+                .read(coupleNotificationsProvider.notifier)
+                .markNotificationsReadByTypes(const [
+                  CoupleNotificationType.chat,
+                ]),
+          );
+        }
+      },
+    );
+
     ref.listen<AsyncValue<List<CoupleMessage>>>(coupleMessagesProvider, (
       _,
       next,
@@ -447,6 +477,13 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
         unawaited(
           ref.read(coupleMessagesProvider.notifier).markPartnerMessagesRead(),
         );
+        unawaited(
+          ref
+              .read(coupleNotificationsProvider.notifier)
+              .markNotificationsReadByTypes(const [
+                CoupleNotificationType.chat,
+              ]),
+        );
       }
     });
 
@@ -454,12 +491,20 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
     final partnerName = (partner?.nickname?.isNotEmpty ?? false)
         ? partner!.nickname!
         : 'Your Partner';
+    final partnerPreview = partner == null
+        ? null
+        : ProfilePreviewData.fromUserProfile(
+            partner,
+            isSelf: false,
+            isPartner: true,
+          );
     final messages = messagesAsync.asData?.value ?? const <CoupleMessage>[];
     final today = DateTime.now();
     final lastSeen = messages
         .where((m) => m.isSentBy(myUserId) && m.isRead)
         .firstOrNull;
     final byId = {for (final m in messages) m.id: m};
+    final wallpaper = ref.watch(chatWallpaperProvider);
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
 
@@ -469,247 +514,328 @@ class _CoupleChatScreenState extends ConsumerState<CoupleChatScreen> {
       appBar: AppBar(
         centerTitle: false,
         titleSpacing: 0,
-        title: Row(
-          children: [
-            DearlyAvatar(avatarUrl: partner?.avatarUrl, size: 38),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    partnerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleMedium,
-                  ),
-                  Row(
+        actions: [
+          IconButton(
+            key: const ValueKey('chat-wallpaper-button'),
+            tooltip: 'Chat wallpaper',
+            icon: const Icon(Icons.wallpaper_rounded),
+            onPressed: () {
+              context.selectionFeedback();
+              ChatWallpaperPickerSheet.show(context);
+            },
+          ),
+        ],
+        title: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: partnerPreview == null
+              ? null
+              : () {
+                  context.selectionFeedback();
+                  ProfilePreviewSheet.show(
+                    context,
+                    data: partnerPreview,
+                    onOpenChat: () {},
+                  );
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+            child: Row(
+              children: [
+                DearlyAvatar(
+                  avatarUrl: partner?.avatarUrl,
+                  size: 38,
+                  profilePreview: partnerPreview,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.lock_rounded,
-                        size: 11,
-                        color: palette.emphasis,
+                      Text(
+                        partnerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium,
                       ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          'Private · Just the two of you',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(fontSize: 11.5),
-                        ),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.lock_rounded,
+                            size: 11,
+                            color: palette.emphasis,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              'Private · Just the two of you',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(fontSize: 11.5),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      body: DearlyBackground(
-        child: SafeArea(
-          top: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              children: [
-                Expanded(
-                  child: messagesAsync.isLoading && messages.isEmpty
-                      ? Center(
-                          child: Text(
-                            'Loading messages…',
-                            style: text.bodyMedium,
-                          ),
-                        )
-                      : messages.isEmpty
-                      ? Center(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.all(24),
-                            child: PastelCard(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text(
-                                    '💌',
-                                    style: TextStyle(fontSize: 36),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    'Say hi to $partnerName',
-                                    style: text.titleLarge,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    'Your cozy private chat with photo updates, replies, and sweet reactions.',
-                                    style: text.bodyMedium,
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        )
-                      : Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ListView.builder(
-                              controller: _scroll,
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior.onDrag,
-                              reverse: true,
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                12,
-                                16,
-                                12,
-                              ),
-                              itemCount: messages.length,
-                              itemBuilder: (context, index) {
-                                final message = messages[index];
-                                final isMine = message.isSentBy(myUserId);
-                                final replyTarget =
-                                    ChatMessageLogic.resolveReplyTarget(
-                                      message,
-                                      byId,
-                                    );
-                                // Index zero is the newest message in this reversed list.
-                                final local = message.createdAt.toLocal();
-                                final startsDay =
-                                    index + 1 == messages.length ||
-                                    !DateUtils.isSameDay(
-                                      local,
-                                      messages[index + 1].createdAt.toLocal(),
-                                    );
-                                return Column(
-                                  key: ValueKey(message.id),
-                                  children: [
-                                    if (startsDay)
-                                      _ChatDateDivider(
-                                        day: local,
-                                        today: today,
-                                      ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 4,
-                                      ),
-                                      child: Dismissible(
-                                        key: ValueKey('swipe-${message.id}'),
-                                        direction: DismissDirection.startToEnd,
-                                        dismissThresholds: const {
-                                          DismissDirection.startToEnd: 0.18,
-                                        },
-                                        confirmDismiss: (_) async {
-                                          _startReply(message);
-                                          return false;
-                                        },
-                                        background: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                              left: 16,
-                                            ),
-                                            child: Icon(
-                                              Icons.reply_rounded,
-                                              color: palette.emphasis,
-                                            ),
-                                          ),
-                                        ),
-                                        child: _ChatMessageBubble(
-                                          message: message,
-                                          isMine: isMine,
-                                          partnerName: partnerName,
-                                          replyTarget: replyTarget,
-                                          replyAuthorLabel: replyTarget == null
-                                              ? null
-                                              : replyTarget.isSentBy(myUserId)
-                                              ? 'You'
-                                              : partnerName,
-                                          showSeen: message == lastSeen,
-                                          voicePlayback: _voicePlayback,
-                                          onLongPress: () =>
-                                              _showMessageActions(
-                                                message,
-                                                isMine: isMine,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                            if (_showJump)
-                              Positioned(
-                                right: 16,
-                                bottom: 12,
-                                child: CozyEntrance(
-                                  child: CozyPressScale(
-                                    child: PastelSurface(
-                                      quality: context.dearlyGraphicsQuality,
-                                      pill: true,
-                                      child: IconButton(
-                                        tooltip: 'Jump to latest',
-                                        onPressed: _jumpToLatest,
-                                        icon: Icon(
-                                          Icons
-                                              .keyboard_double_arrow_down_rounded,
-                                          color: palette.emphasis,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * .8,
-                  ),
-                  child: SingleChildScrollView(
-                    primary: false,
-                    reverse: true,
-                    child: _ChatComposerBar(
-                      controller: _inputController,
-                      focusNode: _focusNode,
-                      partnerName: partnerName,
-                      replyingTo: _replyingTo,
-                      replyAuthorLabel: _replyingTo == null
-                          ? null
-                          : _replyingTo!.isSentBy(myUserId)
-                          ? 'You'
-                          : partnerName,
-                      pendingPhotoBytes: _pendingPhotoBytes,
-                      sending: _sending,
-                      isRecording: _isRecording,
-                      startingRecord: _startingRecord,
-                      recordElapsed: _recordElapsed,
-                      onCancelReply: () => setState(() => _replyingTo = null),
-                      onRemovePhoto: () => setState(() {
-                        _pendingPhoto = null;
-                        _pendingPhotoBytes = null;
-                      }),
-                      onPickPhoto: _pickPhoto,
-                      onOpenDoodle: _openDoodlePad,
-                      onStartRecording: () => _startVoiceRecording(),
-                      onHoldStartRecording: () =>
-                          _startVoiceRecording(holdMode: true),
-                      onHoldEndRecording: () {
-                        if (_holdToRecordActive && _isRecording) {
-                          unawaited(_finishAndSendVoiceRecording());
-                        }
-                      },
-                      onCancelRecording: _cancelVoiceRecording,
-                      onSendRecording: _finishAndSendVoiceRecording,
-                      onSend: _send,
-                    ),
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ),
+      body: DearlyBackground(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ChatWallpaperLayer(
+              key: ValueKey('chat-wallpaper-layer-${wallpaper.storageValue}'),
+              style: wallpaper,
+            ),
+            SafeArea(
+              top: false,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  children: [
+                    Expanded(
+                      child: messagesAsync.isLoading && messages.isEmpty
+                          ? Center(
+                              child: Text(
+                                'Loading messages…',
+                                style: text.bodyMedium,
+                              ),
+                            )
+                          : messages.isEmpty
+                          ? Center(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(24),
+                                child: PastelCard(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        '💌',
+                                        style: TextStyle(fontSize: 36),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'Say hi to $partnerName',
+                                        style: text.titleLarge,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'Your cozy private chat with photo updates, replies, and sweet reactions.',
+                                        style: text.bodyMedium,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                ListView.builder(
+                                  controller: _scroll,
+                                  keyboardDismissBehavior:
+                                      ScrollViewKeyboardDismissBehavior.onDrag,
+                                  reverse: true,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    12,
+                                  ),
+                                  itemCount: messages.length,
+                                  itemBuilder: (context, index) {
+                                    final message = messages[index];
+                                    final isMine = message.isSentBy(myUserId);
+                                    final replyTarget =
+                                        ChatMessageLogic.resolveReplyTarget(
+                                          message,
+                                          byId,
+                                        );
+                                    // Index zero is the newest message in this reversed list.
+                                    final local = message.createdAt.toLocal();
+                                    final startsDay =
+                                        index + 1 == messages.length ||
+                                        !DateUtils.isSameDay(
+                                          local,
+                                          messages[index + 1].createdAt
+                                              .toLocal(),
+                                        );
+                                    return Column(
+                                      key: ValueKey(message.id),
+                                      children: [
+                                        if (startsDay)
+                                          _ChatDateDivider(
+                                            day: local,
+                                            today: today,
+                                          ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 4,
+                                          ),
+                                          child: Dismissible(
+                                            key: ValueKey(
+                                              'swipe-${message.id}',
+                                            ),
+                                            direction:
+                                                DismissDirection.startToEnd,
+                                            dismissThresholds: const {
+                                              DismissDirection.startToEnd: 0.18,
+                                            },
+                                            confirmDismiss: (_) async {
+                                              _startReply(message);
+                                              return false;
+                                            },
+                                            background: Align(
+                                              alignment: Alignment.centerLeft,
+                                              child: Padding(
+                                                padding: const EdgeInsets.only(
+                                                  left: 16,
+                                                ),
+                                                child: Icon(
+                                                  Icons.reply_rounded,
+                                                  color: palette.emphasis,
+                                                ),
+                                              ),
+                                            ),
+                                            child: _ChatMessageBubble(
+                                              message: message,
+                                              isMine: isMine,
+                                              partnerName: partnerName,
+                                              replyTarget: replyTarget,
+                                              replyAuthorLabel:
+                                                  replyTarget == null
+                                                  ? null
+                                                  : replyTarget.isSentBy(
+                                                      myUserId,
+                                                    )
+                                                  ? 'You'
+                                                  : partnerName,
+                                              showSeen: message == lastSeen,
+                                              voicePlayback: _voicePlayback,
+                                              defaultReactionEmoji: ref.watch(
+                                                defaultReactionEmojiProvider,
+                                              ),
+                                              onDoubleTapReact: !isMine
+                                                  ? () {
+                                                      final emoji = ref.read(
+                                                        defaultReactionEmojiProvider,
+                                                      );
+                                                      ref
+                                                          .read(
+                                                            devicePreferencesProvider
+                                                                .notifier,
+                                                          )
+                                                          .hapticSelection();
+                                                      unawaited(
+                                                        ref
+                                                            .read(
+                                                              coupleMessagesProvider
+                                                                  .notifier,
+                                                            )
+                                                            .toggleReaction(
+                                                              message,
+                                                              emoji,
+                                                            )
+                                                            .catchError((_) {
+                                                              _showSnack(
+                                                                'Couldn’t update reaction.',
+                                                              );
+                                                            }),
+                                                      );
+                                                    }
+                                                  : null,
+                                              onLongPress: () =>
+                                                  _showMessageActions(
+                                                    message,
+                                                    isMine: isMine,
+                                                  ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                if (_showJump)
+                                  Positioned(
+                                    right: 16,
+                                    bottom: 12,
+                                    child: CozyEntrance(
+                                      child: CozyPressScale(
+                                        child: PastelSurface(
+                                          quality:
+                                              context.dearlyGraphicsQuality,
+                                          pill: true,
+                                          child: IconButton(
+                                            tooltip: 'Jump to latest',
+                                            onPressed: _jumpToLatest,
+                                            icon: Icon(
+                                              Icons
+                                                  .keyboard_double_arrow_down_rounded,
+                                              color: palette.emphasis,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: constraints.maxHeight * .8,
+                      ),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        reverse: true,
+                        child: _ChatComposerBar(
+                          controller: _inputController,
+                          focusNode: _focusNode,
+                          partnerName: partnerName,
+                          replyingTo: _replyingTo,
+                          replyAuthorLabel: _replyingTo == null
+                              ? null
+                              : _replyingTo!.isSentBy(myUserId)
+                              ? 'You'
+                              : partnerName,
+                          pendingPhotoBytes: _pendingPhotoBytes,
+                          sending: _sending,
+                          isRecording: _isRecording,
+                          startingRecord: _startingRecord,
+                          recordElapsed: _recordElapsed,
+                          onCancelReply: () =>
+                              setState(() => _replyingTo = null),
+                          onRemovePhoto: () => setState(() {
+                            _pendingPhoto = null;
+                            _pendingPhotoBytes = null;
+                          }),
+                          onPickPhoto: _pickPhoto,
+                          onOpenDoodle: _openDoodlePad,
+                          onStartRecording: () => _startVoiceRecording(),
+                          onHoldStartRecording: () =>
+                              _startVoiceRecording(holdMode: true),
+                          onHoldEndRecording: () {
+                            if (_holdToRecordActive && _isRecording) {
+                              unawaited(_finishAndSendVoiceRecording());
+                            }
+                          },
+                          onCancelRecording: _cancelVoiceRecording,
+                          onSendRecording: _finishAndSendVoiceRecording,
+                          onSend: _send,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -794,7 +920,7 @@ class _BubblePainter extends CustomPainter {
       old.sent != sent || old.fill != fill || old.border != border;
 }
 
-class _ChatMessageBubble extends ConsumerWidget {
+class _ChatMessageBubble extends ConsumerStatefulWidget {
   const _ChatMessageBubble({
     required this.message,
     required this.isMine,
@@ -803,6 +929,8 @@ class _ChatMessageBubble extends ConsumerWidget {
     required this.replyAuthorLabel,
     required this.showSeen,
     required this.voicePlayback,
+    required this.defaultReactionEmoji,
+    this.onDoubleTapReact,
     required this.onLongPress,
   });
 
@@ -813,10 +941,28 @@ class _ChatMessageBubble extends ConsumerWidget {
   final String? replyAuthorLabel;
   final bool showSeen;
   final ChatVoicePlaybackController voicePlayback;
+  final String defaultReactionEmoji;
+  final VoidCallback? onDoubleTapReact;
   final VoidCallback onLongPress;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ChatMessageBubble> createState() => _ChatMessageBubbleState();
+}
+
+class _ChatMessageBubbleState extends ConsumerState<_ChatMessageBubble> {
+  final _burst = GlobalKey<ReactionBurstState>();
+
+  void _handleDoubleTap() {
+    final handler = widget.onDoubleTapReact;
+    if (handler == null) return;
+    _burst.currentState?.play();
+    handler();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final message = widget.message;
+    final isMine = widget.isMine;
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final signedUrlAsync = message.hasPhoto
@@ -845,7 +991,11 @@ class _ChatMessageBubble extends ConsumerWidget {
           clipBehavior: Clip.none,
           children: [
             GestureDetector(
-              onLongPress: onLongPress,
+              key: ValueKey('chat-bubble-${message.id}'),
+              onDoubleTap: widget.onDoubleTapReact != null
+                  ? _handleDoubleTap
+                  : null,
+              onLongPress: widget.onLongPress,
               child: Padding(
                 padding: EdgeInsets.only(
                   bottom: message.reactionEmoji != null ? 14 : 0,
@@ -860,7 +1010,7 @@ class _ChatMessageBubble extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (replyTarget != null) ...[
+                        if (widget.replyTarget != null) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
@@ -881,7 +1031,7 @@ class _ChatMessageBubble extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  replyAuthorLabel ?? partnerName,
+                                  widget.replyAuthorLabel ?? widget.partnerName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: text.labelSmall?.copyWith(
@@ -891,7 +1041,7 @@ class _ChatMessageBubble extends ConsumerWidget {
                                 ),
                                 Text(
                                   ChatMessageLogic.replyPreviewText(
-                                    replyTarget!,
+                                    widget.replyTarget!,
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -942,18 +1092,16 @@ class _ChatMessageBubble extends ConsumerWidget {
                           ),
                         ],
                         if (message.hasSharedPost) ...[
-                          _SharedPostChatCard(postId: message.sharedPostId!),
-                          if (message.hasVoiceNote) ...[
-                          VoiceNoteBubble(
-                            message: message,
-                            signedUrl: audioUrl,
-                            isResolvingUrl: audioUrlAsync.isLoading,
-                            playback: voicePlayback,
-                            isMine: isMine,
+                          _SharedPostChatCard(
+                            postId: message.sharedPostId!,
+                            onDoubleTap: widget.onDoubleTapReact != null
+                                ? _handleDoubleTap
+                                : null,
                           ),
-                          if (message.hasBody) const SizedBox(height: 8),
-                        ],
-                        if (message.hasBody) const SizedBox(height: 8),
+                          if (message.hasBody ||
+                              message.hasPhoto ||
+                              message.hasVoiceNote)
+                            const SizedBox(height: 8),
                         ],
                         if (message.hasPhoto) ...[
                           Container(
@@ -969,6 +1117,9 @@ class _ChatMessageBubble extends ConsumerWidget {
                                     tag: 'chat-${message.id}',
                                     url: signedUrl,
                                     storagePath: message.photoPath,
+                                    onDoubleTap: widget.onDoubleTapReact != null
+                                        ? _handleDoubleTap
+                                        : null,
                                   )
                                 : Icon(
                                     signedUrlAsync.isLoading
@@ -977,24 +1128,15 @@ class _ChatMessageBubble extends ConsumerWidget {
                                     color: palette.textSecondary,
                                   ),
                           ),
-                          if (message.hasVoiceNote) ...[
-                          VoiceNoteBubble(
-                            message: message,
-                            signedUrl: audioUrl,
-                            isResolvingUrl: audioUrlAsync.isLoading,
-                            playback: voicePlayback,
-                            isMine: isMine,
-                          ),
-                          if (message.hasBody) const SizedBox(height: 8),
-                        ],
-                        if (message.hasBody) const SizedBox(height: 8),
+                          if (message.hasBody || message.hasVoiceNote)
+                            const SizedBox(height: 8),
                         ],
                         if (message.hasVoiceNote) ...[
                           VoiceNoteBubble(
                             message: message,
                             signedUrl: audioUrl,
                             isResolvingUrl: audioUrlAsync.isLoading,
-                            playback: voicePlayback,
+                            playback: widget.voicePlayback,
                             isMine: isMine,
                           ),
                           if (message.hasBody) const SizedBox(height: 8),
@@ -1026,7 +1168,7 @@ class _ChatMessageBubble extends ConsumerWidget {
                                     ? palette.emphasis
                                     : palette.textSecondary,
                               ),
-                              if (showSeen) ...[
+                              if (widget.showSeen) ...[
                                 const SizedBox(width: 3),
                                 Text(
                                   'Seen',
@@ -1046,24 +1188,35 @@ class _ChatMessageBubble extends ConsumerWidget {
                 ),
               ),
             ),
+            if (widget.onDoubleTapReact != null)
+              Positioned.fill(
+                child: ReactionBurst(
+                  key: _burst,
+                  emoji: widget.defaultReactionEmoji,
+                ),
+              ),
             if (message.reactionEmoji != null)
               Positioned(
                 bottom: 0,
                 right: isMine ? 10 : null,
                 left: isMine ? null : 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.cardSurface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: palette.cardBorder),
-                  ),
-                  child: Text(
-                    message.reactionEmoji!,
-                    style: const TextStyle(fontSize: 13),
+                child: GestureDetector(
+                  key: ValueKey('chat-reaction-pill-${message.id}'),
+                  onTap: widget.onLongPress,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.cardSurface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: palette.cardBorder),
+                    ),
+                    child: Text(
+                      message.reactionEmoji!,
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   ),
                 ),
               ),
@@ -1419,9 +1572,10 @@ String _formatClockTime(DateTime localTime) {
 }
 
 class _SharedPostChatCard extends ConsumerWidget {
-  const _SharedPostChatCard({required this.postId});
+  const _SharedPostChatCard({required this.postId, this.onDoubleTap});
 
   final String postId;
+  final VoidCallback? onDoubleTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1438,6 +1592,7 @@ class _SharedPostChatCard extends ConsumerWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(14),
+      onDoubleTap: onDoubleTap,
       onTap: () {
         final router = GoRouter.maybeOf(context);
         if (router != null) {

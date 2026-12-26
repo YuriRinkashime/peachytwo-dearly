@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/dearly_avatar.dart';
 import '../../core/widgets/pastel_card.dart';
+import '../../core/widgets/profile_preview_sheet.dart';
 import '../../core/widgets/swipe_section.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
 import 'domain/play_models.dart';
@@ -208,6 +210,20 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
       session?.partnerProfile,
       fallback: '🧸',
     );
+    final myProfilePreview = session?.profile == null
+        ? null
+        : ProfilePreviewData.fromUserProfile(
+            session!.profile!,
+            isSelf: true,
+            isPartner: false,
+          );
+    final partnerProfilePreview = session?.partnerProfile == null
+        ? null
+        : ProfilePreviewData.fromUserProfile(
+            session!.partnerProfile!,
+            isSelf: false,
+            isPartner: true,
+          );
 
     final dailyAsync = ref.watch(dailyPromptProvider);
     final totAsync = ref.watch(totSessionProvider);
@@ -256,11 +272,26 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                     children: [
                       Text('Play Together', style: text.headlineSmall),
                       const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall,
+                      Row(
+                        children: [
+                          if (partnerProfilePreview != null) ...[
+                            DearlyAvatar(
+                              avatarUrl: session?.partnerProfile?.avatarUrl,
+                              size: 18,
+                              borderWidth: 1,
+                              profilePreview: partnerProfilePreview,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -276,7 +307,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                 ),
               ],
             ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           ScrollingSegments(
             labels: const [
               'Daily',
@@ -289,7 +320,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
             index: _activeTab,
             onChanged: _selectTab,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -342,6 +373,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                             myAvatarUrl: session?.profile?.avatarUrl,
                             partnerAvatarUrl:
                                 session?.partnerProfile?.avatarUrl,
+                            myProfilePreview: myProfilePreview,
+                            partnerProfilePreview: partnerProfilePreview,
                             onSubmitAnswer: _handleDailySubmit,
                           ),
                         ),
@@ -411,6 +444,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                             myAvatarUrl: session?.profile?.avatarUrl,
                             partnerAvatarUrl:
                                 session?.partnerProfile?.avatarUrl,
+                            myProfilePreview: myProfilePreview,
+                            partnerProfilePreview: partnerProfilePreview,
                             onSubmitAnswer: _handleSentenceSubmit,
                             onRefreshDrop: () => ref
                                 .read(sentenceRoundProvider.notifier)
@@ -440,6 +475,8 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                           partnerAvatarEmoji: partnerAvatarEmoji,
                           myAvatarUrl: session?.profile?.avatarUrl,
                           partnerAvatarUrl: session?.partnerProfile?.avatarUrl,
+                          myProfilePreview: myProfilePreview,
+                          partnerProfilePreview: partnerProfilePreview,
                           onCreatePresetRound: () => _handleCreateLikelyRound(),
                           onCreateCustomRound: (prompt) =>
                               _handleCreateLikelyRound(customPrompt: prompt),

@@ -27,7 +27,15 @@ class CoupleMessage {
   static const int minVoiceDurationMs = 500;
   static const int maxVoiceDurationMs = 60000;
   static const int maxDbVoiceDurationMs = 65000;
-  static const List<String> quickReactions = ['❤️', '🥺', '😂', '✨', '🔥'];
+  static const List<String> quickReactions = [
+    '❤️',
+    '🥰',
+    '🥺',
+    '😂',
+    '🍑',
+    '✨',
+    '🔥',
+  ];
 
   final String id;
   final String coupleId;

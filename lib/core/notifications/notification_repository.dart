@@ -33,6 +33,17 @@ class NotificationRepository {
         .eq('is_read', false);
   }
 
+  Future<int> markNotificationsReadByType(List<String> types) async {
+    if (types.isEmpty) return 0;
+    final raw = await _client.rpc<Object?>(
+      'mark_notifications_read_by_type',
+      params: {'p_types': types},
+    );
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return 0;
+  }
+
   Future<int> clearReadNotifications() async {
     final raw = await _client.rpc<Object?>('clear_read_notifications');
     if (raw is int) return raw;

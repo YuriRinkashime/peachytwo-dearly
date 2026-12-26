@@ -45,6 +45,20 @@ class DoodleRepository {
     );
   }
 
+  Future<CoupleDoodle> reactToDoodle({
+    required String doodleId,
+    required String? reaction,
+  }) async {
+    final raw = await _client.rpc<Map<String, dynamic>>(
+      'react_to_couple_doodle',
+      params: {
+        'p_doodle_id': doodleId,
+        'p_reaction': reaction?.trim().isEmpty == true ? null : reaction?.trim(),
+      },
+    );
+    return CoupleDoodle.fromJson(raw);
+  }
+
   Future<void> deleteDoodle(String doodleId) async {
     await _client.from('couple_doodles').delete().eq('id', doodleId);
   }

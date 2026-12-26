@@ -5,14 +5,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/dearly_icons.dart';
 import '../../../core/widgets/cozy_motion.dart';
 import '../../../core/widgets/pastel_card.dart';
+import '../../chat/domain/chat_models.dart';
+import '../../chat/presentation/chat_providers.dart';
 import '../../home/domain/dashboard_models.dart';
+import '../../home/presentation/dashboard_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../domain/pet_models.dart';
 import 'pet_providers.dart';
 import 'widgets/couple_pet_illustration.dart';
 import 'widgets/cozy_room.dart';
+import 'widgets/pet_minigame_sheet.dart';
 
 class CouplePetScreen extends ConsumerStatefulWidget {
   const CouplePetScreen({super.key});
@@ -199,8 +204,12 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   }
 
   Future<void> _toggleAccessory(CouplePet pet, PetAccessory accessory) async {
-    if (!accessory.isUnlockedFor(pet.xp)) {
-      _showSnack('Unlocks at ${accessory.requiredXp} XP!');
+    if (!pet.ownsAccessory(accessory)) {
+      if (accessory.isShopOutfit) {
+        await _openDecorShop(pet, initialTab: 2);
+      } else {
+        _showSnack('Unlocks at ${accessory.requiredXp} XP!');
+      }
       return;
     }
     ref.read(devicePreferencesProvider.notifier).hapticSelection();
@@ -212,7 +221,60 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     }
   }
 
-  Future<void> _openDecorShop(CouplePet pet) async {
+  Future<void> _openMinigame(CouplePet pet) async {
+    ref.read(devicePreferencesProvider.notifier).hapticSelection();
+    final result = await PetMinigameSheet.show(
+      context,
+      pet: pet,
+      onSubmitScore: (score) =>
+          ref.read(couplePetProvider.notifier).completeMinigame(score),
+    );
+    if (!mounted || result == null || !result.ok) return;
+    _react(
+      PetCareAction.play,
+      result.isNewHighScore
+          ? 'Woohoo! New high score of ${result.score}! 🎉🍑'
+          : 'That was so fun! Scored ${result.score} together! 🍑✨',
+    );
+    if (result.evolved) {
+      _showSnack(
+        '✨ ${pet.name} evolved into a ${result.pet?.stage.label ?? 'new stage'}!',
+      );
+    }
+  }
+
+  Future<void> _claimDailyWish(CouplePet pet, PetDailyWish wish) async {
+    if (_busy) return;
+    if (CouplePetMath.isWishClaimedToday(pet, wish)) return;
+    ref.read(devicePreferencesProvider.notifier).hapticLight();
+    setState(() => _busy = true);
+    try {
+      final result = await ref
+          .read(couplePetProvider.notifier)
+          .claimDailyWish(wish);
+      if (!mounted) return;
+      if (!result.ok) {
+        _showSnack('This daily wish was already claimed today 🌟');
+        return;
+      }
+      _react(PetCareAction.cuddle, 'Wish came true! +1 Peach Treat 🌟🍑');
+      if (result.evolved) {
+        _showSnack(
+          '✨ ${pet.name} evolved into a ${result.pet?.stage.label ?? 'new stage'}! (+${result.treatsAwarded} 🍑)',
+        );
+      } else {
+        _showSnack(
+          'Daily Wish claimed! +${result.treatsAwarded} 🍑 & +${result.xpGained} XP 🌟',
+        );
+      }
+    } catch (_) {
+      _showSnack('Couldn’t claim daily wish right now. Try again!');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openDecorShop(CouplePet pet, {int initialTab = 0}) async {
     ref.read(devicePreferencesProvider.notifier).hapticSelection();
     await showModalBottomSheet<void>(
       context: context,
@@ -222,15 +284,24 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
       useRootNavigator: true,
       showDragHandle: true,
       builder: (_) => _PetDecorShopSheet(
+        initialTab: initialTab,
         onPurchaseOrEquip: (kind, itemId) async {
           final result = await ref
               .read(couplePetProvider.notifier)
               .purchaseOrEquipDecor(kind: kind, itemId: itemId);
           if (!mounted) return result;
           if (!result.ok && result.reason == 'insufficient_treats') {
-            _showSnack('Need ${result.price} Peach Treats for that decor 🍑');
+            _showSnack(
+              kind == 'accessory'
+                  ? 'Need ${result.price} Peach Treats for that outfit 🍑'
+                  : 'Need ${result.price} Peach Treats for that decor 🍑',
+            );
           } else if (result.purchased) {
-            _showSnack('Unlocked & decorated your cozy room! ✨');
+            _showSnack(
+              kind == 'accessory'
+                  ? 'Unlocked & equipped new outfit! ✨'
+                  : 'Unlocked & decorated your cozy room! ✨',
+            );
           }
           return result;
         },
@@ -461,6 +532,14 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     final diary =
         ref.watch(petDiaryProvider).asData?.value ?? const <PetDiaryEntry>[];
     final session = ref.watch(coupleSessionProvider).asData?.value;
+    final statuses =
+        ref.watch(coupleStatusesProvider).asData?.value ??
+        const <PartnerStatus>[];
+    final loveNotes =
+        ref.watch(loveNotesProvider).asData?.value ?? const <LoveNote>[];
+    final messages =
+        ref.watch(coupleMessagesProvider).asData?.value ??
+        const <CoupleMessage>[];
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
 
@@ -471,6 +550,20 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     final partnerName = (partner?.nickname?.isNotEmpty ?? false)
         ? partner!.nickname!
         : 'Your Partner';
+
+    final now = DateTime.now();
+    bool isToday(DateTime dt) {
+      final local = dt.toLocal();
+      return local.year == now.year &&
+          local.month == now.month &&
+          local.day == now.day;
+    }
+
+    final connectedToday =
+        statuses.any((s) => isToday(s.updatedAt)) ||
+        loveNotes.any((n) => isToday(n.createdAt)) ||
+        messages.any((m) => isToday(m.createdAt)) ||
+        (pet?.lastStreakDate != null && isToday(pet!.lastStreakDate!));
 
     return Scaffold(
       appBar: AppBar(
@@ -521,6 +614,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                             context,
                             pet: pet,
                             diary: diary,
+                            connectedToday: connectedToday,
                             myUserId: me?.id,
                             myName: myName,
                             partnerName: partnerName,
@@ -655,6 +749,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     BuildContext context, {
     required CouplePet pet,
     required List<PetDiaryEntry> diary,
+    required bool connectedToday,
     required String? myUserId,
     required String myName,
     required String partnerName,
@@ -665,6 +760,9 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     final mood = CouplePetMath.moodLabel(stats);
     final progress = CouplePetMath.stageProgress(pet.xp);
     final nextXp = pet.stage.nextStageXp;
+    final minigameCooldown = CouplePetMath.remainingMinigameCooldownSeconds(
+      pet,
+    );
     final lastCare = CouplePetMath.formatLastCareNote(
       pet,
       myUserId: myUserId,
@@ -808,13 +906,39 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                 ],
               ),
               const SizedBox(height: 12),
+              FilledButton.icon(
+                key: const ValueKey('pet-open-minigame-btn'),
+                onPressed: _busy ? null : () => _openMinigame(pet),
+                icon: minigameCooldown > 0
+                    ? const Icon(Icons.schedule_rounded, size: 19)
+                    : const DearlyIcon(DearlyGlyph.play, size: 22),
+                label: Text(
+                  minigameCooldown > 0
+                      ? 'Catch the Peach · ${CouplePetMath.formatCooldown(minigameCooldown)}'
+                      : 'Play Catch the Peach 🍑',
+                ),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => _openDecorShop(pet),
                 icon: const Icon(Icons.storefront_rounded, size: 18),
-                label: const Text('Cozy Room & Decor Shop'),
+                label: const Text('Cozy Room & Outfit Shop'),
               ),
             ],
           ),
+        ),
+      ),
+      const SizedBox(height: 16),
+
+      // 1.5 Daily Pet Wishes Card
+      CozyEntrance(
+        delayMs: 35,
+        child: _PetDailyWishesCard(
+          key: const ValueKey('pet-daily-wishes-card'),
+          pet: pet,
+          connectedToday: connectedToday,
+          busy: _busy,
+          onClaim: (wish) => _claimDailyWish(pet, wish),
         ),
       ),
       const SizedBox(height: 16),
@@ -870,11 +994,23 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                 color: palette.primaryDeep,
               ),
               const SizedBox(height: 18),
-              _StatBar(label: 'Fullness', emoji: '🍑', value: stats.fullness),
+              _StatBar(
+                label: 'Fullness',
+                glyph: DearlyGlyph.peach,
+                value: stats.fullness,
+              ),
               const SizedBox(height: 10),
-              _StatBar(label: 'Happiness', emoji: '💕', value: stats.happiness),
+              _StatBar(
+                label: 'Happiness',
+                glyph: DearlyGlyph.heart,
+                value: stats.happiness,
+              ),
               const SizedBox(height: 10),
-              _StatBar(label: 'Rest', emoji: '🌙', value: stats.rest),
+              _StatBar(
+                label: 'Rest',
+                glyph: DearlyGlyph.moon,
+                value: stats.rest,
+              ),
             ],
           ),
         ),
@@ -889,21 +1025,37 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Cozy Wardrobe', style: text.titleLarge),
-              const SizedBox(height: 4),
-              Text(
-                'Grow your pet to unlock cute accessories!',
-                style: text.bodySmall,
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Cozy Wardrobe', style: text.titleLarge),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Unlock classics with XP or shop new outfits with Peach Treats!',
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _openDecorShop(pet, initialTab: 2),
+                    child: const Text('Shop'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: [
                   for (final item in PetAccessory.values)
                     _AccessoryChip(
+                      species: pet.species,
                       accessory: item,
-                      unlocked: item.isUnlockedFor(pet.xp),
+                      unlocked: pet.ownsAccessory(item),
                       equipped: pet.accessory == item,
                       onTap: () => _toggleAccessory(pet, item),
                     ),
@@ -911,6 +1063,16 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
               ),
             ],
           ),
+        ),
+      ),
+      const SizedBox(height: 16),
+
+      // 4.5 Milestone Badges
+      CozyEntrance(
+        delayMs: 135,
+        child: _PetMilestoneBadgesCard(
+          key: const ValueKey('pet-milestone-badges-card'),
+          pet: pet,
         ),
       ),
       const SizedBox(height: 16),
@@ -1166,18 +1328,28 @@ class _PetAdventureCard extends StatelessWidget {
 }
 
 class _PetDecorShopSheet extends ConsumerStatefulWidget {
-  const _PetDecorShopSheet({required this.onPurchaseOrEquip});
+  const _PetDecorShopSheet({
+    required this.onPurchaseOrEquip,
+    this.initialTab = 0,
+  });
 
   final Future<PetDecorResult> Function(String kind, String itemId)
   onPurchaseOrEquip;
+  final int initialTab;
 
   @override
   ConsumerState<_PetDecorShopSheet> createState() => _PetDecorShopSheetState();
 }
 
 class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
-  int _tab = 0; // 0 = Backdrops, 1 = Cozy Props
+  late int _tab; // 0 = Backdrops, 1 = Cozy Props, 2 = Outfits
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.initialTab.clamp(0, 2);
+  }
 
   Future<void> _tapItem(String kind, String itemId) async {
     if (_busy) return;
@@ -1197,6 +1369,10 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
 
     if (pet == null) return const SizedBox.shrink();
 
+    final shopOutfits = PetAccessory.values
+        .where((a) => a.isShopOutfit)
+        .toList();
+
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -1213,7 +1389,7 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Cozy Room & Decor Shop',
+                      'Cozy Room & Outfit Shop',
                       style: text.titleLarge,
                     ),
                   ),
@@ -1233,13 +1409,25 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
                       selectedColor: palette.surfaceSoft,
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: ChoiceChip(
                       showCheckmark: false,
-                      label: const Center(child: Text('Placeable Props')),
+                      label: const Center(child: Text('Props')),
                       selected: _tab == 1,
                       onSelected: (_) => setState(() => _tab = 1),
+                      shape: const StadiumBorder(),
+                      selectedColor: palette.surfaceSoft,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: ChoiceChip(
+                      key: const ValueKey('pet-shop-outfits-tab'),
+                      showCheckmark: false,
+                      label: const Center(child: Text('Outfits')),
+                      selected: _tab == 2,
+                      onSelected: (_) => setState(() => _tab = 2),
                       shape: const StadiumBorder(),
                       selectedColor: palette.surfaceSoft,
                     ),
@@ -1265,7 +1453,7 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
                         ),
                         const SizedBox(height: 10),
                       ]
-                    else
+                    else if (_tab == 1)
                       for (final prop in PetRoomProp.values) ...[
                         _DecorShopTile(
                           emoji: prop.emoji,
@@ -1282,6 +1470,29 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
                           onTap: () => _tapItem('prop', prop.dbValue),
                         ),
                         const SizedBox(height: 10),
+                      ]
+                    else
+                      for (final outfit in shopOutfits) ...[
+                        _DecorShopTile(
+                          emoji: outfit.emoji,
+                          preview: CouplePetIllustration(
+                            species: pet.species,
+                            stage: pet.stage,
+                            accessory: outfit,
+                            size: 52,
+                            animate: false,
+                          ),
+                          title: outfit.label,
+                          subtitle: 'Wearable Pet 3.0 outfit',
+                          owned: pet.ownsAccessory(outfit),
+                          equipped: pet.accessory == outfit,
+                          price: outfit.priceTreats,
+                          busy: _busy,
+                          ownedActionLabel: 'Wear',
+                          equippedActionLabel: 'Take Off',
+                          onTap: () => _tapItem('accessory', outfit.dbValue),
+                        ),
+                        const SizedBox(height: 10),
                       ],
                   ],
                 ),
@@ -1296,23 +1507,31 @@ class _PetDecorShopSheetState extends ConsumerState<_PetDecorShopSheet> {
 
 class _DecorShopTile extends StatelessWidget {
   const _DecorShopTile({
+    this.preview,
     required this.emoji,
     required this.title,
+    this.subtitle,
     required this.owned,
     required this.equipped,
     required this.price,
     required this.busy,
     this.backdrop,
+    this.ownedActionLabel,
+    this.equippedActionLabel,
     required this.onTap,
   });
 
   final String emoji;
   final String title;
+  final String? subtitle;
   final bool owned;
   final bool equipped;
   final int price;
   final bool busy;
+  final Widget? preview;
   final PetRoomBackdrop? backdrop;
+  final String? ownedActionLabel;
+  final String? equippedActionLabel;
   final VoidCallback onTap;
 
   @override
@@ -1320,11 +1539,9 @@ class _DecorShopTile extends StatelessWidget {
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final actionLabel = equipped
-        ? backdrop == null
-              ? 'Remove'
-              : 'Equipped'
+        ? equippedActionLabel ?? (backdrop == null ? 'Remove' : 'Equipped')
         : owned
-        ? 'Place'
+        ? ownedActionLabel ?? 'Place'
         : 'Unlock · $price 🍑';
 
     return Material(
@@ -1346,6 +1563,8 @@ class _DecorShopTile extends StatelessWidget {
             children: [
               if (backdrop case final room?)
                 RoomPreview(backdrop: room)
+              else if (preview != null)
+                preview!
               else
                 Container(
                   width: 44,
@@ -1371,7 +1590,9 @@ class _DecorShopTile extends StatelessWidget {
                         PetRoomBackdrop.sakuraCafe => 'Sakura balcony',
                         PetRoomBackdrop.peachMeadow => 'Matcha cafe',
                         PetRoomBackdrop.cozyLibrary => 'Reading nook',
-                      }, style: text.bodySmall),
+                      }, style: text.bodySmall)
+                    else if (subtitle != null)
+                      Text(subtitle!, style: text.bodySmall),
                   ],
                 ),
               ),
@@ -1444,12 +1665,12 @@ class _PetBadge extends StatelessWidget {
 class _StatBar extends StatelessWidget {
   const _StatBar({
     required this.label,
-    required this.emoji,
+    required this.glyph,
     required this.value,
   });
 
   final String label;
-  final String emoji;
+  final DearlyGlyph glyph;
   final int value;
 
   @override
@@ -1461,7 +1682,9 @@ class _StatBar extends StatelessWidget {
       children: [
         Row(
           children: [
-            Text('$emoji $label', style: text.labelLarge),
+            DearlyIcon(glyph, size: 19),
+            const SizedBox(width: 7),
+            Text(label, style: text.labelLarge),
             const Spacer(),
             Text(
               '$value%',
@@ -1536,7 +1759,16 @@ class _CareActionButton extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(action.emoji, style: const TextStyle(fontSize: 18)),
+                      DearlyIcon(
+                        switch (action) {
+                          PetCareAction.feed => DearlyGlyph.peach,
+                          PetCareAction.cuddle => DearlyGlyph.heart,
+                          PetCareAction.play => DearlyGlyph.play,
+                          PetCareAction.tuckIn => DearlyGlyph.moon,
+                        },
+                        size: 21,
+                        active: !onCooldown,
+                      ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(action.label, style: text.titleSmall),
@@ -1564,7 +1796,9 @@ class _CareActionButton extends StatelessWidget {
 }
 
 class _AccessoryChip extends StatelessWidget {
+  final PetSpecies species;
   const _AccessoryChip({
+    required this.species,
     required this.accessory,
     required this.unlocked,
     required this.equipped,
@@ -1601,24 +1835,342 @@ class _AccessoryChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  unlocked ? accessory.emoji : '🔒',
-                  style: const TextStyle(fontSize: 16),
-                ),
+                if (unlocked)
+                  CouplePetIllustration(
+                    species: species,
+                    stage: PetStage.companion,
+                    accessory: accessory,
+                    size: 32,
+                    animate: false,
+                  )
+                else
+                  const DearlyIcon(DearlyGlyph.lock, size: 20, active: false),
                 const SizedBox(width: 7),
-                Text(
-                  unlocked
-                      ? accessory.label
-                      : '${accessory.label} (${accessory.requiredXp} XP)',
-                  style: text.labelLarge?.copyWith(
-                    fontSize: 13.5,
-                    color: equipped ? palette.emphasis : palette.textPrimary,
+                Flexible(
+                  child: Text(
+                    unlocked
+                        ? accessory.label
+                        : accessory.isShopOutfit
+                        ? '${accessory.label} (${accessory.priceTreats} 🍑)'
+                        : '${accessory.label} (${accessory.requiredXp} XP)',
+                    style: text.labelLarge?.copyWith(
+                      fontSize: 13.5,
+                      color: equipped ? palette.emphasis : palette.textPrimary,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PetDailyWishesCard extends StatelessWidget {
+  const _PetDailyWishesCard({
+    super.key,
+    required this.pet,
+    required this.connectedToday,
+    required this.busy,
+    required this.onClaim,
+  });
+
+  final CouplePet pet;
+  final bool connectedToday;
+  final bool busy;
+  final ValueChanged<PetDailyWish> onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final claimedCount = CouplePetMath.dailyWishesClaimedCount(pet);
+    final cuddleDone = CouplePetMath.isPetCuddleWishComplete(pet);
+
+    return PastelCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Daily Pet Wishes', style: text.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Each wish earns 1 Peach Treat and 5 XP.',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              _PetBadge(
+                label: '$claimedCount/2',
+                highlighted: claimedCount == 2,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (var i = 0; i < PetDailyWish.values.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            Builder(
+              builder: (context) {
+                final wish = PetDailyWish.values[i];
+                final claimed = CouplePetMath.isWishClaimedToday(pet, wish);
+                final ready = switch (wish) {
+                  PetDailyWish.petCuddle => cuddleDone,
+                  PetDailyWish.dailyConnect => connectedToday,
+                };
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: claimed
+                        ? palette.surfaceSoft.withValues(alpha: 0.6)
+                        : palette.surfaceSoft,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: ready && !claimed
+                          ? palette.primaryDeep
+                          : palette.cardBorder,
+                      width: ready && !claimed ? 1.5 : 1.1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      DearlyIconBadge(
+                        key: ValueKey('pet-wish-check-${wish.dbValue}'),
+                        size: 36,
+                        child: claimed
+                            ? const Icon(Icons.check_rounded)
+                            : DearlyIcon(
+                                wish == PetDailyWish.petCuddle
+                                    ? DearlyGlyph.paw
+                                    : DearlyGlyph.letter,
+                                size: 21,
+                              ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              wish.title,
+                              style: text.titleSmall?.copyWith(
+                                decoration: claimed
+                                    ? TextDecoration.lineThrough
+                                    : null,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              claimed
+                                  ? 'Claimed today'
+                                  : ready
+                                  ? 'Ready to claim!'
+                                  : wish.subtitle,
+                              style: text.bodySmall?.copyWith(
+                                fontSize: 12,
+                                color: ready && !claimed
+                                    ? palette.emphasis
+                                    : palette.textSecondary,
+                                fontWeight: ready && !claimed
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (claimed)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.cardSurface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: palette.cardBorder),
+                          ),
+                          child: Text(
+                            'Done ✓',
+                            style: text.labelSmall?.copyWith(
+                              color: palette.emphasis,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        )
+                      else
+                        FilledButton.icon(
+                          key: ValueKey('pet-wish-claim-${wish.dbValue}'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: ready
+                                ? palette.primary
+                                : palette.cardSurface,
+                            foregroundColor: ready
+                                ? palette.onPrimary
+                                : palette.emphasis,
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
+                          ),
+                          onPressed: busy ? null : () => onClaim(wish),
+                          icon: const DearlyIcon(DearlyGlyph.peach, size: 17),
+                          label: const Text('Claim'),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PetMilestoneBadgesCard extends StatelessWidget {
+  const _PetMilestoneBadgesCard({super.key, required this.pet});
+
+  final CouplePet pet;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final unlockedCount = PetMilestoneBadge.values
+        .where((b) => pet.hasBadge(b))
+        .length;
+
+    return PastelCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Milestone Badges', style: text.titleLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Collect cozy keepsake badges as you care & play together.',
+                      style: text.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              _PetBadge(
+                label: '$unlockedCount/${PetMilestoneBadge.values.length}',
+                highlighted: unlockedCount > 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            mainAxisExtent: 65 + MediaQuery.textScalerOf(context).scale(76),
+            children: [
+              for (final badge in PetMilestoneBadge.values)
+                Builder(
+                  builder: (context) {
+                    final unlocked = pet.hasBadge(badge);
+                    final hint = CouplePetMath.badgeProgressHint(pet, badge);
+                    return Semantics(
+                      label: unlocked ? "Unlocked" : "Locked",
+                      child: Container(
+                        key: ValueKey('pet-badge-${badge.dbValue}'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: unlocked
+                              ? Color.lerp(
+                                  palette.surfaceSoft,
+                                  palette.accentGlow,
+                                  0.38,
+                                )
+                              : palette.surfaceSoft.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: unlocked
+                                ? palette.primaryDeep
+                                : palette.cardBorder,
+                            width: unlocked ? 1.5 : 1.1,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            DearlyIconBadge(
+                              child: DearlyIcon(
+                                unlocked
+                                    ? switch (badge) {
+                                        PetMilestoneBadge.firstFriend =>
+                                          DearlyGlyph.paw,
+                                        PetMilestoneBadge.streak7 =>
+                                          DearlyGlyph.medal,
+                                        PetMilestoneBadge.explorer5 =>
+                                          DearlyGlyph.decide,
+                                        PetMilestoneBadge.gamer20 =>
+                                          DearlyGlyph.peach,
+                                      }
+                                    : DearlyGlyph.lock,
+                                active: unlocked,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              badge.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: text.titleSmall?.copyWith(
+                                color: unlocked
+                                    ? palette.emphasis
+                                    : palette.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              hint,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: text.labelSmall?.copyWith(
+                                fontSize: 11,
+                                color: palette.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../../home/domain/dashboard_models.dart';
+import '../../../onboarding/presentation/couple_state_provider.dart';
 import '../../domain/memory_models.dart';
 import '../memories_providers.dart';
 
@@ -128,9 +130,27 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
     final comments = feed.commentsFor(widget.post.id);
     final threads = MemoryFeedLogic.buildCommentThreads(comments);
     final authors = feed.authorsById;
+    final session = ref.watch(coupleSessionProvider).asData?.value;
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    ProfilePreviewData previewFor(String userId) {
+      final author = authors[userId];
+      if (author != null) {
+        return ProfilePreviewData.fromMemoryAuthor(
+          author,
+          myUserId: myUserId,
+          myProfile: session?.profile,
+          partnerProfile: session?.partnerProfile,
+        );
+      }
+      return ProfilePreviewData(
+        userId: userId,
+        nickname: userId == myUserId ? 'You' : 'Dearly Member',
+        isSelf: userId == myUserId,
+      );
+    }
 
     if (!_didScrollToHighlight &&
         widget.highlightCommentId != null &&
@@ -211,6 +231,9 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                 comment: thread.root,
                                 author: authors[thread.root.authorId],
                                 authorName: authorName(thread.root.authorId),
+                                profilePreview: previewFor(
+                                  thread.root.authorId,
+                                ),
                                 highlighted: isRootHighlighted,
                                 canDelete: thread.root.canDelete(
                                   userId: myUserId,
@@ -259,6 +282,9 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                                   .replies[i]
                                                   .authorId],
                                           authorName: authorName(
+                                            thread.replies[i].authorId,
+                                          ),
+                                          profilePreview: previewFor(
                                             thread.replies[i].authorId,
                                           ),
                                           isReply: true,
@@ -382,6 +408,7 @@ class _CommentRow extends StatelessWidget {
     required this.comment,
     required this.author,
     required this.authorName,
+    this.profilePreview,
     required this.canDelete,
     required this.onReply,
     required this.onDelete,
@@ -392,6 +419,7 @@ class _CommentRow extends StatelessWidget {
   final MemoryComment comment;
   final MemoryAuthor? author;
   final String authorName;
+  final ProfilePreviewData? profilePreview;
   final bool canDelete;
   final VoidCallback onReply;
   final VoidCallback onDelete;
@@ -410,6 +438,7 @@ class _CommentRow extends StatelessWidget {
           avatarUrl: author?.avatarUrl,
           size: isReply ? 28 : 34,
           borderWidth: 1,
+          profilePreview: profilePreview,
         ),
         const SizedBox(width: 10),
         Expanded(

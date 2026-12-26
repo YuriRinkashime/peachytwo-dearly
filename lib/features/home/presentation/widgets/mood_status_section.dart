@@ -9,6 +9,7 @@ import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/pastel_card.dart';
+import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../../onboarding/domain/couple_models.dart';
 import '../../domain/dashboard_models.dart';
 
@@ -41,6 +42,8 @@ class MoodStatusSection extends StatefulWidget {
     this.myAvatarUrl,
     this.partnerAvatarUrl,
     this.partnerBio,
+    this.myProfilePreview,
+    this.partnerProfilePreview,
     required this.myStatus,
     required this.partnerStatus,
     this.onUpdateMyStatus,
@@ -56,6 +59,8 @@ class MoodStatusSection extends StatefulWidget {
   final String? myAvatarUrl;
   final String? partnerAvatarUrl;
   final String? partnerBio;
+  final ProfilePreviewData? myProfilePreview;
+  final ProfilePreviewData? partnerProfilePreview;
   final PartnerStatus? myStatus;
   final PartnerStatus? partnerStatus;
   final Future<void> Function(MoodPreset mood, String? note)? onUpdateMyStatus;
@@ -71,6 +76,7 @@ class MoodStatusSection extends StatefulWidget {
     required AvatarPreset partnerAvatar,
     String? partnerAvatarUrl,
     String? partnerBio,
+    ProfilePreviewData? partnerProfilePreview,
     required PartnerStatus? partnerStatus,
     Future<void> Function(PartnerStatus status, String emoji)? onReact,
     Future<void> Function(String replyText, String? quotedNote)? onReplyInChat,
@@ -88,6 +94,7 @@ class MoodStatusSection extends StatefulWidget {
         partnerAvatar: partnerAvatar,
         partnerAvatarUrl: partnerAvatarUrl,
         partnerBio: partnerBio,
+        partnerProfilePreview: partnerProfilePreview,
         partnerStatus: partnerStatus,
         onReact: onReact,
         onReplyInChat: onReplyInChat,
@@ -177,6 +184,7 @@ class _MoodStatusSectionState extends State<MoodStatusSection> {
       partnerAvatar: widget.partnerAvatar,
       partnerAvatarUrl: widget.partnerAvatarUrl,
       partnerBio: widget.partnerBio,
+      partnerProfilePreview: widget.partnerProfilePreview,
       partnerStatus: widget.partnerStatus,
       onReact: widget.onReactToPartnerStatus,
       onReplyInChat: widget.onReplyToPartnerNote,
@@ -238,6 +246,7 @@ class _MoodStatusSectionState extends State<MoodStatusSection> {
                     name: widget.myName,
                     avatar: widget.myAvatar,
                     avatarUrl: widget.myAvatarUrl,
+                    profilePreview: widget.myProfilePreview,
                     status: effectiveMyStatus,
                     isSelf: true,
                     now: now,
@@ -269,6 +278,7 @@ class _MoodStatusSectionState extends State<MoodStatusSection> {
                     name: widget.partnerName,
                     avatar: widget.partnerAvatar,
                     avatarUrl: widget.partnerAvatarUrl,
+                    profilePreview: widget.partnerProfilePreview,
                     status: effectivePartnerStatus,
                     isSelf: false,
                     now: now,
@@ -289,6 +299,7 @@ class _PartnerMoodTile extends StatelessWidget {
     required this.name,
     required this.avatar,
     this.avatarUrl,
+    this.profilePreview,
     required this.status,
     required this.isSelf,
     required this.now,
@@ -298,6 +309,7 @@ class _PartnerMoodTile extends StatelessWidget {
   final String name;
   final AvatarPreset avatar;
   final String? avatarUrl;
+  final ProfilePreviewData? profilePreview;
   final PartnerStatus? status;
   final bool isSelf;
   final DateTime now;
@@ -361,6 +373,7 @@ class _PartnerMoodTile extends StatelessWidget {
                     DearlyAvatar(
                       avatarUrl: avatarUrl,
                       fallbackPreset: avatar,
+                      profilePreview: profilePreview,
                       size: 48,
                     ),
                     if (status != null)
@@ -1062,6 +1075,7 @@ class _PartnerNoteSheet extends StatefulWidget {
     required this.partnerAvatar,
     this.partnerAvatarUrl,
     this.partnerBio,
+    this.partnerProfilePreview,
     required this.partnerStatus,
     this.onReact,
     this.onReplyInChat,
@@ -1071,6 +1085,7 @@ class _PartnerNoteSheet extends StatefulWidget {
   final AvatarPreset partnerAvatar;
   final String? partnerAvatarUrl;
   final String? partnerBio;
+  final ProfilePreviewData? partnerProfilePreview;
   final PartnerStatus? partnerStatus;
   final Future<void> Function(PartnerStatus status, String emoji)? onReact;
   final Future<void> Function(String replyText, String? quotedNote)?
@@ -1174,6 +1189,7 @@ class _PartnerNoteSheetState extends State<_PartnerNoteSheet> {
                 DearlyAvatar(
                   avatarUrl: widget.partnerAvatarUrl,
                   fallbackPreset: widget.partnerAvatar,
+                  profilePreview: widget.partnerProfilePreview,
                   size: 56,
                 ),
                 const SizedBox(width: 14),

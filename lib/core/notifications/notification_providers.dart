@@ -14,6 +14,62 @@ final notificationServiceProvider = Provider<NotificationService>(
   (ref) => NotificationService(),
 );
 
+/// Tracks whether the Flutter app is currently in the foreground (`resumed`).
+class AppForegroundController extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void setForeground(bool inForeground) {
+    state = inForeground;
+    ref.read(notificationServiceProvider).isAppInForeground = inForeground;
+    if (!inForeground) {
+      ref.read(inAppNotificationBannerProvider.notifier).dismiss();
+    }
+  }
+}
+
+final isAppInForegroundProvider =
+    NotifierProvider<AppForegroundController, bool>(
+      AppForegroundController.new,
+    );
+
+/// Tracks the currently visible GoRouter path (e.g. `/home`, `/chat`, `/pet`).
+class ActiveRouteController extends Notifier<String> {
+  @override
+  String build() => '/home';
+
+  void setRoute(String path) {
+    final normalized = path.trim().isEmpty ? '/home' : path.trim();
+    if (state == normalized) return;
+    state = normalized;
+    ref.read(notificationServiceProvider).activeRoute = normalized;
+  }
+}
+
+final activeRouteProvider = NotifierProvider<ActiveRouteController, String>(
+  ActiveRouteController.new,
+);
+
+/// Holds the active live foreground in-app notification banner (if any).
+class InAppNotificationBannerController extends Notifier<CoupleNotification?> {
+  @override
+  CoupleNotification? build() => null;
+
+  void show(CoupleNotification notification) {
+    state = notification;
+  }
+
+  void dismiss([String? notificationId]) {
+    if (notificationId != null && state?.id != notificationId) return;
+    state = null;
+  }
+}
+
+final inAppNotificationBannerProvider =
+    NotifierProvider<InAppNotificationBannerController, CoupleNotification?>(
+      InAppNotificationBannerController.new,
+    );
+
 class CoupleNotificationsController
     extends AsyncNotifier<List<CoupleNotification>> {
   RealtimeChannel? _channel;
@@ -41,25 +97,7 @@ class CoupleNotificationsController
     unawaited(_detachChannel());
     _channel = repo.subscribeToNotifications(
       userId: userId,
-      onInsert: (notification) {
-        final current = state.asData?.value ?? const <CoupleNotification>[];
-        if (current.any((n) => n.id == notification.id)) return;
-        state = AsyncData([notification, ...current]);
-
-        final prefs = ref.read(devicePreferencesProvider);
-        unawaited(
-          ref
-              .read(notificationServiceProvider)
-              .showPartnerEventNotification(
-                notification,
-                enabled: prefs.notificationsEnabled,
-              ),
-        );
-
-        if (notification.type == CoupleNotificationType.unlinkCompleted) {
-          unawaited(ref.read(coupleSessionProvider.notifier).refresh());
-        }
-      },
+      onInsert: (notification) => handleIncomingNotification(notification),
       onUpdate: (updated) {
         final current = state.asData?.value;
         if (current == null) return;
@@ -76,6 +114,67 @@ class CoupleNotificationsController
         );
       },
     );
+  }
+
+  /// Processes a newly inserted `couple_notifications` Realtime event using
+  /// [NotificationDeliveryPolicy]:
+  /// - Foreground + `/chat` + `'chat'` -> auto-reads & suppresses both banner & tray
+  /// - Foreground -> in-app banner ONLY (never calls `flutter_local_notifications.show`)
+  /// - Background -> system tray notification when enabled
+  void handleIncomingNotification(CoupleNotification notification) {
+    final current = state.asData?.value ?? const <CoupleNotification>[];
+    if (current.any((n) => n.id == notification.id)) return;
+
+    final inForeground = ref.read(isAppInForegroundProvider);
+    final activeRoute = ref.read(activeRouteProvider);
+    final prefs = ref.read(devicePreferencesProvider);
+    final myUserId =
+        ref.read(coupleSessionProvider).asData?.value.profile?.id ??
+        ref.read(currentUserProvider)?.id;
+
+    final autoReadChat =
+        inForeground &&
+        notification.type == CoupleNotificationType.chat &&
+        NotificationDeliveryPolicy.isChatRoute(activeRoute);
+
+    final stored = autoReadChat
+        ? notification.copyWith(isRead: true)
+        : notification;
+    state = AsyncData([stored, ...current]);
+
+    if (autoReadChat) {
+      unawaited(markNotificationsReadByTypes(const [CoupleNotificationType.chat]));
+      return;
+    }
+
+    final channel = NotificationDeliveryPolicy.decide(
+      notification: notification,
+      isAppInForeground: inForeground,
+      activeRoute: activeRoute,
+      notificationsEnabled: prefs.notificationsEnabled,
+      currentUserId: myUserId,
+    );
+
+    switch (channel) {
+      case IncomingNotificationChannel.inAppBanner:
+        ref.read(inAppNotificationBannerProvider.notifier).show(notification);
+      case IncomingNotificationChannel.systemTray:
+        unawaited(
+          ref
+              .read(notificationServiceProvider)
+              .showPartnerEventNotification(
+                notification,
+                enabled: prefs.notificationsEnabled,
+                inForegroundOverride: false,
+              ),
+        );
+      case IncomingNotificationChannel.suppress:
+        break;
+    }
+
+    if (notification.type == CoupleNotificationType.unlinkCompleted) {
+      unawaited(ref.read(coupleSessionProvider.notifier).refresh());
+    }
   }
 
   Future<void> _detachChannel() async {
@@ -126,6 +225,58 @@ class CoupleNotificationsController
     final repo = ref.read(notificationRepositoryProvider);
     if (user == null || repo == null) return;
     await repo.markAllAsRead(user.id);
+  }
+
+  /// Marks all unread notifications of [types] as read both locally (updating
+  /// the unread badge immediately) and on Supabase via `mark_notifications_read_by_type`.
+  /// When [CoupleNotificationType.chat] is included, also cancels active
+  /// Android chat system-tray notifications.
+  Future<void> markNotificationsReadByTypes(
+    List<CoupleNotificationType> types,
+  ) async {
+    if (types.isEmpty) return;
+    final typeSet = types.toSet();
+    final current = state.asData?.value;
+    final chatIdsToCancel = <String>[];
+    var changed = false;
+
+    if (current != null) {
+      final updated = <CoupleNotification>[];
+      for (final item in current) {
+        if (typeSet.contains(item.type)) {
+          if (item.type == CoupleNotificationType.chat) {
+            chatIdsToCancel.add(item.id);
+          }
+          if (!item.isRead) {
+            changed = true;
+            updated.add(item.copyWith(isRead: true));
+            continue;
+          }
+        }
+        updated.add(item);
+      }
+      if (changed) {
+        state = AsyncData(updated);
+      }
+    }
+
+    if (typeSet.contains(CoupleNotificationType.chat)) {
+      unawaited(
+        ref
+            .read(notificationServiceProvider)
+            .cancelActiveChatNotifications(notificationIds: chatIdsToCancel),
+      );
+    }
+
+    final repo = ref.read(notificationRepositoryProvider);
+    if (repo == null) return;
+    try {
+      await repo.markNotificationsReadByType(
+        types.map((t) => t.dbValue).toList(growable: false),
+      );
+    } catch (_) {
+      // Best-effort server sync; next refresh reconciles.
+    }
   }
 
   Future<int> clearReadNotifications() async {

@@ -63,6 +63,7 @@ class CoupleDoodle {
     required this.imagePath,
     this.caption = '',
     this.pinnedToHome = false,
+    this.partnerReaction,
     required this.createdAt,
   });
 
@@ -74,12 +75,16 @@ class CoupleDoodle {
   final String imagePath;
   final String caption;
   final bool pinnedToHome;
+  final String? partnerReaction;
   final DateTime createdAt;
 
   bool get hasCaption => caption.trim().isNotEmpty;
+  bool get hasReaction =>
+      partnerReaction != null && partnerReaction!.trim().isNotEmpty;
   bool isAuthoredBy(String? userId) => userId != null && authorId == userId;
 
   factory CoupleDoodle.fromJson(Map<String, dynamic> json) {
+    final rawReaction = (json['partner_reaction'] as String?)?.trim();
     return CoupleDoodle(
       id: json['id'] as String,
       coupleId: json['couple_id'] as String,
@@ -87,13 +92,20 @@ class CoupleDoodle {
       imagePath: (json['image_path'] as String? ?? '').trim(),
       caption: (json['caption'] as String? ?? '').trim(),
       pinnedToHome: (json['pinned_to_home'] as bool?) ?? false,
+      partnerReaction: (rawReaction == null || rawReaction.isEmpty)
+          ? null
+          : rawReaction,
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '')?.toUtc() ??
           DateTime.now().toUtc(),
     );
   }
 
-  CoupleDoodle copyWith({bool? pinnedToHome}) {
+  CoupleDoodle copyWith({
+    bool? pinnedToHome,
+    String? partnerReaction,
+    bool clearPartnerReaction = false,
+  }) {
     return CoupleDoodle(
       id: id,
       coupleId: coupleId,
@@ -101,6 +113,9 @@ class CoupleDoodle {
       imagePath: imagePath,
       caption: caption,
       pinnedToHome: pinnedToHome ?? this.pinnedToHome,
+      partnerReaction: clearPartnerReaction
+          ? null
+          : (partnerReaction ?? this.partnerReaction),
       createdAt: createdAt,
     );
   }

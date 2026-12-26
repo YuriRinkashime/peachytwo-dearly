@@ -8,6 +8,8 @@ import '../../../core/preferences/device_preferences.dart';
 import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
+import '../../../core/widgets/cozy_motion.dart';
+import '../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../core/widgets/dearly_avatar.dart';
 import '../../../core/widgets/graphics_quality_picker.dart';
 import '../../../core/widgets/pastel_card.dart';
@@ -314,12 +316,14 @@ class _OnboardingWizardScreenState
                   children: [
                     _StepProgressBar(currentStep: _step),
                     const SizedBox(height: 18),
-                    PastelCard(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              AnimatedSwitcher(
+                    CozyEntrance(
+                      child: PastelCard(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RepaintBoundary(
+                              child: AnimatedSwitcher(
                                 duration: context.reduceMotion
                                     ? Duration.zero
                                     : 300.ms,
@@ -338,83 +342,78 @@ class _OnboardingWizardScreenState
                                   },
                                 ),
                               ),
-                              if (_errorMessage != null) ...[
-                                const SizedBox(height: 14),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
+                            ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.error
+                                      .withValues(alpha: 0.11),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  _errorMessage!,
+                                  style: text.bodySmall?.copyWith(
+                                    color: palette.textPrimary,
+                                    fontWeight: FontWeight.w600,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.error
-                                        .withValues(alpha: 0.11),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text(
-                                    _errorMessage!,
-                                    style: text.bodySmall?.copyWith(
-                                      color: palette.textPrimary,
-                                      fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 22),
+                            Row(
+                              children: [
+                                if (_step > 0) ...[
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 14,
+                                      ),
                                     ),
+                                    onPressed: _saving
+                                        ? null
+                                        : () => _showStep(_step - 1),
+                                    child: const Text('Back'),
+                                  ),
+                                  const SizedBox(width: 12),
+                                ],
+                                Expanded(
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                    onPressed: _saving ? null : _nextStep,
+                                    child: _saving
+                                        ? SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2.4,
+                                              color: palette.onPrimary,
+                                            ),
+                                          )
+                                        : Text(
+                                            _step < _lastStep
+                                                ? 'Continue'
+                                                : 'Save & Pair Up',
+                                            textAlign: TextAlign.center,
+                                          ),
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 22),
-                              Row(
-                                children: [
-                                  if (_step > 0) ...[
-                                    OutlinedButton(
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 14,
-                                        ),
-                                      ),
-                                      onPressed: _saving
-                                          ? null
-                                          : () => _showStep(_step - 1),
-                                      child: const Text('Back'),
-                                    ),
-                                    const SizedBox(width: 12),
-                                  ],
-                                  Expanded(
-                                    child: FilledButton(
-                                      style: FilledButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 14,
-                                        ),
-                                      ),
-                                      onPressed: _saving ? null : _nextStep,
-                                      child: _saving
-                                          ? SizedBox(
-                                              width: 20,
-                                              height: 20,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2.4,
-                                                color: palette.onPrimary,
-                                              ),
-                                            )
-                                          : Text(
-                                              _step < _lastStep
-                                                  ? 'Continue'
-                                                  : 'Save & Pair Up',
-                                              textAlign: TextAlign.center,
-                                            ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        )
-                        .animate(value: context.reduceMotion ? 1 : null)
-                        .fadeIn(duration: 360.ms, curve: Curves.easeOutCubic)
-                        .slideY(
-                          begin: 0.04,
-                          end: 0,
-                          curve: Curves.easeOutCubic,
+                            ),
+                          ],
                         ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -557,79 +556,12 @@ class _OnboardingWizardScreenState
         const SizedBox(height: 18),
         Text('Or choose a preset avatar', style: text.titleMedium),
         const SizedBox(height: 10),
-        GridView.builder(
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: AvatarPreset.presets.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            mainAxisExtent: 60 + MediaQuery.textScalerOf(context).scale(16),
-          ),
-          itemBuilder: (context, index) {
-            final preset = AvatarPreset.presets[index];
-            final selected =
-                _customAvatarPath == null && _selectedAvatar.id == preset.id;
-            return InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                context.selectionFeedback();
-                setState(() {
-                  _customAvatarPath = null;
-                  _selectedAvatar = preset;
-                });
-              },
-              child: AnimatedContainer(
-                duration: context.reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                decoration: BoxDecoration(
-                  color: selected ? palette.surfaceSoft : palette.background,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: selected ? palette.primary : palette.cardBorder,
-                    width: selected ? 2.2 : 1.2,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: preset.tint,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        preset.emoji,
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        preset.label,
-                        style: text.bodySmall?.copyWith(
-                          fontSize: 11,
-                          fontWeight: selected
-                              ? FontWeight.w800
-                              : FontWeight.w600,
-                          color: selected
-                              ? palette.emphasis
-                              : palette.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+        DearlyPresetPicker(
+          selected: _customAvatarPath == null ? _selectedAvatar : null,
+          onSelect: (preset) => setState(() {
+            _customAvatarPath = null;
+            _selectedAvatar = preset;
+          }),
         ),
       ],
     );
@@ -881,15 +813,12 @@ class _StepProgressBar extends StatelessWidget {
         children: [
           for (var i = 0; i < steps.length; i++) ...[
             if (i > 0)
-              AnimatedContainer(
-                duration: duration,
+              Container(
                 width: 10,
                 height: 4,
                 color: i <= currentStep ? p.primary : p.cardBorder,
               ),
-            AnimatedContainer(
-              duration: duration,
-              curve: Curves.easeOutCubic,
+            Container(
               width: i == currentStep ? 86 : 30,
               height: 32,
               decoration: ShapeDecoration(
@@ -902,16 +831,20 @@ class _StepProgressBar extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     children: [
-                      AnimatedScale(
-                        scale: i == currentStep ? 1.1 : .88,
-                        duration: duration,
-                        curve: context.motionCurve,
-                        child: Icon(
-                          i <= currentStep
-                              ? Icons.favorite_rounded
-                              : Icons.favorite_border_rounded,
-                          size: 16,
-                          color: i == currentStep ? p.onPrimary : p.primaryDeep,
+                      RepaintBoundary(
+                        child: AnimatedScale(
+                          scale: i == currentStep ? 1.1 : .88,
+                          duration: duration,
+                          curve: context.motionCurve,
+                          child: Icon(
+                            i <= currentStep
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 16,
+                            color: i == currentStep
+                                ? p.onPrimary
+                                : p.primaryDeep,
+                          ),
                         ),
                       ),
                       if (i == currentStep) ...[
@@ -1028,10 +961,7 @@ class _ThemeOptionCard extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(22),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: context.reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 200),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: preview.cardSurface,
