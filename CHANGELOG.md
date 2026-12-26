@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.10.0...v1.0.0) (2026-12-26)
+
+
+### ✨ What's New
+
+* launch v1.0.0 with tap-to-view profiles, bespoke vector icons, smart notifications, media reactions, Pet 3.0, customization hub, and dev feedback ([b95220b](https://github.com/YuriRinkashime/peachytwo-dearly/commit/b95220ba774acba4e0d3e13a71625d8c6d00ce37))
+
 ## [0.10.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.9.0...v0.10.0) (2026-12-25)
 
 
