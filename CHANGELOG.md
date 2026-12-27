@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v1.0.0...v1.1.0) (2026-12-27)
+
+
+### ✨ What's New
+
+* add Hide Until Monthsary Day surprises, developer-only community moderation, repeatable tab animations, and Pet claim fix ([0ce4194](https://github.com/YuriRinkashime/peachytwo-dearly/commit/0ce4194dd88b2eb198a65c29bfdd72e69384a4bb))
+
 ## [1.0.0](https://github.com/YuriRinkashime/peachytwo-dearly/compare/v0.10.0...v1.0.0) (2026-12-26)
 
 
