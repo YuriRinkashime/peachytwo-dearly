@@ -169,11 +169,20 @@ void main() {
       await tester.tap(berries);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 90));
-      final midway = tester.widget<Text>(berries).style!;
-      expect(midway.decoration, TextDecoration.lineThrough);
-      expect(midway.decorationColor!.a, inExclusiveRange(0, 1));
+      final strike = find.byKey(const ValueKey(('Strawberries', false)));
+      double strikeOpacity() => tester
+          .widget<FadeTransition>(
+            find.descendant(of: strike, matching: find.byType(FadeTransition)),
+          )
+          .opacity
+          .value;
+      final overlay = tester.widget<RichText>(
+        find.descendant(of: strike, matching: find.byType(RichText)),
+      );
+      expect(overlay.text.style?.decoration, TextDecoration.lineThrough);
+      expect(strikeOpacity(), inExclusiveRange(0, 1));
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(berries).style!.decorationColor!.a, 1);
+      expect(strikeOpacity(), 1);
       expect(
         tester.widget<Text>(find.text('Train tickets')).style!.decoration,
         TextDecoration.none,

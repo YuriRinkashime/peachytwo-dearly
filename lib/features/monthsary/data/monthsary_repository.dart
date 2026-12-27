@@ -56,13 +56,24 @@ class MonthsaryRepository {
     return MonthsaryEntry.fromJson(row);
   }
 
+  /// Fetches all items for the caller's active couple via the server-enforced
+  /// `get_monthsary_items_for_entry` RPC so locked partner surprises are masked
+  /// server-side.
   Future<List<MonthsaryItem>> fetchItems(String coupleId) async {
-    final rows = await _client
-        .from('monthsary_items')
-        .select()
-        .eq('couple_id', coupleId)
-        .order('created_at', ascending: false);
-    return rows.map(MonthsaryItem.fromJson).toList();
+    return fetchItemsForEntry(null);
+  }
+
+  /// Fetches items for a specific [entryId] (or all couple entries when `null`)
+  /// using `get_monthsary_items_for_entry`.
+  Future<List<MonthsaryItem>> fetchItemsForEntry(String? entryId) async {
+    final raw = await _client.rpc<List<dynamic>>(
+      'get_monthsary_items_for_entry',
+      params: {'p_entry_id': entryId},
+    );
+    return [
+      for (final row in raw)
+        if (row is Map) MonthsaryItem.fromJson(Map<String, dynamic>.from(row)),
+    ];
   }
 
   Future<MonthsaryItem> addItem({
@@ -74,6 +85,7 @@ class MonthsaryRepository {
     String? url,
     String? storagePath,
     String? note,
+    bool isHiddenUntilDay = false,
   }) async {
     final cleanUrl = url?.trim();
     final cleanNote = note?.trim();
@@ -91,11 +103,20 @@ class MonthsaryRepository {
               : cleanPath,
           'note': (cleanNote == null || cleanNote.isEmpty) ? null : cleanNote,
           'is_done': false,
+          'is_hidden_until_day': itemType.isGift && isHiddenUntilDay,
           'created_by': createdBy,
         })
         .select()
         .single();
     return MonthsaryItem.fromJson(row);
+  }
+
+  Future<MonthsaryItem> revealItemEarly(String itemId) async {
+    final raw = await _client.rpc<Map<String, dynamic>>(
+      'reveal_monthsary_item_early',
+      params: {'p_item_id': itemId},
+    );
+    return MonthsaryItem.fromJson(raw);
   }
 
   Future<MonthsaryItem> setTodoDone({

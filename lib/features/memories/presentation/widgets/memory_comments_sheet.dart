@@ -1,13 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'mod_delete_dialog.dart';
+
 import '../../../../core/theme/dearly_theme.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
 import '../../../../core/widgets/profile_preview_sheet.dart';
 import '../../../home/domain/dashboard_models.dart';
 import '../../../onboarding/presentation/couple_state_provider.dart';
+import '../../../settings/presentation/feedback_providers.dart';
+import '../../domain/community_moderation_models.dart';
 import '../../domain/memory_models.dart';
 import '../memories_providers.dart';
+import 'report_community_sheet.dart';
 
 class MemoryCommentsSheet extends ConsumerStatefulWidget {
   const MemoryCommentsSheet({
@@ -122,11 +127,67 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
     }
   }
 
+  Future<void> _reportComment(MemoryComment comment) async {
+    if (!widget.post.isPublic) return;
+    final submitted = await ReportCommunitySheet.show(
+      context,
+      targetType: CommunityReportTargetType.comment,
+      previewText: comment.body,
+      onSubmit: (reason, details) => ref
+          .read(memoriesProvider.notifier)
+          .reportCommunityComment(
+            post: widget.post,
+            comment: comment,
+            reason: reason,
+            details: details,
+          ),
+    );
+    if (submitted == true && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Comment reported to the moderator 💕')),
+        );
+    }
+  }
+
+  Future<void> _confirmModDeleteComment(MemoryComment comment) async {
+    if (!widget.post.isPublic) return;
+    final confirm = await confirmModDelete(
+      context,
+      target: CommunityReportTargetType.comment,
+      preview: comment.body,
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await ref
+          .read(memoriesProvider.notifier)
+          .modDeleteComment(postId: widget.post.id, commentId: comment.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('Comment removed by moderator 🛡️')),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Couldn’t mod-delete comment right now.'),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final feed =
         ref.watch(memoriesProvider).asData?.value ?? const MemoriesFeedState();
     final myUserId = ref.watch(memoriesCurrentUserIdProvider);
+    final isDeveloper =
+        ref.watch(isAppDeveloperProvider).asData?.value ?? false;
     final comments = feed.commentsFor(widget.post.id);
     final threads = MemoryFeedLogic.buildCommentThreads(comments);
     final authors = feed.authorsById;
@@ -244,6 +305,13 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                   _focusNode.requestFocus();
                                 },
                                 onDelete: () => _deleteComment(thread.root),
+                                onReport: widget.post.isPublic
+                                    ? () => _reportComment(thread.root)
+                                    : null,
+                                onModDelete: widget.post.isPublic && isDeveloper
+                                    ? () =>
+                                          _confirmModDeleteComment(thread.root)
+                                    : null,
                               ),
                               if (thread.replies.isNotEmpty)
                                 Container(
@@ -305,6 +373,18 @@ class _MemoryCommentsSheetState extends ConsumerState<MemoryCommentsSheet> {
                                           },
                                           onDelete: () =>
                                               _deleteComment(thread.replies[i]),
+                                          onReport: widget.post.isPublic
+                                              ? () => _reportComment(
+                                                  thread.replies[i],
+                                                )
+                                              : null,
+                                          onModDelete:
+                                              widget.post.isPublic &&
+                                                  isDeveloper
+                                              ? () => _confirmModDeleteComment(
+                                                  thread.replies[i],
+                                                )
+                                              : null,
                                         ),
                                       ],
                                     ],
@@ -412,6 +492,8 @@ class _CommentRow extends StatelessWidget {
     required this.canDelete,
     required this.onReply,
     required this.onDelete,
+    this.onReport,
+    this.onModDelete,
     this.isReply = false,
     this.highlighted = false,
   });
@@ -423,6 +505,8 @@ class _CommentRow extends StatelessWidget {
   final bool canDelete;
   final VoidCallback onReply;
   final VoidCallback onDelete;
+  final VoidCallback? onReport;
+  final VoidCallback? onModDelete;
   final bool isReply;
   final bool highlighted;
 
@@ -474,6 +558,76 @@ class _CommentRow extends StatelessWidget {
                       formatRelativeTime(comment.createdAt),
                       style: text.bodySmall?.copyWith(fontSize: 11),
                     ),
+                    if (onReport != null || onModDelete != null) ...[
+                      const SizedBox(width: 2),
+                      PopupMenuButton<String>(
+                        key: ValueKey('comment-options-menu-${comment.id}'),
+                        tooltip: 'Comment options',
+                        padding: EdgeInsets.zero,
+                        iconSize: 18,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        icon: Icon(
+                          Icons.more_horiz_rounded,
+                          size: 18,
+                          color: palette.textSecondary,
+                        ),
+                        onSelected: (value) {
+                          if (value == 'report') {
+                            onReport?.call();
+                          } else if (value == 'mod_delete') {
+                            onModDelete?.call();
+                          }
+                        },
+                        itemBuilder: (context) {
+                          final errorColor = Theme.of(context)
+                              .colorScheme
+                              .error;
+                          return [
+                            if (onReport != null)
+                              PopupMenuItem(
+                                key: ValueKey(
+                                  'comment-report-action-${comment.id}',
+                                ),
+                                value: 'report',
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.flag_outlined, size: 18),
+                                    SizedBox(width: 10),
+                                    Text('Report'),
+                                  ],
+                                ),
+                              ),
+                            if (onModDelete != null)
+                              PopupMenuItem(
+                                key: ValueKey(
+                                  'comment-mod-delete-action-${comment.id}',
+                                ),
+                                value: 'mod_delete',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.gpp_bad_outlined,
+                                      size: 18,
+                                      color: errorColor,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Mod Delete',
+                                      style: TextStyle(
+                                        color: errorColor,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ];
+                        },
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),

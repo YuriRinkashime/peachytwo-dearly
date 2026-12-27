@@ -166,18 +166,9 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
   }
 
   void _handleRealtime(PostgresChangePayload payload) {
-    final current = state.asData?.value ?? const <MonthsaryItem>[];
-    if (payload.eventType == PostgresChangeEvent.delete) {
-      final oldId = payload.oldRecord['id'] as String?;
-      if (oldId != null) {
-        state = AsyncData(current.where((i) => i.id != oldId).toList());
-      }
-      return;
-    }
-    if (payload.newRecord.isNotEmpty) {
-      final updated = MonthsaryItem.fromJson(payload.newRecord);
-      state = AsyncData(_mergeAndSort(current, updated));
-    }
+    // Always reload through `get_monthsary_items_for_entry` so server-side
+    // surprise masking and unlock metadata stay strictly authoritative.
+    unawaited(refresh());
   }
 
   Future<void> refresh() async {
@@ -216,6 +207,7 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
     String? url,
     XFile? photoFile,
     String? note,
+    bool isHiddenUntilDay = false,
   }) async {
     if (itemType == MonthsaryItemType.giftPhoto && photoFile != null) {
       final coupleId = ref.read(activeCoupleIdProvider);
@@ -235,6 +227,7 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
           title: title,
           storagePath: storagePath,
           note: note,
+          isHiddenUntilDay: isHiddenUntilDay,
         );
       } catch (_) {
         unawaited(media.deleteObject(storagePath).catchError((_) {}));
@@ -247,6 +240,7 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
       title: title,
       url: url,
       note: note,
+      isHiddenUntilDay: isHiddenUntilDay,
     );
   }
 
@@ -307,6 +301,7 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
     String? url,
     String? storagePath,
     String? note,
+    bool isHiddenUntilDay = false,
   }) async {
     final coupleId = ref.read(activeCoupleIdProvider);
     final userId = ref.read(monthsaryCurrentUserIdProvider);
@@ -323,10 +318,26 @@ class MonthsaryItemsController extends AsyncNotifier<List<MonthsaryItem>> {
       url: url,
       storagePath: storagePath,
       note: note,
+      isHiddenUntilDay: isHiddenUntilDay,
     );
     final current = state.asData?.value ?? const <MonthsaryItem>[];
     state = AsyncData(_mergeAndSort(current, created));
     return created;
+  }
+
+  Future<MonthsaryItem> revealEarly(MonthsaryItem item) async {
+    final repo = ref.read(monthsaryRepositoryProvider);
+    if (repo == null) {
+      throw StateError('Supabase is not configured.');
+    }
+    final updated = await repo.revealItemEarly(item.id);
+    final merged = item.copyWith(
+      revealedEarlyAt: updated.revealedEarlyAt ?? DateTime.now().toUtc(),
+      isLockedSurprise: false,
+    );
+    final current = state.asData?.value ?? const <MonthsaryItem>[];
+    state = AsyncData(_mergeAndSort(current, merged));
+    return merged;
   }
 
   Future<void> toggleTodo(MonthsaryItem item) async {

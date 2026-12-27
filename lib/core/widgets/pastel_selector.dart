@@ -42,7 +42,7 @@ class PastelSelector extends StatelessWidget {
         ? Duration.zero
         : Duration(milliseconds: high ? 410 : 280);
 
-    final curve = high ? const DearlySpring() : Curves.easeOutCubic;
+    const curve = DearlySpring();
     final content = Padding(
       padding: EdgeInsets.all(navigation ? 7 : 5),
       child: Stack(
@@ -65,6 +65,7 @@ class PastelSelector extends StatelessWidget {
                   alignment: AlignmentDirectional.centerStart,
                   child: RepaintBoundary(
                     child: AnimatedSlide(
+                      key: ValueKey(duration == Duration.zero),
                       offset: Offset(
                         Directionality.of(context) == TextDirection.rtl
                             ? -index
@@ -121,7 +122,9 @@ class PastelSelector extends StatelessWidget {
             child: Row(
               children: List.generate(labels.length, (i) {
                 final selected = i == selectedIndex;
-                final color = selected ? p.emphasis : p.textSecondary;
+                final color = selected
+                    ? p.textPrimary
+                    : Color.lerp(p.textSecondary, p.textPrimary, .25);
                 return Expanded(
                   child: Semantics(
                     button: true,
@@ -136,7 +139,7 @@ class PastelSelector extends StatelessWidget {
                       onTap: onChanged == null
                           ? null
                           : () {
-                              if (!selected && !tier.reduceMotion) {
+                              if (!selected && duration != Duration.zero) {
                                 context.selectionFeedback();
                               }
                               onChanged!(i);
@@ -154,7 +157,12 @@ class PastelSelector extends StatelessWidget {
                             if (icons case final symbols?) ...[
                               RepaintBoundary(
                                 child: AnimatedScale(
-                                  scale: selected ? (high ? 1.18 : 1.09) : .96,
+                                  key: ValueKey(duration == Duration.zero),
+                                  scale: duration == Duration.zero
+                                      ? 1
+                                      : selected
+                                      ? (high ? 1.18 : 1.12)
+                                      : .96,
                                   curve: curve,
                                   duration: duration,
                                   child: DearlyIcon(

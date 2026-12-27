@@ -497,90 +497,92 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              PastelCard(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-                child: Column(
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final shortNameFits =
-                            constraints.maxWidth >= 296 &&
-                            partnerName.characters.length <= 6 &&
-                            unreadChatCount == 0 &&
-                            boopCooldownSeconds == 0 &&
-                            !_sendingBoop &&
-                            MediaQuery.textScalerOf(context).scale(15) <= 15;
-                        final compact =
-                            constraints.maxWidth < 440 && !shortNameFits;
-                        return Row(
-                          children: [
-                            Flexible(
-                              flex: compact ? 1 : 4,
-                              child: _BoopPartnerPill(
-                                compact: compact,
-                                partnerName: partnerName,
-                                sending: _sendingBoop,
-                                cooldownSeconds: boopCooldownSeconds,
-                                onTap: () => _sendBoop(partnerName),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              flex: compact ? 2 : 5,
-                              child: _ChatPartnerPill(
-                                partnerName: partnerName,
-                                unreadCount: unreadChatCount,
-                                onTap: _openChat,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    const Divider(height: 16, indent: 10, endIndent: 10),
-                    CozyPressScale(
-                      child: Material(
-                        color: Colors.transparent,
-                        shape: const StadiumBorder(),
-                        child: InkWell(
-                          customBorder: const StadiumBorder(),
-                          onTap: _openCommunity,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const DearlyIcon(
-                                  DearlyGlyph.community,
-                                  size: 23,
+              CozyEntrance(
+                child: PastelCard(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                  child: Column(
+                    children: [
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final shortNameFits =
+                              constraints.maxWidth >= 296 &&
+                              partnerName.characters.length <= 6 &&
+                              unreadChatCount == 0 &&
+                              boopCooldownSeconds == 0 &&
+                              !_sendingBoop &&
+                              MediaQuery.textScalerOf(context).scale(15) <= 15;
+                          final compact =
+                              constraints.maxWidth < 440 && !shortNameFits;
+                          return Row(
+                            children: [
+                              Flexible(
+                                flex: compact ? 1 : 4,
+                                child: _BoopPartnerPill(
+                                  compact: compact,
+                                  partnerName: partnerName,
+                                  sending: _sendingBoop,
+                                  cooldownSeconds: boopCooldownSeconds,
+                                  onTap: () => _sendBoop(partnerName),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Social Community',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: text.labelLarge?.copyWith(
-                                      color: palette.emphasis,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                flex: compact ? 2 : 5,
+                                child: _ChatPartnerPill(
+                                  partnerName: partnerName,
+                                  unreadCount: unreadChatCount,
+                                  onTap: _openChat,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const Divider(height: 16, indent: 10, endIndent: 10),
+                      CozyPressScale(
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const StadiumBorder(),
+                          child: InkWell(
+                            customBorder: const StadiumBorder(),
+                            onTap: _openCommunity,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const DearlyIcon(
+                                    DearlyGlyph.community,
+                                    size: 23,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Social Community',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: text.labelLarge?.copyWith(
+                                        color: palette.textPrimary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(
-                                  Icons.arrow_forward_ios_rounded,
-                                  size: 13,
-                                  color: palette.emphasis,
-                                ),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.arrow_forward_ios_rounded,
+                                    size: 13,
+                                    color: palette.emphasis,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const DismissibleTipBanner(
@@ -590,6 +592,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
               ),
               const SizedBox(height: 14),
               CozyEntrance(
+                delayMs: 30,
                 child: MoodStatusSection(
                   myName: myName,
                   partnerName: partnerName,

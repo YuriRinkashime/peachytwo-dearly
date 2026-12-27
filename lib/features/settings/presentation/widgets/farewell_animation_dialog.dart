@@ -41,17 +41,19 @@ class _FarewellHostState extends ConsumerState<FarewellHost> {
           excluding: _show,
           child: ExcludeSemantics(excluding: _show, child: widget.child),
         ),
-        AnimatedSwitcher(
-          duration: context.reduceMotion
-              ? Duration.zero
-              : const Duration(milliseconds: 300),
-          layoutBuilder: (current, previous) =>
-              Stack(fit: StackFit.expand, children: [...previous, ?current]),
-          child: _show
-              ? FarewellAnimationDialog(
-                  onContinue: () => setState(() => _show = false),
-                )
-              : null,
+        RepaintBoundary(
+          child: AnimatedSwitcher(
+            duration: context.reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 300),
+            layoutBuilder: (current, previous) =>
+                Stack(fit: StackFit.expand, children: [...previous, ?current]),
+            child: _show
+                ? FarewellAnimationDialog(
+                    onContinue: () => setState(() => _show = false),
+                  )
+                : null,
+          ),
         ),
       ],
     );
@@ -112,17 +114,25 @@ class FarewellAnimationDialog extends StatelessWidget {
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 22,
                                 ),
-                                child: TweenAnimationBuilder<double>(
-                                  tween: Tween(begin: reduced ? 1 : 0, end: 1),
-                                  duration: reduced
-                                      ? Duration.zero
-                                      : const Duration(milliseconds: 2300),
-                                  curve: Curves.easeInOutSine,
-                                  builder: (context, progress, _) => DearlyDuo(
-                                    width: 228,
-                                    symbol: Icons.spa_rounded,
-                                    animate: false,
-                                    farewellProgress: reduced ? 1 : progress,
+                                child: RepaintBoundary(
+                                  child: TweenAnimationBuilder<double>(
+                                    tween: Tween(
+                                      begin: reduced ? 1 : 0,
+                                      end: 1,
+                                    ),
+                                    duration: reduced
+                                        ? Duration.zero
+                                        : const Duration(milliseconds: 2300),
+                                    curve: Curves.easeInOutSine,
+                                    builder: (context, progress, _) =>
+                                        DearlyDuo(
+                                          width: 228,
+                                          symbol: Icons.spa_rounded,
+                                          animate: false,
+                                          farewellProgress: reduced
+                                              ? 1
+                                              : progress,
+                                        ),
                                   ),
                                 ),
                               ),

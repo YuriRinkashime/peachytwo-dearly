@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/storage/dearly_media_service.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/widgets/dearly_icons.dart';
@@ -30,15 +33,45 @@ class MonthsaryHubScreen extends ConsumerStatefulWidget {
 }
 
 class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
+  final _opened = <String>{};
+  final _checking = <String>{};
+  Timer? _midnight;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleDayChange();
+  }
+
+  // A date changing doesn't produce a Realtime event. Refresh the countdown
+  // even if the hub was left open overnight.
+  void _scheduleDayChange() {
+    final now = DateTime.now();
+    _midnight = Timer(
+      DateTime(now.year, now.month, now.day + 1).difference(now),
+      () {
+        if (!mounted) return;
+        _scheduleDayChange();
+        setState(() {});
+      },
+    );
+  }
+
   int? _selectedMonthNumber;
   int _section = 0;
+  int _monthReplayToken = 0;
+  int _sectionReplayToken = 0;
   int? _editingMonth;
   String? _loadedEntryId;
   final _drafts = <int, (String, String, String)>{};
 
   void _selectSection(int index) {
     FocusScope.of(context).unfocus();
-    setState(() => _section = index);
+    if (_section == index) return;
+    setState(() {
+      _section = index;
+      _sectionReplayToken++;
+    });
   }
 
   bool _ensuringMonth = false;
@@ -51,6 +84,7 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _planController.dispose();
     _ideasController.dispose();
     _todoController.dispose();
@@ -91,6 +125,7 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
     FocusScope.of(context).unfocus();
     setState(() {
       _selectedMonthNumber = monthNumber;
+      _monthReplayToken++;
     });
 
     final entries =
@@ -176,7 +211,14 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
     int monthNumber,
     DateTime anniversaryDate,
   ) async {
-    final result = await _AddGiftSurpriseSheet.show(context);
+    final targetDate = MonthsaryMath.dateForMonthNumber(
+      anniversaryDate,
+      monthNumber,
+    );
+    final result = await _AddGiftSurpriseSheet.show(
+      context,
+      targetDate: targetDate,
+    );
     if (result == null || !mounted) return;
     try {
       final entry = await _ensureCurrentEntry(monthNumber, anniversaryDate);
@@ -190,14 +232,48 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
             url: result.url,
             photoFile: result.photoFile,
             note: result.note,
+            isHiddenUntilDay: result.isHiddenUntilDay,
           );
-      _showSnack('${result.itemType.label} saved ${result.itemType.emoji}');
+      _showSnack(
+        result.isHiddenUntilDay
+            ? 'Surprise wrapped until ${formatShortDate(targetDate)} 🎁🤫'
+            : '${result.itemType.label} saved ${result.itemType.emoji}',
+      );
     } catch (e) {
       _showSnack(
         e is StateError
             ? e.message
             : 'Couldn’t save that gift right now. Please try again.',
       );
+    }
+  }
+
+  Future<void> _revealGiftEarly(MonthsaryItem item) async {
+    final confirmed = await showDearlyDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reveal surprise early?'),
+        content: const Text(
+          'Your partner will be able to unwrap and see this gift right away instead of waiting for Monthsary Day.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep Hidden'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Reveal Early'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await ref.read(monthsaryItemsProvider.notifier).revealEarly(item);
+      _showSnack('Surprise unlocked for your partner 🎁✨');
+    } catch (_) {
+      _showSnack('Couldn’t reveal that surprise right now.');
     }
   }
 
@@ -293,6 +369,81 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
     } catch (_) {
       _showSnack('Couldn’t open that link right now.');
     }
+  }
+
+  Future<void> _unwrap(MonthsaryItem item, String userId, String key) async {
+    if (_checking.contains(key)) return;
+    if (item.isLockedSurprise) {
+      // A cached mask can outlive midnight. Never unmask it on the client.
+      setState(() => _checking.add(key));
+      try {
+        await ref.read(monthsaryItemsProvider.notifier).refresh();
+        if (!mounted) return;
+        final fresh = ref.read(monthsaryItemsProvider).requireValue;
+        if (!fresh.any((i) => i.id == item.id && !i.isLockedSurprise)) {
+          _showSnack(
+            'Still wrapped. Try again when Monthsary Day starts on the server.',
+          );
+          return;
+        }
+      } catch (_) {
+        _showSnack('Couldn’t check this gift. Pull down to try again.');
+        return;
+      } finally {
+        if (mounted) setState(() => _checking.remove(key));
+      }
+    }
+    if (!mounted || ref.read(monthsaryCurrentUserIdProvider) != userId) return;
+    context.impactFeedback(strong: true);
+    setState(() => _opened.add(key));
+    await ref.read(sharedPreferencesProvider)?.setBool(key, true);
+  }
+
+  Widget _gift(
+    MonthsaryItem item,
+    DateTime date,
+    String? viewer,
+    String partnerName,
+  ) {
+    final key = 'monthsary.opened.$viewer.${item.id}';
+    final locked = item.isLockedForViewer(
+      targetDate: date,
+      currentUserId: viewer,
+    );
+    final surprise = item.isHiddenUntilDay && !item.isCreatedBy(viewer);
+    final opened =
+        !locked &&
+        (_opened.contains(key) ||
+            ref.read(sharedPreferencesProvider)?.getBool(key) == true);
+    final wrapped = locked || (surprise && !opened);
+    final ready =
+        viewer != null &&
+        (item.revealedEarlyAt != null || !item.isBeforeUnlockDate(date));
+    final preview = item.isHiddenCreatorPreview(
+      targetDate: date,
+      currentUserId: viewer,
+    );
+    return CozyCelebration(
+      complete: !wrapped && (surprise || item.revealedEarlyAt != null),
+      child: wrapped
+          ? _LockedSurpriseGiftCard(
+              key: ValueKey('monthsary-locked-gift-${item.id}'),
+              creatorName: item.creatorNickname ?? partnerName,
+              unlockDate: item.unlockDate ?? date,
+              checking: _checking.contains(key),
+              onUnwrap: ready ? () => _unwrap(item, viewer, key) : null,
+            )
+          : _GiftSurpriseCard(
+              item: item,
+              hiddenUntilDate: preview ? item.unlockDate ?? date : null,
+              onOpenUrl: item.url != null
+                  ? () => _launchGiftUrl(item.url)
+                  : null,
+              onRevealEarly: preview ? () => _revealGiftEarly(item) : null,
+              onDelete: () =>
+                  ref.read(monthsaryItemsProvider.notifier).deleteItem(item),
+            ),
+    );
   }
 
   Future<void> _refreshAll() async {
@@ -406,6 +557,10 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
     };
 
     final partner = session?.partnerProfile;
+    final myUserId = ref.watch(monthsaryCurrentUserIdProvider);
+    final partnerName = (partner?.nickname?.isNotEmpty ?? false)
+        ? partner!.nickname!
+        : 'Your Partner';
     final partnerPreview = partner == null
         ? null
         : ProfilePreviewData.fromUserProfile(
@@ -464,49 +619,59 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
                   index: monthOptions.indexOf(activeMonth),
                   length: monthOptions.length,
                   onChanged: (i) => _selectMonth(monthOptions[i], anniversary),
-                  child: CozyEntrance(
-                    delayMs: 0,
-                    child: PastelCard(
-                      padding: const EdgeInsets.all(20),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: palette.surfaceSoft,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: palette.cardBorder),
+                  child: CozyReplayScope(
+                    token: _monthReplayToken,
+                    child: CozyEntrance(
+                      delayMs: 0,
+                      child: PastelCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: palette.surfaceSoft,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: palette.cardBorder),
+                              ),
+                              alignment: Alignment.center,
+                              child: const DearlyIcon(
+                                DearlyGlyph.gift,
+                                size: 24,
+                              ),
                             ),
-                            alignment: Alignment.center,
-                            child: const DearlyIcon(DearlyGlyph.gift, size: 24),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  '${MonthsaryMath.ordinal(activeMonth)} Monthsary',
-                                  style: text.headlineSmall,
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 10,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    MonthsaryBadge(label: dateBadge),
-                                    Text(
-                                      formatShortDate(activeDate),
-                                      style: text.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ],
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${MonthsaryMath.ordinal(activeMonth)} Monthsary',
+                                    style: text.headlineSmall,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 10,
+                                    runSpacing: 6,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      MonthsaryBadge(
+                                        label: dateBadge,
+                                        days: daysDelta,
+                                      ),
+                                      Text(
+                                        formatShortDate(activeDate),
+                                        style: text.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -528,294 +693,332 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
                   index: _section,
                   length: 3,
                   onChanged: _selectSection,
-                  child: switch (_section) {
-                    0 => CozyEntrance(
-                      delayMs: 0,
-                      child: PastelCard(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Gifts & Surprises',
-                                        style: text.titleLarge,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Links, vouchers, gift photos & surprise notes',
-                                        style: text.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => _openAddGiftSheet(
-                                    activeMonth,
-                                    anniversary,
-                                  ),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
-                                  label: const Text('Add'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            if (giftItems.isEmpty)
-                              Text(
-                                'No gifts or surprises yet for Month $activeMonth. Tap Add to drop a link, voucher, photo, or sweet note 🎁',
-                                style: text.bodySmall,
-                              )
-                            else
-                              for (final item in giftItems) ...[
-                                _GiftSurpriseCard(
-                                  item: item,
-                                  onOpenUrl: item.url != null
-                                      ? () => _launchGiftUrl(item.url)
-                                      : null,
-                                  onDelete: () => ref
-                                      .read(monthsaryItemsProvider.notifier)
-                                      .deleteItem(item),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                          ],
-                        ),
-                      ),
-                    ),
-                    1 => CozyEntrance(
-                      delayMs: 0,
-                      child: PastelCard(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Proof Photos',
-                                        style: text.titleLarge,
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Private snapshots saved just for you two',
-                                        style: text.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: _uploadingPhoto
-                                      ? null
-                                      : () => _pickAndUploadPhoto(
-                                          activeMonth,
-                                          anniversary,
-                                        ),
-                                  icon: _uploadingPhoto
-                                      ? const SizedBox(
-                                          width: 16,
-                                          height: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : const Icon(
-                                          Icons.add_a_photo_outlined,
-                                          size: 18,
-                                        ),
-                                  label: Text(
-                                    _uploadingPhoto ? 'Saving…' : 'Photo',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            if (proofPhotos.isEmpty)
-                              Text(
-                                'Snap a cute coffee date, selfie, or letter to prove Month $activeMonth happened 📸',
-                                style: text.bodySmall,
-                              )
-                            else
-                              GridView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: proofPhotos.length,
-                                gridDelegate:
-                                    const SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: 2,
-                                      crossAxisSpacing: 10,
-                                      mainAxisSpacing: 10,
-                                      childAspectRatio: .78,
-                                    ),
-                                itemBuilder: (context, index) {
-                                  final photo = proofPhotos[index];
-                                  return _ProofPhotoTile(
-                                    item: photo,
-                                    onDelete: () => ref
-                                        .read(monthsaryItemsProvider.notifier)
-                                        .deleteItem(photo),
-                                  );
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    _ => CozyEntrance(
-                      delayMs: 0,
-                      child: PastelCard(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text('Plan & Ideas', style: text.titleLarge),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Co-plan dinner, outfits, letters, or mini surprises.',
-                              style: text.bodySmall,
-                            ),
-                            const SizedBox(height: 14),
-                            TextField(
-                              controller: _planController,
-                              maxLength: MonthsaryEntry.maxPlanLength,
-                              minLines: 2,
-                              maxLines: 4,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: const InputDecoration(
-                                labelText: 'Our plan for Month',
-                                hintText:
-                                    'Picnic at sunset, homemade pasta & movie…',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _ideasController,
-                              maxLength: MonthsaryEntry.maxIdeasLength,
-                              minLines: 2,
-                              maxLines: 4,
-                              textCapitalization: TextCapitalization.sentences,
-                              decoration: const InputDecoration(
-                                labelText: 'Ideas & sweet notes',
-                                hintText: 'Little thoughts, backup plans, or memories…',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            FilledButton.icon(
-                              onPressed: _savingNotes || _ensuringMonth
-                                  ? null
-                                  : () => _saveNotes(activeMonth, anniversary),
-                              icon: const Icon(Icons.save_outlined, size: 18),
-                              label: Text(
-                                _savingNotes ? 'Saving…' : 'Save Notes',
-                              ),
-                            ),
-                            const Divider(height: 28),
-                            Text('Prep To-Do List', style: text.titleMedium),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _todoController,
-                                    maxLength: MonthsaryItem.maxTitleLength,
-                                    textCapitalization:
-                                        TextCapitalization.sentences,
-                                    textInputAction: TextInputAction.done,
-                                    onSubmitted: (_) =>
-                                        _addTodo(activeMonth, anniversary),
-                                    decoration: const InputDecoration(
-                                      hintText: 'Add a prep task…',
-                                      counterText: '',
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                FilledButton(
-                                  onPressed: () =>
-                                      _addTodo(activeMonth, anniversary),
-                                  style: FilledButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 14,
-                                    ),
-                                  ),
-                                  child: const Text('Add'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            if (todos.isEmpty)
-                              Text(
-                                'No prep tasks yet — add flowers, reservations, or snacks!',
-                                style: text.bodySmall,
-                              )
-                            else
-                              for (final todo in todos)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: palette.surfaceSoft.withValues(
-                                        alpha: 0.5,
-                                      ),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color: palette.cardBorder,
-                                      ),
-                                    ),
-                                    child: Row(
+                  child: CozyReplayScope(
+                    token: _monthReplayToken + _sectionReplayToken,
+                    child: switch (_section) {
+                      0 => CozyEntrance(
+                        delayMs: 0,
+                        child: PastelCard(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        Checkbox(
-                                          value: todo.isDone,
-                                          onChanged: (_) => ref
-                                              .read(
-                                                monthsaryItemsProvider.notifier,
-                                              )
-                                              .toggleTodo(todo),
+                                        Text(
+                                          'Gifts & Surprises',
+                                          style: text.titleLarge,
                                         ),
-                                        Expanded(
-                                          child: Text(
-                                            todo.title,
-                                            style: text.bodyMedium?.copyWith(
-                                              color: palette.textPrimary,
-                                              decoration: todo.isDone
-                                                  ? TextDecoration.lineThrough
-                                                  : null,
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: 'Delete task',
-                                          icon: Icon(
-                                            Icons.close_rounded,
-                                            size: 18,
-                                            color: palette.textSecondary,
-                                          ),
-                                          onPressed: () => ref
-                                              .read(
-                                                monthsaryItemsProvider.notifier,
-                                              )
-                                              .deleteItem(todo),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Links, vouchers, gift photos & surprise notes',
+                                          style: text.bodySmall,
                                         ),
                                       ],
                                     ),
                                   ),
-                                ),
-                          ],
+                                  TextButton.icon(
+                                    onPressed: () => _openAddGiftSheet(
+                                      activeMonth,
+                                      anniversary,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.add_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text('Add'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              if (itemsAsync.hasError && giftItems.isEmpty)
+                                TextButton.icon(
+                                  onPressed: _refreshAll,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Retry loading gifts'),
+                                )
+                              else if (giftItems.isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      const DearlyIcon(
+                                        DearlyGlyph.gift,
+                                        size: 36,
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        'No gifts yet for Month $activeMonth',
+                                        style: text.titleMedium,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Tap Add to leave a photo, link, voucher or note.',
+                                        style: text.bodySmall,
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                for (final (i, item) in giftItems.indexed) ...[
+                                  if (i > 0) const SizedBox(height: 12),
+                                  CozyEntrance(
+                                    key: ValueKey(item.id),
+                                    delayMs: 35 + i * 25,
+                                    child: _gift(
+                                      item,
+                                      activeDate,
+                                      myUserId,
+                                      partnerName,
+                                    ),
+                                  ),
+                                ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  },
+                      1 => CozyEntrance(
+                        delayMs: 0,
+                        child: PastelCard(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'Proof Photos',
+                                          style: text.titleLarge,
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Private snapshots saved just for you two',
+                                          style: text.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: _uploadingPhoto
+                                        ? null
+                                        : () => _pickAndUploadPhoto(
+                                            activeMonth,
+                                            anniversary,
+                                          ),
+                                    icon: _uploadingPhoto
+                                        ? const SizedBox(
+                                            width: 16,
+                                            height: 16,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : const Icon(
+                                            Icons.add_a_photo_outlined,
+                                            size: 18,
+                                          ),
+                                    label: Text(
+                                      _uploadingPhoto ? 'Saving…' : 'Photo',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              if (proofPhotos.isEmpty)
+                                Text(
+                                  'Snap a cute coffee date, selfie, or letter to prove Month $activeMonth happened 📸',
+                                  style: text.bodySmall,
+                                )
+                              else
+                                GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: proofPhotos.length,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                        childAspectRatio: .78,
+                                      ),
+                                  itemBuilder: (context, index) {
+                                    final photo = proofPhotos[index];
+                                    return _ProofPhotoTile(
+                                      item: photo,
+                                      onDelete: () => ref
+                                          .read(monthsaryItemsProvider.notifier)
+                                          .deleteItem(photo),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      _ => CozyEntrance(
+                        delayMs: 0,
+                        child: PastelCard(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text('Plan & Ideas', style: text.titleLarge),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Co-plan dinner, outfits, letters, or mini surprises.',
+                                style: text.bodySmall,
+                              ),
+                              const SizedBox(height: 14),
+                              TextField(
+                                controller: _planController,
+                                maxLength: MonthsaryEntry.maxPlanLength,
+                                minLines: 2,
+                                maxLines: 4,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                decoration: const InputDecoration(
+                                  labelText: 'Our plan for Month',
+                                  hintText: 'Picnic at sunset, homemade pasta & movie…',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _ideasController,
+                                maxLength: MonthsaryEntry.maxIdeasLength,
+                                minLines: 2,
+                                maxLines: 4,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                decoration: const InputDecoration(
+                                  labelText: 'Ideas & sweet notes',
+                                  hintText: 'Little thoughts, backup plans, or memories…',
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              FilledButton.icon(
+                                onPressed: _savingNotes || _ensuringMonth
+                                    ? null
+                                    : () =>
+                                          _saveNotes(activeMonth, anniversary),
+                                icon: const Icon(Icons.save_outlined, size: 18),
+                                label: Text(
+                                  _savingNotes ? 'Saving…' : 'Save Notes',
+                                ),
+                              ),
+                              const Divider(height: 28),
+                              Text('Prep To-Do List', style: text.titleMedium),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _todoController,
+                                      maxLength: MonthsaryItem.maxTitleLength,
+                                      textCapitalization:
+                                          TextCapitalization.sentences,
+                                      textInputAction: TextInputAction.done,
+                                      onSubmitted: (_) =>
+                                          _addTodo(activeMonth, anniversary),
+                                      decoration: const InputDecoration(
+                                        hintText: 'Add a prep task…',
+                                        counterText: '',
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        _addTodo(activeMonth, anniversary),
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 14,
+                                      ),
+                                    ),
+                                    child: const Text('Add'),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              if (todos.isEmpty)
+                                Text(
+                                  'No prep tasks yet — add flowers, reservations, or snacks!',
+                                  style: text.bodySmall,
+                                )
+                              else
+                                for (final todo in todos)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: palette.surfaceSoft.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: palette.cardBorder,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Checkbox(
+                                            value: todo.isDone,
+                                            onChanged: (_) => ref
+                                                .read(
+                                                  monthsaryItemsProvider
+                                                      .notifier,
+                                                )
+                                                .toggleTodo(todo),
+                                          ),
+                                          Expanded(
+                                            child: Text(
+                                              todo.title,
+                                              style: text.bodyMedium?.copyWith(
+                                                color: palette.textPrimary,
+                                                decoration: todo.isDone
+                                                    ? TextDecoration.lineThrough
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Delete task',
+                                            icon: Icon(
+                                              Icons.close_rounded,
+                                              size: 18,
+                                              color: palette.textSecondary,
+                                            ),
+                                            onPressed: () => ref
+                                                .read(
+                                                  monthsaryItemsProvider
+                                                      .notifier,
+                                                )
+                                                .deleteItem(todo),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    },
+                  ),
                 ),
               ],
             ),
@@ -826,15 +1029,162 @@ class _MonthsaryHubScreenState extends ConsumerState<MonthsaryHubScreen> {
   }
 }
 
+class _LockedSurpriseGiftCard extends StatelessWidget {
+  const _LockedSurpriseGiftCard({
+    super.key,
+    required this.creatorName,
+    required this.unlockDate,
+    required this.checking,
+    this.onUnwrap,
+  });
+
+  final String creatorName;
+  final DateTime unlockDate;
+  final VoidCallback? onUnwrap;
+  final bool checking;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.dearlyPalette;
+    final text = Theme.of(context).textTheme;
+    final date = formatShortDate(unlockDate);
+    final short = unlockDate.year == DateTime.now().year
+        ? date.split(',').first
+        : date;
+    final ribbon = Color.lerp(p.primary, p.surfaceSoft, .42)!;
+    final bow = Stack(
+      alignment: Alignment.center,
+      children: [
+        for (final side in [-1.0, 1.0])
+          Transform.translate(
+            offset: Offset(side * 16, 0),
+            child: Transform.rotate(
+              angle: side * -.35,
+              child: Container(
+                width: 34,
+                height: 24,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: p.cardSurface,
+                  border: Border.all(color: p.primary, width: 5),
+                ),
+              ),
+            ),
+          ),
+        Icon(Icons.favorite_rounded, size: 24, color: p.primaryDeep),
+      ],
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        color: Color.lerp(p.surfaceSoft, p.accentGlow, .38),
+        border: Border.all(color: p.cardBorder, width: 1.4),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 54,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(width: 14, color: ribbon),
+                Container(height: 12, color: ribbon),
+                if (context.ultraMotion)
+                  RepaintBoundary(
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(CozyReplayScope.maybeOf(context)),
+                      duration: const Duration(milliseconds: 1550),
+                      tween: Tween(begin: 0, end: 1),
+                      child: RepaintBoundary(child: bow),
+                      builder: (_, t, child) => Transform.scale(
+                        scale:
+                            1 +
+                            .085 *
+                                Curves.easeInOut.transform(
+                                  1 - (2 * t - 1).abs(),
+                                ),
+                        child: child,
+                      ),
+                    ),
+                  )
+                else
+                  bow,
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
+            child: Column(
+              children: [
+                Text(
+                  'Surprise Gift from $creatorName',
+                  style: text.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                if (onUnwrap == null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: p.cardSurface,
+                      shape: StadiumBorder(
+                        side: BorderSide(color: p.cardBorder),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lock_clock_rounded,
+                          color: p.emphasis,
+                          size: 17,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Unlocks $short',
+                            style: text.labelLarge?.copyWith(
+                              color: p.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  CozyPressScale(
+                    enabled: !checking,
+                    child: FilledButton(
+                      onPressed: checking ? null : onUnwrap,
+                      child: Text(checking ? 'Checking…' : 'Tap to Unwrap 🎀'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _GiftSurpriseCard extends ConsumerWidget {
   const _GiftSurpriseCard({
     required this.item,
+    this.hiddenUntilDate,
     this.onOpenUrl,
+    this.onRevealEarly,
     required this.onDelete,
   });
 
   final MonthsaryItem item;
+  final DateTime? hiddenUntilDate;
   final VoidCallback? onOpenUrl;
+  final VoidCallback? onRevealEarly;
   final VoidCallback onDelete;
 
   @override
@@ -862,126 +1212,184 @@ class _GiftSurpriseCard extends ConsumerWidget {
       }
     }
 
+    final canOpen = photoUrl != null || onOpenUrl != null;
+    final actionStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(48),
+    );
+    final type = item.itemType == MonthsaryItemType.giftCard
+        ? 'Voucher'
+        : item.itemType.label;
+    Widget pill(String label, {Key? key}) => Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: ShapeDecoration(
+        color: palette.cardSurface,
+        shape: StadiumBorder(side: BorderSide(color: palette.cardBorder)),
+      ),
+      child: Text(
+        label,
+        style: text.labelMedium?.copyWith(
+          color: palette.textPrimary,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+
     return CozyPressScale(
-      enabled: photoUrl != null || onOpenUrl != null,
+      enabled: canOpen,
       child: Material(
         color: palette.surfaceSoft,
-        clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          onTap: (photoUrl != null || onOpenUrl != null) ? handleTap : null,
-          child: Container(
-            padding: const EdgeInsets.only(right: 2),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: palette.cardBorder),
-            ),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 62,
-                    child: hasPhoto && photoUrl != null
-                        ? PhotoPreview(
-                            url: photoUrl,
-                            storagePath: item.storagePath,
-                            tag: 'monthsary-gift-${item.id}',
-                            radius: 0,
+          side: BorderSide(color: palette.cardBorder),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canOpen ? handleTap : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      padding: const EdgeInsets.all(3),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: palette.cardSurface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: palette.cardBorder),
+                      ),
+                      child: photoUrl != null
+                          ? SizedBox.expand(
+                              child: PhotoPreview(
+                                url: photoUrl,
+                                storagePath: item.storagePath,
+                                tag: 'monthsary-gift-${item.id}',
+                                radius: 12,
+                              ),
+                            )
+                          : DearlyIcon(_giftGlyph(item.itemType), size: 25),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: pill(type),
+                        ),
+                      ),
+                    ),
+                    if (canOpen)
+                      IconButton(
+                        style: actionStyle,
+                        onPressed: handleTap,
+                        tooltip: photoUrl != null
+                            ? 'Expand photo'
+                            : 'Open gift link',
+                        icon: Icon(
+                          photoUrl != null
+                              ? Icons.fullscreen_rounded
+                              : Icons.open_in_new_rounded,
+                          color: palette.emphasis,
+                        ),
+                      ),
+                    onRevealEarly != null
+                        ? PopupMenuButton<String>(
+                            key: ValueKey('monthsary-gift-menu-${item.id}'),
+                            style: actionStyle,
+                            tooltip: 'Gift options',
+                            icon: Icon(
+                              Icons.more_vert_rounded,
+                              size: 20,
+                              color: palette.textSecondary,
+                            ),
+                            onSelected: (value) {
+                              if (value == 'reveal_early') {
+                                onRevealEarly!();
+                              } else if (value == 'delete') {
+                                onDelete();
+                              }
+                            },
+                            itemBuilder: (context) => const [
+                              PopupMenuItem(
+                                value: 'reveal_early',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.card_giftcard_rounded, size: 18),
+                                    SizedBox(width: 10),
+                                    Text('Reveal Early'),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 18,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text('Delete'),
+                                  ],
+                                ),
+                              ),
+                            ],
                           )
-                        : Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              Container(width: 12, color: palette.accentGlow),
-                              Container(height: 12, color: palette.accentGlow),
-                              CircleAvatar(
-                                radius: 17,
-                                backgroundColor: palette.cardSurface,
-                                child: DearlyIcon(
-                                  _giftGlyph(item.itemType),
-                                  size: 22,
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                  VerticalDivider(width: 1, color: palette.cardBorder),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 12,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item.title,
-                                  style: text.titleMedium,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.itemType.label,
-                            style: text.labelSmall?.copyWith(
-                              color: palette.emphasis,
-                              fontWeight: FontWeight.w700,
+                        : IconButton(
+                            style: actionStyle,
+                            tooltip: 'Delete gift',
+                            icon: Icon(
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                              color: palette.textSecondary,
                             ),
+                            onPressed: onDelete,
                           ),
-                          if (item.note != null) ...[
-                            const SizedBox(height: 3),
-                            Text(item.note!, style: text.bodySmall),
-                          ],
-                          if (item.url != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              item.url!,
-                              style: text.labelSmall?.copyWith(
-                                color: palette.emphasis,
-                                decoration: TextDecoration.underline,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ],
-                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Tooltip(
+                  message: item.title,
+                  child: Text(
+                    item.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium?.copyWith(
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (item.url != null)
-                    Icon(
-                      Icons.open_in_new_rounded,
-                      size: 18,
-                      color: palette.emphasis,
-                    )
-                  else if (photoUrl != null)
-                    Icon(
-                      Icons.fullscreen_rounded,
-                      size: 20,
-                      color: palette.emphasis,
-                    ),
-                  Center(
-                    child: IconButton(
-                      tooltip: 'Delete gift',
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        size: 19,
-                        color: palette.textSecondary,
-                      ),
-                      onPressed: onDelete,
+                ),
+                if (hiddenUntilDate != null) ...[
+                  const SizedBox(height: 8),
+                  pill(
+                    'Hidden until ${formatShortDate(hiddenUntilDate!)} 🤫',
+                    key: ValueKey('monthsary-hidden-badge-${item.id}'),
+                  ),
+                ],
+                if (item.note?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 6),
+                  Text(item.note!, style: text.bodyMedium),
+                ],
+                if (item.url != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    item.url!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      color: palette.textPrimary,
+                      decoration: TextDecoration.underline,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
@@ -1093,6 +1501,7 @@ class _GiftSurpriseDraft {
     this.url,
     this.photoFile,
     this.note,
+    this.isHiddenUntilDay = false,
   });
 
   final MonthsaryItemType itemType;
@@ -1100,12 +1509,18 @@ class _GiftSurpriseDraft {
   final String? url;
   final XFile? photoFile;
   final String? note;
+  final bool isHiddenUntilDay;
 }
 
 class _AddGiftSurpriseSheet extends ConsumerStatefulWidget {
-  const _AddGiftSurpriseSheet();
+  const _AddGiftSurpriseSheet({required this.targetDate});
 
-  static Future<_GiftSurpriseDraft?> show(BuildContext context) {
+  final DateTime targetDate;
+
+  static Future<_GiftSurpriseDraft?> show(
+    BuildContext context, {
+    required DateTime targetDate,
+  }) {
     return showModalBottomSheet<_GiftSurpriseDraft>(
       context: context,
       sheetAnimationStyle: context.sheetMotion,
@@ -1113,7 +1528,7 @@ class _AddGiftSurpriseSheet extends ConsumerStatefulWidget {
       useSafeArea: true,
       useRootNavigator: true,
       showDragHandle: true,
-      builder: (_) => const _AddGiftSurpriseSheet(),
+      builder: (_) => _AddGiftSurpriseSheet(targetDate: targetDate),
     );
   }
 
@@ -1127,6 +1542,7 @@ class _AddGiftSurpriseSheetState extends ConsumerState<_AddGiftSurpriseSheet> {
   final _titleController = TextEditingController();
   final _urlController = TextEditingController();
   final _noteController = TextEditingController();
+  bool _isHiddenUntilDay = false;
   XFile? _pickedPhoto;
   Uint8List? _photoBytes;
   String? _error;
@@ -1191,6 +1607,7 @@ class _AddGiftSurpriseSheetState extends ConsumerState<_AddGiftSurpriseSheet> {
         url: url.isEmpty ? null : url,
         photoFile: _pickedPhoto,
         note: note.isEmpty ? null : note,
+        isHiddenUntilDay: _isHiddenUntilDay,
       ),
     );
   }
@@ -1347,6 +1764,47 @@ class _AddGiftSurpriseSheetState extends ConsumerState<_AddGiftSurpriseSheet> {
               ),
             ),
           ],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.surfaceSoft.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: _isHiddenUntilDay ? palette.primary : palette.cardBorder,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hide until Monthsary Day 🎁',
+                        style: text.titleSmall,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Wrapped as a surprise until ${formatShortDate(widget.targetDate)} (you can reveal early anytime).',
+                        style: text.bodySmall?.copyWith(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Switch.adaptive(
+                  key: const ValueKey('monthsary-hide-until-day-switch'),
+                  value: _isHiddenUntilDay,
+                  activeThumbColor: palette.primaryDeep,
+                  onChanged: (val) {
+                    context.selectionFeedback();
+                    setState(() => _isHiddenUntilDay = val);
+                  },
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
           FilledButton(
             onPressed: _submit,

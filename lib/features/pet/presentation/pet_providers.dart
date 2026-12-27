@@ -151,6 +151,8 @@ class CouplePetController extends AsyncNotifier<CouplePet?> {
     if (result.pet != null) {
       state = AsyncData(result.pet);
       _syncNotifications(result.pet);
+    } else if (result.ok) {
+      await refresh();
     }
     if (result.ok) {
       unawaited(ref.read(petDiaryProvider.notifier).refresh());
@@ -183,6 +185,8 @@ class CouplePetController extends AsyncNotifier<CouplePet?> {
     if (result.pet != null) {
       state = AsyncData(result.pet);
       _syncNotifications(result.pet);
+    } else if (result.ok) {
+      await refresh();
     }
     if (result.ok) {
       unawaited(ref.read(petDiaryProvider.notifier).refresh());

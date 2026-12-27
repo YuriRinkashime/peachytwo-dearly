@@ -29,6 +29,8 @@ class MemoryPostCard extends ConsumerWidget {
     this.onSendToPartner,
     this.onToggleVisibility,
     this.onDelete,
+    this.onReport,
+    this.onModDelete,
   });
 
   final MemoryPost post;
@@ -41,6 +43,8 @@ class MemoryPostCard extends ConsumerWidget {
   final Future<void> Function(String note)? onSendToPartner;
   final VoidCallback? onToggleVisibility;
   final VoidCallback? onDelete;
+  final VoidCallback? onReport;
+  final VoidCallback? onModDelete;
 
   String _buildShareText() {
     final dateStr = formatShortDate(post.memoryDate);
@@ -143,8 +147,10 @@ class MemoryPostCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (isOwner && (onDelete != null || onToggleVisibility != null))
+              if ((isOwner && (onDelete != null || onToggleVisibility != null)) ||
+                  (post.isPublic && (onReport != null || onModDelete != null)))
                 PopupMenuButton<String>(
+                  key: ValueKey('post-options-menu-${post.id}'),
                   tooltip: 'Memory options',
                   icon: Icon(
                     Icons.more_horiz_rounded,
@@ -155,41 +161,82 @@ class MemoryPostCard extends ConsumerWidget {
                       onToggleVisibility?.call();
                     } else if (value == 'delete') {
                       onDelete?.call();
+                    } else if (value == 'report') {
+                      onReport?.call();
+                    } else if (value == 'mod_delete') {
+                      onModDelete?.call();
                     }
                   },
-                  itemBuilder: (context) => [
-                    if (onToggleVisibility != null)
-                      PopupMenuItem(
-                        value: 'toggle_visibility',
-                        child: Row(
-                          children: [
-                            Icon(
-                              post.isPublic
-                                  ? Icons.lock_outline_rounded
-                                  : Icons.public_rounded,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              post.isPublic
-                                  ? 'Make Private (Just Us)'
-                                  : 'Share to Community',
-                            ),
-                          ],
+                  itemBuilder: (context) {
+                    final errorColor = Theme.of(context).colorScheme.error;
+                    return [
+                      if (isOwner && onToggleVisibility != null)
+                        PopupMenuItem(
+                          value: 'toggle_visibility',
+                          child: Row(
+                            children: [
+                              Icon(
+                                post.isPublic
+                                    ? Icons.lock_outline_rounded
+                                    : Icons.public_rounded,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                post.isPublic
+                                    ? 'Make Private (Just Us)'
+                                    : 'Share to Community',
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    if (onDelete != null)
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Row(
-                          children: [
-                            Icon(Icons.delete_outline_rounded, size: 18),
-                            SizedBox(width: 10),
-                            Text('Delete'),
-                          ],
+                      if (isOwner && onDelete != null)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Row(
+                            children: [
+                              Icon(Icons.delete_outline_rounded, size: 18),
+                              SizedBox(width: 10),
+                              Text('Delete'),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
+                      if (post.isPublic && onReport != null)
+                        PopupMenuItem(
+                          key: ValueKey('post-report-action-${post.id}'),
+                          value: 'report',
+                          child: const Row(
+                            children: [
+                              Icon(Icons.flag_outlined, size: 18),
+                              SizedBox(width: 10),
+                              Text('Report'),
+                            ],
+                          ),
+                        ),
+                      if (post.isPublic && onModDelete != null)
+                        PopupMenuItem(
+                          key: ValueKey('post-mod-delete-action-${post.id}'),
+                          value: 'mod_delete',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.gpp_bad_outlined,
+                                size: 18,
+                                color: errorColor,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Mod Delete',
+                                style: TextStyle(
+                                  color: errorColor,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ];
+                  },
                 ),
             ],
           ),

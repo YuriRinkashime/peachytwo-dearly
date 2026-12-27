@@ -103,6 +103,23 @@ class AuthController extends AsyncNotifier<void> {
     });
   }
 
+  Future<bool> deleteAccount() async {
+    final repo = ref.read(authRepositoryProvider);
+    if (repo == null) {
+      state = AsyncError(
+        StateError('Supabase is not configured yet.'),
+        StackTrace.current,
+      );
+      return false;
+    }
+
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(() async {
+      await repo.deleteMyAccount();
+    });
+    return !state.hasError;
+  }
+
   void clearError() {
     if (state.hasError) {
       state = const AsyncData(null);

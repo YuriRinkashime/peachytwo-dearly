@@ -778,36 +778,69 @@ class _MoodPickerSheetState extends State<_MoodPickerSheet> {
               style: text.bodySmall,
             ),
             const SizedBox(height: 16),
-            Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final preset in MoodPreset.presets)
-                      RepaintBoundary(
-                        child: AnimatedScale(
-                          scale: (!_isCustom && _selectedMood == preset)
-                              ? 1.035
-                              : 1,
-                          duration: context.reduceMotion
-                              ? Duration.zero
-                              : 300.ms,
-                          curve: context.motionCurve,
-                          child: ChoiceChip(
+            RepaintBoundary(
+              child:
+                  Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final preset in MoodPreset.presets)
+                            RepaintBoundary(
+                              child: AnimatedScale(
+                                scale: (!_isCustom && _selectedMood == preset)
+                                    ? 1.035
+                                    : 1,
+                                duration: context.reduceMotion
+                                    ? Duration.zero
+                                    : 300.ms,
+                                curve: context.motionCurve,
+                                child: ChoiceChip(
+                                  showCheckmark: false,
+                                  backgroundColor: palette.background,
+                                  labelStyle: text.labelMedium?.copyWith(
+                                    color: palette.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  label: Text(preset.displayText),
+                                  selected:
+                                      !_isCustom &&
+                                      _selectedMood.label == preset.label,
+                                  onSelected: (_) {
+                                    context.selectionFeedback();
+                                    setState(() {
+                                      _isCustom = false;
+                                      _selectedMood = preset;
+                                      _customError = null;
+                                    });
+                                  },
+                                  selectedColor: Color.alphaBlend(
+                                    palette.selectionGlow,
+                                    palette.surfaceSoft,
+                                  ),
+                                  side: BorderSide(
+                                    color:
+                                        !_isCustom &&
+                                            _selectedMood.label == preset.label
+                                        ? palette.primary
+                                        : palette.cardBorder,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
+                              ),
+                            ),
+                          ChoiceChip(
                             showCheckmark: false,
                             backgroundColor: palette.background,
                             labelStyle: text.labelMedium?.copyWith(
                               color: palette.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
-                            label: Text(preset.displayText),
-                            selected:
-                                !_isCustom &&
-                                _selectedMood.label == preset.label,
+                            label: const Text('Custom ✏️'),
+                            selected: _isCustom,
                             onSelected: (_) {
                               context.selectionFeedback();
                               setState(() {
-                                _isCustom = false;
-                                _selectedMood = preset;
+                                _isCustom = true;
                                 _customError = null;
                               });
                             },
@@ -816,53 +849,25 @@ class _MoodPickerSheetState extends State<_MoodPickerSheet> {
                               palette.surfaceSoft,
                             ),
                             side: BorderSide(
-                              color:
-                                  !_isCustom &&
-                                      _selectedMood.label == preset.label
+                              color: _isCustom
                                   ? palette.primary
                                   : palette.cardBorder,
                             ),
                             shape: const StadiumBorder(),
                           ),
-                        ),
+                        ],
+                      )
+                      .animate(
+                        autoPlay: !context.reduceMotion,
+                        value: context.reduceMotion ? 1 : 0,
+                      )
+                      .scaleXY(
+                        begin: .91,
+                        end: 1,
+                        duration: 390.ms,
+                        curve: context.motionCurve,
                       ),
-                    ChoiceChip(
-                      showCheckmark: false,
-                      backgroundColor: palette.background,
-                      labelStyle: text.labelMedium?.copyWith(
-                        color: palette.textPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      label: const Text('Custom ✏️'),
-                      selected: _isCustom,
-                      onSelected: (_) {
-                        context.selectionFeedback();
-                        setState(() {
-                          _isCustom = true;
-                          _customError = null;
-                        });
-                      },
-                      selectedColor: Color.alphaBlend(
-                        palette.selectionGlow,
-                        palette.surfaceSoft,
-                      ),
-                      side: BorderSide(
-                        color: _isCustom ? palette.primary : palette.cardBorder,
-                      ),
-                      shape: const StadiumBorder(),
-                    ),
-                  ],
-                )
-                .animate(
-                  autoPlay: !context.reduceMotion,
-                  value: context.reduceMotion ? 1 : 0,
-                )
-                .scaleXY(
-                  begin: .91,
-                  end: 1,
-                  duration: 390.ms,
-                  curve: context.motionCurve,
-                ),
+            ),
             if (_isCustom) ...[
               const SizedBox(height: 16),
               Text('Choose an emoji', style: text.titleMedium),

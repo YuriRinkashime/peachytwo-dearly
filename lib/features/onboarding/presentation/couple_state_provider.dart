@@ -81,15 +81,8 @@ class CoupleSessionController extends AsyncNotifier<CoupleSessionState> {
   }
 
   void _syncThemeFromProfile(String? profileThemeId) {
-    final cached = DearlyThemeId.fromId(
-      ref.read(devicePreferencesProvider).cachedThemeId,
-    );
+    if (profileThemeId == null || profileThemeId.trim().isEmpty) return;
     final remote = DearlyThemeId.fromId(profileThemeId);
-    // Preserve locally selected extended palettes when cloud column still holds
-    // a legacy fallback id.
-    if (cached.isExtendedPalette && !remote.isExtendedPalette) {
-      return;
-    }
     ref.read(themeControllerProvider.notifier).setTheme(remote);
   }
 

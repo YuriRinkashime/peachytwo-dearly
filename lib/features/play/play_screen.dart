@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/cozy_motion.dart';
 import '../../core/widgets/dearly_avatar.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/profile_preview_sheet.dart';
@@ -32,6 +33,7 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
   RefreshIndicatorStatus? _refreshStatus;
   // 0 = Daily, 1 = This or That, 2 = Finish It, 3 = Most Likely, 4 = Trivia
   int _activeTab = 0;
+  final List<int> _tabReplayTokens = List<int>.filled(_tabCount, 0);
 
   @override
   void dispose() {
@@ -57,7 +59,11 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     final clamped = nextIndex.clamp(0, _tabCount - 1);
     if (clamped == _activeTab) return;
     FocusScope.of(context).unfocus();
-    setState(() => _activeTab = clamped);
+    setState(() {
+      _activeTab = clamped;
+      _refreshStatus = null;
+      _tabReplayTokens[clamped]++;
+    });
     if (_tabPageController.hasClients) {
       _tabPageController.jumpToPage(clamped);
     }
@@ -250,6 +256,24 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
     );
 
     final text = Theme.of(context).textTheme;
+    final parentReplayToken = CozyReplayScope.maybeOf(context) ?? 0;
+    Widget mode(int index, Widget sliver) => TickerMode(
+      enabled: _activeTab == index,
+      child: CozyReplayScope(
+        token: parentReplayToken + _tabReplayTokens[index],
+        child: _KeepAlivePlayTab(
+          storageKey: PageStorageKey('play-tab-$index'),
+          onRefresh: _refreshAll,
+          onStatusChange: (status) {
+            if (mounted && _activeTab == index) {
+              setState(() => _refreshStatus = status);
+            }
+          },
+          sliver: sliver,
+        ),
+      ),
+    );
+
     final subtitle = switch (_refreshStatus) {
       RefreshIndicatorStatus.drag => 'Pull to refresh',
       RefreshIndicatorStatus.armed => 'Release to refresh',
@@ -341,126 +365,117 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                   controller: _tabPageController,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    _KeepAlivePlayTab(
-                      storageKey: const PageStorageKey('play-tab-0'),
-                      onRefresh: _refreshAll,
-                      onStatusChange: (status) {
-                        if (mounted) setState(() => _refreshStatus = status);
-                      },
-                      sliver: _buildAsyncBody(
+                    mode(
+                      0,
+                      _buildAsyncBody(
                         context: context,
                         asyncValue: dailyAsync,
                         loadingLabel: 'Fetching today’s question…',
                         errorLabel: 'Couldn’t load today’s question',
                         builder: (todayPrompt) => SliverToBoxAdapter(
-                          child: DailyQuestionView(
-                            key: ValueKey(todayPrompt?.id),
-                            todayPrompt: todayPrompt,
-                            pastPrompts:
-                                ref
-                                    .watch(pastDailyPromptsProvider)
-                                    .asData
-                                    ?.value ??
-                                const [],
-                            streak: streak,
-                            myUserId: myUserId,
-                            partnerAId: couple?.partnerAId,
-                            partnerBId: couple?.partnerBId,
-                            myName: myName,
-                            partnerName: partnerName,
-                            myAvatarEmoji: myAvatarEmoji,
-                            partnerAvatarEmoji: partnerAvatarEmoji,
-                            myAvatarUrl: session?.profile?.avatarUrl,
-                            partnerAvatarUrl:
-                                session?.partnerProfile?.avatarUrl,
-                            myProfilePreview: myProfilePreview,
-                            partnerProfilePreview: partnerProfilePreview,
-                            onSubmitAnswer: _handleDailySubmit,
+                          child: CozyEntrance(
+                            child: DailyQuestionView(
+                              key: ValueKey(todayPrompt?.id),
+                              todayPrompt: todayPrompt,
+                              pastPrompts:
+                                  ref
+                                      .watch(pastDailyPromptsProvider)
+                                      .asData
+                                      ?.value ??
+                                  const [],
+                              streak: streak,
+                              myUserId: myUserId,
+                              partnerAId: couple?.partnerAId,
+                              partnerBId: couple?.partnerBId,
+                              myName: myName,
+                              partnerName: partnerName,
+                              myAvatarEmoji: myAvatarEmoji,
+                              partnerAvatarEmoji: partnerAvatarEmoji,
+                              myAvatarUrl: session?.profile?.avatarUrl,
+                              partnerAvatarUrl:
+                                  session?.partnerProfile?.avatarUrl,
+                              myProfilePreview: myProfilePreview,
+                              partnerProfilePreview: partnerProfilePreview,
+                              onSubmitAnswer: _handleDailySubmit,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    _KeepAlivePlayTab(
-                      storageKey: const PageStorageKey('play-tab-1'),
-                      onRefresh: _refreshAll,
-                      onStatusChange: (status) {
-                        if (mounted) setState(() => _refreshStatus = status);
-                      },
-                      sliver: _buildAsyncBody(
+                    mode(
+                      1,
+                      _buildAsyncBody(
                         context: context,
                         asyncValue: totAsync,
                         loadingLabel: 'Opening your 2-hour pack…',
                         errorLabel: 'Couldn’t load This or That',
                         builder: (totSession) => SliverToBoxAdapter(
-                          child: ThisOrThatView(
-                            key: ValueKey(totSession?.id),
-                            session: totSession,
-                            pastSessions:
-                                ref
-                                    .watch(pastTotSessionsProvider)
-                                    .asData
-                                    ?.value ??
-                                const [],
-                            myUserId: myUserId,
-                            partnerAId: couple?.partnerAId,
-                            partnerBId: couple?.partnerBId,
-                            myName: myName,
-                            partnerName: partnerName,
-                            onSubmitAnswers: _handleTotSubmit,
-                            onRefreshDrop: () =>
-                                ref.read(totSessionProvider.notifier).refresh(),
+                          child: CozyEntrance(
+                            child: ThisOrThatView(
+                              key: ValueKey(totSession?.id),
+                              session: totSession,
+                              pastSessions:
+                                  ref
+                                      .watch(pastTotSessionsProvider)
+                                      .asData
+                                      ?.value ??
+                                  const [],
+                              myUserId: myUserId,
+                              partnerAId: couple?.partnerAId,
+                              partnerBId: couple?.partnerBId,
+                              myName: myName,
+                              partnerName: partnerName,
+                              onSubmitAnswers: _handleTotSubmit,
+                              onRefreshDrop: () => ref
+                                  .read(totSessionProvider.notifier)
+                                  .refresh(),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    _KeepAlivePlayTab(
-                      storageKey: const PageStorageKey('play-tab-2'),
-                      onRefresh: _refreshAll,
-                      onStatusChange: (status) {
-                        if (mounted) setState(() => _refreshStatus = status);
-                      },
-                      sliver: _buildAsyncBody(
+                    mode(
+                      2,
+                      _buildAsyncBody(
                         context: context,
                         asyncValue: sentenceAsync,
                         loadingLabel: 'Fetching your sentence prompt…',
                         errorLabel: 'Couldn’t load Finish My Sentence',
                         builder: (sentenceRound) => SliverToBoxAdapter(
-                          child: FinishSentenceView(
-                            key: ValueKey(sentenceRound?.id),
-                            currentRound: sentenceRound,
-                            pastRounds:
-                                ref
-                                    .watch(pastSentenceRoundsProvider)
-                                    .asData
-                                    ?.value ??
-                                const [],
-                            myUserId: myUserId,
-                            partnerAId: couple?.partnerAId,
-                            partnerBId: couple?.partnerBId,
-                            myName: myName,
-                            partnerName: partnerName,
-                            myAvatarEmoji: myAvatarEmoji,
-                            partnerAvatarEmoji: partnerAvatarEmoji,
-                            myAvatarUrl: session?.profile?.avatarUrl,
-                            partnerAvatarUrl:
-                                session?.partnerProfile?.avatarUrl,
-                            myProfilePreview: myProfilePreview,
-                            partnerProfilePreview: partnerProfilePreview,
-                            onSubmitAnswer: _handleSentenceSubmit,
-                            onRefreshDrop: () => ref
-                                .read(sentenceRoundProvider.notifier)
-                                .refresh(),
+                          child: CozyEntrance(
+                            child: FinishSentenceView(
+                              key: ValueKey(sentenceRound?.id),
+                              currentRound: sentenceRound,
+                              pastRounds:
+                                  ref
+                                      .watch(pastSentenceRoundsProvider)
+                                      .asData
+                                      ?.value ??
+                                  const [],
+                              myUserId: myUserId,
+                              partnerAId: couple?.partnerAId,
+                              partnerBId: couple?.partnerBId,
+                              myName: myName,
+                              partnerName: partnerName,
+                              myAvatarEmoji: myAvatarEmoji,
+                              partnerAvatarEmoji: partnerAvatarEmoji,
+                              myAvatarUrl: session?.profile?.avatarUrl,
+                              partnerAvatarUrl:
+                                  session?.partnerProfile?.avatarUrl,
+                              myProfilePreview: myProfilePreview,
+                              partnerProfilePreview: partnerProfilePreview,
+                              onSubmitAnswer: _handleSentenceSubmit,
+                              onRefreshDrop: () => ref
+                                  .read(sentenceRoundProvider.notifier)
+                                  .refresh(),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    _KeepAlivePlayTab(
-                      storageKey: const PageStorageKey('play-tab-3'),
-                      onRefresh: _refreshAll,
-                      onStatusChange: (status) {
-                        if (mounted) setState(() => _refreshStatus = status);
-                      },
-                      sliver: _buildAsyncBody(
+                    mode(
+                      3,
+                      _buildAsyncBody(
                         context: context,
                         asyncValue: likelyAsync,
                         loadingLabel: 'Loading “Most Likely” rounds…',
@@ -485,13 +500,9 @@ class _PlayScreenState extends ConsumerState<PlayScreen> {
                         ),
                       ),
                     ),
-                    _KeepAlivePlayTab(
-                      storageKey: const PageStorageKey('play-tab-4'),
-                      onRefresh: _refreshAll,
-                      onStatusChange: (status) {
-                        if (mounted) setState(() => _refreshStatus = status);
-                      },
-                      sliver: _buildAsyncBody(
+                    mode(
+                      4,
+                      _buildAsyncBody(
                         context: context,
                         asyncValue: triviaAsync,
                         loadingLabel: 'Loading couple trivia…',
@@ -651,6 +662,12 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
   ]).animate(_bounce);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!context.ultraMotion && _bounce.isAnimating) _bounce.reset();
+  }
+
+  @override
   void didUpdateWidget(_StreakFlamePill oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.currentStreak != oldWidget.currentStreak ||
@@ -672,7 +689,7 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
     final pill = Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: p.accentGlow,
+        color: Color.lerp(p.surfaceSoft, p.accentGlow, .55),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(color: p.cardBorder),
       ),
@@ -689,9 +706,9 @@ class _StreakFlamePillState extends State<_StreakFlamePill>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '${widget.currentStreak} day streak',
-                  textAlign: TextAlign.center,
+                CozyCount(
+                  value: widget.currentStreak,
+                  format: (n) => '$n day streak',
                   style: text.labelMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: p.textPrimary,

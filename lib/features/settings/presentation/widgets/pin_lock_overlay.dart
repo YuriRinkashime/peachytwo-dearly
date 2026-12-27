@@ -331,28 +331,28 @@ class _PinDots extends StatelessWidget {
       children: [
         for (var i = 0; i < 4; i++) ...[
           if (i > 0) const SizedBox(width: 14),
-          AnimatedScale(
-            scale: i < filledCount ? 1.16 : 1,
-            curve: context.motionCurve,
-            duration: context.reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 240),
-            child: AnimatedContainer(
+          RepaintBoundary(
+            child: AnimatedScale(
+              key: ValueKey(context.reduceMotion),
+              scale: !context.reduceMotion && i < filledCount ? 1.16 : 1,
+              curve: context.motionCurve,
               duration: context.reduceMotion
                   ? Duration.zero
-                  : const Duration(milliseconds: 160),
-              width: 16,
-              height: 16,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i < filledCount
-                    ? palette.primaryDeep
-                    : palette.surfaceSoft,
-                border: Border.all(
+                  : const Duration(milliseconds: 240),
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
                   color: i < filledCount
                       ? palette.primaryDeep
-                      : palette.cardBorder,
-                  width: 1.4,
+                      : palette.surfaceSoft,
+                  border: Border.all(
+                    color: i < filledCount
+                        ? palette.primaryDeep
+                        : palette.cardBorder,
+                    width: 1.4,
+                  ),
                 ),
               ),
             ),

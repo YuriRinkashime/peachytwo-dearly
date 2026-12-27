@@ -76,7 +76,10 @@ class MonthsaryHomeCard extends StatelessWidget {
                             spacing: 10,
                             runSpacing: 6,
                             children: [
-                              MonthsaryBadge(label: badgeLabel),
+                              MonthsaryBadge(
+                                label: badgeLabel,
+                                days: next?.daysUntil,
+                              ),
                               Text(
                                 next != null
                                     ? formatShortDate(next.targetDate)
@@ -141,7 +144,8 @@ class _MiniChip extends StatelessWidget {
 }
 
 class MonthsaryBadge extends StatelessWidget {
-  const MonthsaryBadge({super.key, required this.label});
+  const MonthsaryBadge({super.key, required this.label, this.days});
+  final int? days;
   final String label;
 
   @override
@@ -160,11 +164,18 @@ class MonthsaryBadge extends StatelessWidget {
             Icon(Icons.favorite_rounded, color: p.emphasis, size: 15),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: p.emphasis),
-              ),
+              child: days != null && days! > 1
+                  ? CozyCount(
+                      value: days!,
+                      format: (n) => 'In $n days',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: p.textPrimary),
+                    )
+                  : Text(
+                      label,
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(color: p.textPrimary),
+                    ),
             ),
           ],
         ),

@@ -34,6 +34,14 @@ class _SwipeSectionState extends State<SwipeSection>
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion && (_shift.isAnimating || _shift.value != 0)) {
+      _shift.value = 0;
+    }
+  }
+
   void _settle() {
     if (_shift.value == 0) return;
     if (context.reduceMotion) {
@@ -42,7 +50,7 @@ class _SwipeSectionState extends State<SwipeSection>
       _shift.animateTo(
         0,
         duration: context.switchDuration,
-        curve: context.motionCurve,
+        curve: const DearlySpring(),
       );
     }
   }
@@ -97,7 +105,7 @@ class _SwipeSectionState extends State<SwipeSection>
                 end: reduced ? Offset.zero : const Offset(1, 0),
               ),
             ),
-            child: widget.child,
+            child: RepaintBoundary(child: widget.child),
           ),
         ),
       ),
@@ -175,16 +183,18 @@ class _ScrollingSegmentsState extends State<ScrollingSegments> {
       }
       return ClipRRect(
         borderRadius: BorderRadius.circular(29),
-        child: SingleChildScrollView(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: extent * count + 10,
-            child: PastelSelector(
-              labels: widget.labels,
-              selectedIndex: widget.index,
-              onChanged: widget.onChanged,
-              dots: widget.dots,
+        child: RepaintBoundary(
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(
+              width: extent * count + 10,
+              child: PastelSelector(
+                labels: widget.labels,
+                selectedIndex: widget.index,
+                onChanged: widget.onChanged,
+                dots: widget.dots,
+              ),
             ),
           ),
         ),

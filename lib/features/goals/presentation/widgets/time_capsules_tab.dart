@@ -298,30 +298,33 @@ class _TimeCapsulesTabState extends ConsumerState<TimeCapsulesTab> {
         else
           for (var i = 0; i < capsules.length; i++) ...[
             if (i > 0) const SizedBox(height: 14),
-            _TimeCapsuleEnvelopeCard(
+            CozyEntrance(
               key: ValueKey(capsules[i].id),
-              capsule: capsules[i],
-              now: now,
-              isAuthoredByMe: capsules[i].isAuthoredBy(myUserId),
-              authorName: capsules[i].isAuthoredBy(myUserId)
-                  ? myName
-                  : partnerName,
-              isOpening: _openingId == capsules[i].id,
-              onUnseal: () => _unsealAndRead(
-                capsules[i],
+              delayMs: 38 + i * 28,
+              child: _TimeCapsuleEnvelopeCard(
+                capsule: capsules[i],
+                now: now,
+                isAuthoredByMe: capsules[i].isAuthoredBy(myUserId),
                 authorName: capsules[i].isAuthoredBy(myUserId)
                     ? myName
                     : partnerName,
+                isOpening: _openingId == capsules[i].id,
+                onUnseal: () => _unsealAndRead(
+                  capsules[i],
+                  authorName: capsules[i].isAuthoredBy(myUserId)
+                      ? myName
+                      : partnerName,
+                ),
+                onRead: () => _showReaderSheet(
+                  capsules[i],
+                  authorName: capsules[i].isAuthoredBy(myUserId)
+                      ? myName
+                      : partnerName,
+                ),
+                onDelete: capsules[i].isAuthoredBy(myUserId)
+                    ? () => _confirmDelete(capsules[i])
+                    : null,
               ),
-              onRead: () => _showReaderSheet(
-                capsules[i],
-                authorName: capsules[i].isAuthoredBy(myUserId)
-                    ? myName
-                    : partnerName,
-              ),
-              onDelete: capsules[i].isAuthoredBy(myUserId)
-                  ? () => _confirmDelete(capsules[i])
-                  : null,
             ),
           ],
       ],
@@ -331,7 +334,6 @@ class _TimeCapsulesTabState extends ConsumerState<TimeCapsulesTab> {
 
 class _TimeCapsuleEnvelopeCard extends StatelessWidget {
   const _TimeCapsuleEnvelopeCard({
-    super.key,
     required this.capsule,
     required this.now,
     required this.isAuthoredByMe,

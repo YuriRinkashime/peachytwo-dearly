@@ -38,7 +38,8 @@
     <a href="#install-peachytwo-dearly-android">Download APK</a> ·
     <a href="#why-peachytwo-dearly">Features</a> ·
     <a href="#6-cozy-themes">Themes</a> ·
-    <a href="#architecture--privacy">Privacy &amp; Architecture</a> ·
+    <a href="PRIVACY.md">Privacy notice</a> ·
+    <a href="#architecture--privacy">Architecture</a> ·
     <a href="#roadmap">Roadmap</a>
   </p>
 </div>
@@ -81,7 +82,16 @@ Dearly checks for updates automatically. Tap **Update Now** to download the APK,
 | **Mini-games** | Compare secret votes in “Who’s More Likely To?” or write three-choice questions for Know Me Trivia. |
 | **Cloud accounts** | Recover your password or sign in on a new phone to return to your shared space. Each account can pair with one partner at a time. |
 
-### New in v1.0.0
+### New in v1.1.0
+
+- **Hide until Monthsary Day** wraps a gift until your partner can tap to unwrap it. Gift titles now have room for three lines.
+- **Pet Daily Wishes** keep their claimed status until the next UTC day. Tab and section animations replay on Balanced and High / Ultra, with instant transitions on Lite or reduced motion.
+- **All six themes** sync with your profile across phones.
+- **Community reports** go to a developer-only inbox. **Delete Account** is available in Settings under Danger Zone.
+
+Read the [v1.1.0 release notes](docs/releases/v1.1.0.md) and the [privacy notice](PRIVACY.md) for details on sharing, storage and account deletion.
+
+### Introduced in v1.0.0
 
 - **Tap-to-view profiles** open from avatars across Home, Chat, Play, Goals, Memories and Community. See shared profile details or start a chat and send a Boop from your partner’s profile.
 - **Illustrated avatars and icons** give the original presets a new look and add Puppy and Panda. Rounded vector icons carry the chosen theme through navigation, games, gifts and settings.

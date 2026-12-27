@@ -157,99 +157,110 @@ class _MemoriesScreenState extends ConsumerState<MemoriesScreen> {
               context.bottomNavClearance,
             ),
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              CozyEntrance(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Text('Our Memories', style: text.headlineSmall),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Private scrapbook · Just the two of you',
-                          style: text.bodySmall,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Our Memories', style: text.headlineSmall),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Private scrapbook · Just the two of you',
+                                style: text.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () {
+                            context.impactFeedback();
+                            _openComposer();
+                          },
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.add_photo_alternate_rounded,
+                            size: 19,
+                          ),
+                          label: const Text('Add'),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: () {
-                      context.impactFeedback();
-                      _openComposer();
-                    },
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 46),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                    ),
-                    icon: const Icon(
-                      Icons.add_photo_alternate_rounded,
-                      size: 19,
-                    ),
-                    label: const Text('Add'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              CozyPressScale(
-                child: Material(
-                  color: palette.cardSurface,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    side: BorderSide(color: palette.cardBorder, width: 1.2),
-                  ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: _openCommunity,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: palette.surfaceSoft,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              '🌸',
-                              style: TextStyle(fontSize: 18),
-                            ),
+                    const SizedBox(height: 12),
+                    CozyPressScale(
+                      child: Material(
+                        color: palette.cardSurface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: palette.cardBorder,
+                            width: 1.2,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: _openCommunity,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
+                            child: Row(
                               children: [
-                                Text(
-                                  'Social Community',
-                                  style: text.titleSmall,
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: palette.surfaceSoft,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const Text(
+                                    '🌸',
+                                    style: TextStyle(fontSize: 18),
+                                  ),
                                 ),
-                                Text(
-                                  'Browse public couple stories, dates & milestones',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.bodySmall,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Social Community',
+                                        style: text.titleSmall,
+                                      ),
+                                      Text(
+                                        'Browse public couple stories, dates & milestones',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: text.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: palette.emphasis,
                                 ),
                               ],
                             ),
                           ),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            color: palette.emphasis,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
@@ -312,32 +323,35 @@ class _MemoriesScreenState extends ConsumerState<MemoriesScreen> {
               else
                 for (var i = 0; i < privatePosts.length; i++) ...[
                   if (i > 0) const SizedBox(height: 16),
-                  MemoryPostCard(
+                  CozyEntrance(
                     key: ValueKey(privatePosts[i].id),
-                    post: privatePosts[i],
-                    author: feed.authorsById[privatePosts[i].authorId],
-                    myUserId: myUserId,
-                    comments: feed.commentsFor(privatePosts[i].id),
-                    reactions: feed.reactionsFor(privatePosts[i].id),
-                    onToggleReaction: (emoji) async {
-                      try {
-                        await ref
-                            .read(memoriesProvider.notifier)
-                            .toggleReaction(
-                              postId: privatePosts[i].id,
-                              emoji: emoji,
-                            );
-                      } catch (_) {
-                        _showSnack('Couldn’t update reaction right now.');
-                      }
-                    },
-                    onOpenComments: () => MemoryCommentsSheet.show(
-                      context,
+                    delayMs: 38 + i * 28,
+                    child: MemoryPostCard(
                       post: privatePosts[i],
+                      author: feed.authorsById[privatePosts[i].authorId],
+                      myUserId: myUserId,
+                      comments: feed.commentsFor(privatePosts[i].id),
+                      reactions: feed.reactionsFor(privatePosts[i].id),
+                      onToggleReaction: (emoji) async {
+                        try {
+                          await ref
+                              .read(memoriesProvider.notifier)
+                              .toggleReaction(
+                                postId: privatePosts[i].id,
+                                emoji: emoji,
+                              );
+                        } catch (_) {
+                          _showSnack('Couldn’t update reaction right now.');
+                        }
+                      },
+                      onOpenComments: () => MemoryCommentsSheet.show(
+                        context,
+                        post: privatePosts[i],
+                      ),
+                      onDelete: privatePosts[i].isOwnedBy(myUserId)
+                          ? () => _confirmDelete(privatePosts[i])
+                          : null,
                     ),
-                    onDelete: privatePosts[i].isOwnedBy(myUserId)
-                        ? () => _confirmDelete(privatePosts[i])
-                        : null,
                   ),
                 ],
             ],

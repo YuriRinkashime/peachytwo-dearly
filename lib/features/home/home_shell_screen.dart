@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/cozy_motion.dart';
 import '../../core/widgets/dearly_icons.dart';
 import '../../core/widgets/pastel_selector.dart';
 
@@ -28,27 +29,54 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
     initialPage: navigationShell.currentIndex,
     keepPage: false,
   );
+  late final List<int> _branchReplayTokens = List<int>.filled(
+    widget.branches.length,
+    0,
+    growable: true,
+  );
   bool _dragging = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (context.reduceMotion && _pages.hasClients && !_dragging) {
+      _jumpAfterLayout(navigationShell.currentIndex);
+    }
+  }
 
   @override
   void didUpdateWidget(HomeShellScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    while (_branchReplayTokens.length < widget.branches.length) {
+      _branchReplayTokens.add(0);
+    }
     final index = navigationShell.currentIndex;
     if (index == oldWidget.navigationShell.currentIndex) return;
     _dragging = false;
-    if (!context.reduceMotion && _pages.hasClients && _pages.page != index) {
+    if (index >= 0 && index < _branchReplayTokens.length) {
+      _branchReplayTokens[index]++;
+    }
+    if (!context.reduceMotion &&
+        _pages.hasClients &&
+        (_pages.page != index || _pages.position.isScrollingNotifier.value)) {
       _pages.animateToPage(
         index,
         duration: context.switchDuration,
-        curve: context.motionCurve,
+        curve: const DearlySpring(),
       );
       return;
     }
+    _jumpAfterLayout(index);
+  }
+
+  void _jumpAfterLayout(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
           !_pages.hasClients ||
           navigationShell.currentIndex != index ||
-          _pages.page == index) {
+          _dragging ||
+          (_pages.page == index &&
+              !_pages.position.isScrollingNotifier.value)) {
         return;
       }
       _pages.jumpToPage(index);
@@ -86,22 +114,29 @@ class _HomeShellScreenState extends ConsumerState<HomeShellScreen> {
       extendBody: true,
       body: NotificationListener<ScrollNotification>(
         onNotification: _handleScroll,
-        child: PageView(
-          controller: _pages,
-          physics: _TabPhysics(
-            reduced: context.reduceMotion,
-            ultra: context.ultraMotion,
-          ),
-          children: [
-            for (var i = 0; i < widget.branches.length; i++)
-              HeroMode(
-                enabled: i == navigationShell.currentIndex,
-                child: TickerMode(
+        child: RepaintBoundary(
+          child: PageView(
+            controller: _pages,
+            physics: _TabPhysics(
+              reduced: context.reduceMotion,
+              ultra: context.ultraMotion,
+            ),
+            children: [
+              for (var i = 0; i < widget.branches.length; i++)
+                HeroMode(
                   enabled: i == navigationShell.currentIndex,
-                  child: widget.branches[i],
+                  child: TickerMode(
+                    enabled: i == navigationShell.currentIndex,
+                    child: CozyReplayScope(
+                      token: i < _branchReplayTokens.length
+                          ? _branchReplayTokens[i]
+                          : 0,
+                      child: widget.branches[i],
+                    ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
       bottomNavigationBar: SafeArea(
@@ -163,5 +198,8 @@ class _TabPhysics extends ScrollPhysics {
           duration: const Duration(milliseconds: 380),
           bounce: .16,
         )
-      : super.spring;
+      : SpringDescription.withDurationAndBounce(
+          duration: const Duration(milliseconds: 280),
+          bounce: .08,
+        );
 }

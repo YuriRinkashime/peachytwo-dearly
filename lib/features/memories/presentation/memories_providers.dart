@@ -8,7 +8,9 @@ import '../../../core/storage/dearly_media_service.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../home/presentation/dashboard_providers.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
+import '../../settings/presentation/feedback_providers.dart';
 import '../data/memories_repository.dart';
+import '../domain/community_moderation_models.dart';
 import '../domain/memory_models.dart';
 
 @immutable
@@ -362,9 +364,187 @@ class MemoriesController extends AsyncNotifier<MemoriesFeedState> {
       rethrow;
     }
   }
+
+  Future<void> reportCommunityPost({
+    required MemoryPost post,
+    required CommunityReportReason reason,
+    String details = '',
+  }) async {
+    if (!post.isPublic) {
+      throw StateError('Only public Community posts can be reported.');
+    }
+    final userId = ref.read(memoriesCurrentUserIdProvider);
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (userId == null || repo == null) {
+      throw StateError('Sign in to report a post.');
+    }
+    await repo.submitCommunityReport(
+      reporterId: userId,
+      targetType: CommunityReportTargetType.post,
+      postId: post.id,
+      reason: reason,
+      details: details,
+      targetPreview: post.caption.trim().isNotEmpty
+          ? post.caption.trim()
+          : '[Photo post]',
+    );
+  }
+
+  Future<void> reportCommunityComment({
+    required MemoryPost post,
+    required MemoryComment comment,
+    required CommunityReportReason reason,
+    String details = '',
+  }) async {
+    if (!post.isPublic) {
+      throw StateError('Only public Community comments can be reported.');
+    }
+    final userId = ref.read(memoriesCurrentUserIdProvider);
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (userId == null || repo == null) {
+      throw StateError('Sign in to report a comment.');
+    }
+    await repo.submitCommunityReport(
+      reporterId: userId,
+      targetType: CommunityReportTargetType.comment,
+      postId: post.id,
+      commentId: comment.id,
+      reason: reason,
+      details: details,
+      targetPreview: comment.body.trim(),
+    );
+  }
+
+  Future<void> modDeletePost(MemoryPost post) async {
+    if (!post.isPublic) {
+      throw StateError('Only public Community posts can be mod-deleted.');
+    }
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (repo == null) return;
+    final current = state.asData?.value ?? const MemoriesFeedState();
+    final nextPosts = current.posts.where((p) => p.id != post.id).toList();
+    state = AsyncData(current.copyWith(posts: nextPosts));
+    try {
+      final deletedPhotoPath = await repo.developerDeleteCommunityPost(post.id);
+      final cleanupPath = deletedPhotoPath ?? post.photoPath;
+      if (cleanupPath != null && cleanupPath.isNotEmpty) {
+        final media = ref.read(dearlyMediaServiceProvider);
+        unawaited(media?.deleteObject(cleanupPath).catchError((_) {}));
+      }
+      unawaited(ref.read(developerCommunityReportsProvider.notifier).refresh());
+    } catch (_) {
+      state = AsyncData(current);
+      rethrow;
+    }
+  }
+
+  Future<void> modDeleteComment({
+    required String postId,
+    required String commentId,
+  }) async {
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (repo == null) return;
+    final current = state.asData?.value ?? const MemoriesFeedState();
+    final nextCommentsMap = Map<String, List<MemoryComment>>.from(
+      current.commentsByPost,
+    );
+    nextCommentsMap[postId] = current
+        .commentsFor(postId)
+        .where((c) => c.id != commentId && c.parentCommentId != commentId)
+        .toList();
+    state = AsyncData(current.copyWith(commentsByPost: nextCommentsMap));
+    try {
+      await repo.developerDeleteCommunityComment(commentId);
+      unawaited(ref.read(developerCommunityReportsProvider.notifier).refresh());
+    } catch (_) {
+      state = AsyncData(current);
+      rethrow;
+    }
+  }
 }
 
 final memoriesProvider =
     AsyncNotifierProvider<MemoriesController, MemoriesFeedState>(
       MemoriesController.new,
     );
+
+class DeveloperCommunityReportsController
+    extends AsyncNotifier<List<CommunityReportItem>> {
+  @override
+  Future<List<CommunityReportItem>> build() async {
+    final isDev = await ref.watch(isAppDeveloperProvider.future);
+    final repo = ref.watch(memoriesRepositoryProvider);
+    if (!isDev || repo == null) return const [];
+    return repo.fetchDeveloperCommunityReports();
+  }
+
+  Future<void> refresh() async {
+    final isDev = ref.read(isAppDeveloperProvider).asData?.value ?? false;
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (!isDev || repo == null) return;
+    state = await AsyncValue.guard(() => repo.fetchDeveloperCommunityReports());
+  }
+
+  Future<void> updateStatus(
+    String reportId,
+    CommunityReportStatus status,
+  ) async {
+    final repo = ref.read(memoriesRepositoryProvider);
+    final previous = state.asData?.value ?? const <CommunityReportItem>[];
+    state = AsyncData([
+      for (final item in previous)
+        if (item.id == reportId) item.copyWith(status: status) else item,
+    ]);
+    if (repo == null) return;
+    try {
+      await repo.updateCommunityReportStatus(
+        reportId: reportId,
+        status: status,
+      );
+    } catch (_) {
+      state = AsyncData(previous);
+      rethrow;
+    }
+  }
+
+  Future<void> modDeleteReportedTarget(CommunityReportItem report) async {
+    final repo = ref.read(memoriesRepositoryProvider);
+    if (repo == null) return;
+
+    if (report.targetType == CommunityReportTargetType.comment &&
+        report.commentId != null) {
+      await repo.developerDeleteCommunityComment(report.commentId!);
+    } else if (report.postId != null) {
+      final photoPath = await repo.developerDeleteCommunityPost(report.postId!);
+      if (photoPath != null && photoPath.isNotEmpty) {
+        final media = ref.read(dearlyMediaServiceProvider);
+        unawaited(media?.deleteObject(photoPath).catchError((_) {}));
+      }
+    }
+
+    final previous = state.asData?.value ?? const <CommunityReportItem>[];
+    state = AsyncData([
+      for (final item in previous)
+        if (item.id == report.id ||
+            (report.targetType == CommunityReportTargetType.post &&
+                report.postId != null &&
+                item.postId == report.postId) ||
+            (report.targetType == CommunityReportTargetType.comment &&
+                report.commentId != null &&
+                item.commentId == report.commentId))
+          item.copyWith(
+            status: CommunityReportStatus.removed,
+            targetExists: false,
+          )
+        else
+          item,
+    ]);
+    unawaited(ref.read(memoriesProvider.notifier).refresh());
+  }
+}
+
+final developerCommunityReportsProvider =
+    AsyncNotifierProvider<
+      DeveloperCommunityReportsController,
+      List<CommunityReportItem>
+    >(DeveloperCommunityReportsController.new);

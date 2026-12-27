@@ -285,22 +285,25 @@ class _DateFundTabState extends ConsumerState<DateFundTab> {
         else ...[
           for (var i = 0; i < hub.jars.length; i++) ...[
             if (i > 0) const SizedBox(height: 14),
-            _SavingsJarCard(
+            CozyEntrance(
               key: ValueKey(hub.jars[i].id),
-              jar: hub.jars[i],
-              breakdown: SavingsJarMath.breakdownForJar(
-                logs: hub.logs,
-                jarId: hub.jars[i].id,
-                myUserId: myUserId,
+              delayMs: 38 + i * 28,
+              child: _SavingsJarCard(
+                jar: hub.jars[i],
+                breakdown: SavingsJarMath.breakdownForJar(
+                  logs: hub.logs,
+                  jarId: hub.jars[i].id,
+                  myUserId: myUserId,
+                ),
+                myName: myName,
+                partnerName: partnerName,
+                onDeposit: () =>
+                    _openContributionSheet(hub.jars[i], isWithdraw: false),
+                onWithdraw: () =>
+                    _openContributionSheet(hub.jars[i], isWithdraw: true),
+                onEdit: () => _openJarEditor(existing: hub.jars[i]),
+                onDelete: () => _confirmDeleteJar(hub.jars[i]),
               ),
-              myName: myName,
-              partnerName: partnerName,
-              onDeposit: () =>
-                  _openContributionSheet(hub.jars[i], isWithdraw: false),
-              onWithdraw: () =>
-                  _openContributionSheet(hub.jars[i], isWithdraw: true),
-              onEdit: () => _openJarEditor(existing: hub.jars[i]),
-              onDelete: () => _confirmDeleteJar(hub.jars[i]),
             ),
           ],
           if (hub.logs.isNotEmpty) ...[
@@ -344,7 +347,6 @@ class _DateFundTabState extends ConsumerState<DateFundTab> {
 
 class _SavingsJarCard extends StatelessWidget {
   const _SavingsJarCard({
-    super.key,
     required this.jar,
     required this.breakdown,
     required this.myName,

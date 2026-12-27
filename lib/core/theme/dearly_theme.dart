@@ -431,15 +431,19 @@ class _DearlyTransitions extends PageTransitionsBuilder {
     if (context.ultraMotion) {
       // Use the actual MaterialPageRoute controller so a cancelled edge drag
       // restores the current go_router page, including its form state.
-      return _cupertino.buildTransitions(
-        route,
-        context,
-        animation,
-        secondaryAnimation,
-        child,
+      return RepaintBoundary(
+        child: _cupertino.buildTransitions(
+          route,
+          context,
+          animation,
+          secondaryAnimation,
+          child,
+        ),
       );
     }
-    return FadeTransition(opacity: animation, child: child);
+    return RepaintBoundary(
+      child: FadeTransition(opacity: animation, child: child),
+    );
   }
 }
 
@@ -455,14 +459,16 @@ Future<T?> showDearlyDialog<T>({
   builder: (context) {
     final child = builder(context);
     if (!context.ultraMotion) return child;
-    return ScaleTransition(
-      scale: ModalRoute.of(context)!.animation!.drive(
-        Tween(
-          begin: .91,
-          end: 1.0,
-        ).chain(CurveTween(curve: const DearlySpring())),
+    return RepaintBoundary(
+      child: ScaleTransition(
+        scale: ModalRoute.of(context)!.animation!.drive(
+          Tween(
+            begin: .91,
+            end: 1.0,
+          ).chain(CurveTween(curve: const DearlySpring())),
+        ),
+        child: child,
       ),
-      child: child,
     );
   },
 );

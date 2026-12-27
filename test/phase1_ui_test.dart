@@ -355,7 +355,9 @@ void main() {
                   routes: [
                     GoRoute(
                       path: '/$label',
-                      builder: (_, _) => Center(child: Text('$label body')),
+                      builder: (_, _) => Center(
+                        child: CozyEntrance(child: Text('$label body')),
+                      ),
                     ),
                   ],
                 ),
@@ -414,6 +416,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(middle, greaterThan(start));
       expect(middle, lessThan(tester.getCenter(indicator).dx));
+      // Revisit every preloaded branch twice, including non-adjacent jumps.
+      for (final label in [...labels, ...labels]) {
+        await tester.tap(find.text(label));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 170));
+        await tester.pump();
+        final entrance = find.ancestor(
+          of: find.text('$label body'),
+          matching: find.byType(CozyEntrance),
+        );
+        final fade = find.descendant(
+          of: entrance,
+          matching: find.byType(FadeTransition),
+        );
+        expect(fade, findsOneWidget, reason: label);
+        expect(
+          tester.widget<FadeTransition>(fade).opacity.value,
+          lessThan(1),
+          reason: label,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<FadeTransition>(fade).opacity.value, 1);
+      }
       await prefs.setGraphicsQuality(GraphicsQuality.lite);
       await tester.pumpAndSettle();
       expect(find.byType(BackdropFilter), findsNothing);

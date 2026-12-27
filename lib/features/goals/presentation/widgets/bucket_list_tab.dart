@@ -266,14 +266,11 @@ class _BucketListTabState extends ConsumerState<BucketListTab> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: summary.fraction,
-                    minHeight: 10,
-                    backgroundColor: palette.surfaceSoft,
-                    valueColor: AlwaysStoppedAnimation<Color>(palette.primary),
-                  ),
+                CozyProgressBar(
+                  value: summary.fraction,
+                  minHeight: 10,
+                  backgroundColor: palette.surfaceSoft,
+                  color: palette.primary,
                 ),
               ],
             ),
@@ -365,13 +362,16 @@ class _BucketListTabState extends ConsumerState<BucketListTab> {
         else
           for (var i = 0; i < visible.length; i++) ...[
             if (i > 0) const SizedBox(height: 12),
-            _BucketItemCard(
+            CozyEntrance(
               key: ValueKey(visible[i].id),
-              item: visible[i],
-              onToggleCheck: () => _handleCheckTap(visible[i]),
-              onEdit: () => _openEditor(existing: visible[i]),
-              onAttachPhoto: () => _attachProofPhoto(visible[i]),
-              onDelete: () => _confirmDelete(visible[i]),
+              delayMs: 38 + i * 28,
+              child: _BucketItemCard(
+                item: visible[i],
+                onToggleCheck: () => _handleCheckTap(visible[i]),
+                onEdit: () => _openEditor(existing: visible[i]),
+                onAttachPhoto: () => _attachProofPhoto(visible[i]),
+                onDelete: () => _confirmDelete(visible[i]),
+              ),
             ),
           ],
       ],
@@ -424,7 +424,6 @@ class _CategoryFilterPill extends StatelessWidget {
 
 class _BucketItemCard extends ConsumerWidget {
   const _BucketItemCard({
-    super.key,
     required this.item,
     required this.onToggleCheck,
     required this.onEdit,
@@ -455,45 +454,51 @@ class _BucketItemCard extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Semantics(
-                button: true,
-                checked: item.isCompleted,
-                label: item.isCompleted
-                    ? 'Mark ${item.title} not done'
-                    : 'Complete ${item.title}',
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: onToggleCheck,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Center(
-                      child: RepaintBoundary(
-                        child: AnimatedSwitcher(
-                          duration: context.switchDuration,
-                          child: Container(
-                            key: ValueKey(item.isCompleted),
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: item.isCompleted
-                                  ? palette.primary
-                                  : palette.surfaceSoft,
-                              border: Border.all(
-                                color: item.isCompleted
-                                    ? palette.primaryDeep
-                                    : palette.cardBorder,
-                                width: 1.5,
+              CozyCelebration(
+                complete: item.isCompleted,
+                child: CozyPressScale(
+                  child: Semantics(
+                    button: true,
+                    checked: item.isCompleted,
+                    label: item.isCompleted
+                        ? 'Mark ${item.title} not done'
+                        : 'Complete ${item.title}',
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onToggleCheck,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: RepaintBoundary(
+                            child: AnimatedSwitcher(
+                              key: ValueKey(context.reduceMotion),
+                              duration: context.switchDuration,
+                              child: Container(
+                                key: ValueKey(item.isCompleted),
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: item.isCompleted
+                                      ? palette.primary
+                                      : palette.surfaceSoft,
+                                  border: Border.all(
+                                    color: item.isCompleted
+                                        ? palette.primaryDeep
+                                        : palette.cardBorder,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: item.isCompleted
+                                    ? Icon(
+                                        Icons.check_rounded,
+                                        size: 17,
+                                        color: palette.onPrimary,
+                                      )
+                                    : null,
                               ),
                             ),
-                            child: item.isCompleted
-                                ? Icon(
-                                    Icons.check_rounded,
-                                    size: 17,
-                                    color: palette.onPrimary,
-                                  )
-                                : null,
                           ),
                         ),
                       ),
@@ -871,11 +876,13 @@ class _CompleteBucketSheetState extends State<_CompleteBucketSheet> {
               ),
               const SizedBox(height: 14),
             ],
-            FilledButton.icon(
-              onPressed: () =>
-                  Navigator.of(context).pop((confirm: true, photo: _photo)),
-              icon: const Icon(Icons.check_circle_rounded),
-              label: const Text('Mark Dream Done ✨'),
+            CozyPressScale(
+              child: FilledButton.icon(
+                onPressed: () =>
+                    Navigator.of(context).pop((confirm: true, photo: _photo)),
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text('Mark Dream Done ✨'),
+              ),
             ),
           ],
         ),

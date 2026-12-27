@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 
 /// The glass clips a full, pre-painted layer. Only the liquid's vertical
 /// position changes, so deposits and withdrawals can retarget mid-fill.
@@ -45,7 +46,7 @@ class _MasonJarState extends State<MasonJar> {
               child: ColoredBox(
                 color: p.surfaceSoft,
                 child: TweenAnimationBuilder<double>(
-                  key: ValueKey(reduced),
+                  key: ValueKey((reduced, CozyReplayScope.maybeOf(context))),
                   duration: Duration(
                     milliseconds: reduced
                         ? 0

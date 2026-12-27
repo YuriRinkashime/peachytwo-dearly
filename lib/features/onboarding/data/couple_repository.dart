@@ -113,51 +113,26 @@ class CoupleRepository {
       'onboarding_completed': true,
     };
 
-    try {
-      final row = await _client
-          .from('profiles')
-          .update(buildPayload(themeId.id))
-          .eq('id', userId)
-          .select()
-          .single();
-      return UserProfile.fromJson(row);
-    } on PostgrestException catch (e) {
-      if (themeId.isExtendedPalette && e.code == '23514') {
-        final row = await _client
-            .from('profiles')
-            .update(buildPayload(DearlyThemeId.strawberryMilk.id))
-            .eq('id', userId)
-            .select()
-            .single();
-        return UserProfile.fromJson(row);
-      }
-      rethrow;
-    }
+    final row = await _client
+        .from('profiles')
+        .update(buildPayload(themeId.id))
+        .eq('id', userId)
+        .select()
+        .single();
+    return UserProfile.fromJson(row);
   }
 
   Future<UserProfile> updateTheme({
     required String userId,
     required DearlyThemeId themeId,
   }) async {
-    try {
-      final row = await _client
-          .from('profiles')
-          .update({'theme_id': themeId.id})
-          .eq('id', userId)
-          .select()
-          .single();
-      return UserProfile.fromJson(row);
-    } on PostgrestException catch (e) {
-      if (themeId.isExtendedPalette && e.code == '23514') {
-        final row = await _client
-            .from('profiles')
-            .select()
-            .eq('id', userId)
-            .single();
-        return UserProfile.fromJson(row);
-      }
-      rethrow;
-    }
+    final row = await _client
+        .from('profiles')
+        .update({'theme_id': themeId.id})
+        .eq('id', userId)
+        .select()
+        .single();
+    return UserProfile.fromJson(row);
   }
 
   Future<UserProfile> updateProfileDetails({

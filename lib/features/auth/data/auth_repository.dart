@@ -36,6 +36,17 @@ class AuthRepository {
     return _client.auth.signOut();
   }
 
+  /// Safely unlinks any couple space, removes caller's account/profile data
+  /// via `delete_my_account_data`, and signs out cleanly.
+  Future<void> deleteMyAccount() async {
+    await _client.rpc<Object?>('delete_my_account_data');
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // Session may already be invalidated after auth.users self-deletion.
+    }
+  }
+
   Future<void> sendPasswordResetEmail(String email) {
     return _client.auth.resetPasswordForEmail(email.trim());
   }

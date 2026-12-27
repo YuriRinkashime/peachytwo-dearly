@@ -30,6 +30,9 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   PetSpecies _adoptSpecies = PetSpecies.peachCat;
   final _nameController = TextEditingController(text: 'Mochi');
   bool _busy = false;
+  final Set<PetDailyWish> _claimingWishes = <PetDailyWish>{};
+  bool _claimingAdventure = false;
+  bool _justClaimedAdventure = false;
   (int, PetCareAction)? _reaction;
   Timer? _tickTimer;
   Timer? _bubbleTimer;
@@ -244,10 +247,13 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   }
 
   Future<void> _claimDailyWish(CouplePet pet, PetDailyWish wish) async {
-    if (_busy) return;
+    if (_busy || _claimingWishes.contains(wish)) return;
     if (CouplePetMath.isWishClaimedToday(pet, wish)) return;
     ref.read(devicePreferencesProvider.notifier).hapticLight();
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _claimingWishes.add(wish);
+    });
     try {
       final result = await ref
           .read(couplePetProvider.notifier)
@@ -270,7 +276,12 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
     } catch (_) {
       _showSnack('Couldn’t claim daily wish right now. Try again!');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _claimingWishes.remove(wish);
+        });
+      }
     }
   }
 
@@ -312,7 +323,10 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   Future<void> _startAdventure(PetAdventureDestination destination) async {
     if (_busy) return;
     ref.read(devicePreferencesProvider.notifier).hapticLight();
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _justClaimedAdventure = false;
+    });
     try {
       final result = await ref
           .read(couplePetProvider.notifier)
@@ -333,9 +347,12 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
   }
 
   Future<void> _claimAdventure(CouplePet pet) async {
-    if (_busy) return;
+    if (_busy || _claimingAdventure) return;
     ref.read(devicePreferencesProvider.notifier).hapticLight();
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _claimingAdventure = true;
+    });
     try {
       final result = await ref
           .read(couplePetProvider.notifier)
@@ -351,11 +368,17 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
         }
         return;
       }
+      setState(() => _justClaimedAdventure = true);
       await _showPostcardSheet(petName: pet.name, result: result);
     } catch (_) {
       _showSnack('Couldn’t claim postcard right now. Try again!');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _claimingAdventure = false;
+        });
+      }
     }
   }
 
@@ -563,7 +586,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
         statuses.any((s) => isToday(s.updatedAt)) ||
         loveNotes.any((n) => isToday(n.createdAt)) ||
         messages.any((m) => isToday(m.createdAt)) ||
-        (pet?.lastStreakDate != null && isToday(pet!.lastStreakDate!));
+        CouplePetMath.isUtcDateToday(pet?.lastStreakDate, now: now);
 
     return Scaffold(
       appBar: AppBar(
@@ -829,6 +852,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                       const SizedBox(height: 8),
                       RepaintBoundary(
                         child: AnimatedSwitcher(
+                          key: ValueKey(context.reduceMotion),
                           duration: context.switchDuration,
                           child: Semantics(
                             liveRegion: true,
@@ -938,6 +962,7 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
           pet: pet,
           connectedToday: connectedToday,
           busy: _busy,
+          claimingWishes: _claimingWishes,
           onClaim: (wish) => _claimDailyWish(pet, wish),
         ),
       ),
@@ -949,6 +974,8 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
         child: _PetAdventureCard(
           pet: pet,
           busy: _busy,
+          claiming: _claimingAdventure,
+          justClaimed: _justClaimedAdventure,
           onStart: _startAdventure,
           onClaim: () => _claimAdventure(pet),
         ),
@@ -986,10 +1013,9 @@ class _CouplePetScreenState extends ConsumerState<CouplePetScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              LinearProgressIndicator(
+              CozyProgressBar(
                 value: progress,
                 minHeight: 10,
-                borderRadius: BorderRadius.circular(12),
                 backgroundColor: palette.surfaceSoft,
                 color: palette.primaryDeep,
               ),
@@ -1189,12 +1215,16 @@ class _PetAdventureCard extends StatelessWidget {
   const _PetAdventureCard({
     required this.pet,
     required this.busy,
+    required this.claiming,
+    required this.justClaimed,
     required this.onStart,
     required this.onClaim,
   });
 
   final CouplePet pet;
   final bool busy;
+  final bool claiming;
+  final bool justClaimed;
   final ValueChanged<PetAdventureDestination> onStart;
   final VoidCallback onClaim;
 
@@ -1226,7 +1256,28 @@ class _PetAdventureCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Text('🎒', style: TextStyle(fontSize: 24)),
+              if (!isActive && justClaimed)
+                Container(
+                  key: const ValueKey('pet-adventure-claimed-badge'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surfaceSoft,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: palette.cardBorder),
+                  ),
+                  child: Text(
+                    'Claimed ✓',
+                    style: text.labelSmall?.copyWith(
+                      color: palette.emphasis,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              else
+                const Text('🎒', style: TextStyle(fontSize: 24)),
             ],
           ),
           const SizedBox(height: 14),
@@ -1276,7 +1327,7 @@ class _PetAdventureCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  LinearProgressIndicator(
+                  CozyProgressBar(
                     value: ready
                         ? 1.0
                         : (1.0 -
@@ -1286,16 +1337,18 @@ class _PetAdventureCard extends StatelessWidget {
                                           .inSeconds))
                               .clamp(0.05, 1.0),
                     minHeight: 8,
-                    borderRadius: BorderRadius.circular(10),
                     backgroundColor: palette.cardSurface,
                     color: palette.primaryDeep,
                   ),
                   if (ready) ...[
                     const SizedBox(height: 12),
                     FilledButton.icon(
-                      onPressed: busy ? null : onClaim,
+                      key: const ValueKey('pet-adventure-claim-btn'),
+                      onPressed: (busy || claiming) ? null : onClaim,
                       icon: const Icon(Icons.mail_rounded, size: 18),
-                      label: const Text('Claim Postcard & +2 🍑'),
+                      label: Text(
+                        claiming ? 'Claiming…' : 'Claim Postcard & +2 🍑',
+                      ),
                     ),
                   ],
                 ],
@@ -1652,7 +1705,7 @@ class _PetBadge extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: palette.emphasis,
+              color: palette.textPrimary,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -1696,12 +1749,11 @@ class _StatBar extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 5),
-        LinearProgressIndicator(
+        CozyProgressBar(
           value: (value / 100).clamp(0.0, 1.0),
           minHeight: 8,
-          borderRadius: BorderRadius.circular(10),
           backgroundColor: palette.surfaceSoft,
-          color: value <= 35 ? palette.accentGlow : palette.primary,
+          color: value <= 35 ? palette.primaryDeep : palette.primary,
         ),
       ],
     );
@@ -1874,12 +1926,14 @@ class _PetDailyWishesCard extends StatelessWidget {
     required this.pet,
     required this.connectedToday,
     required this.busy,
+    required this.claimingWishes,
     required this.onClaim,
   });
 
   final CouplePet pet;
   final bool connectedToday;
   final bool busy;
+  final Set<PetDailyWish> claimingWishes;
   final ValueChanged<PetDailyWish> onClaim;
 
   @override
@@ -1922,6 +1976,7 @@ class _PetDailyWishesCard extends StatelessWidget {
               builder: (context) {
                 final wish = PetDailyWish.values[i];
                 final claimed = CouplePetMath.isWishClaimedToday(pet, wish);
+                final claiming = claimingWishes.contains(wish);
                 final ready = switch (wish) {
                   PetDailyWish.petCuddle => cuddleDone,
                   PetDailyWish.dailyConnect => connectedToday,
@@ -1992,45 +2047,91 @@ class _PetDailyWishesCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      if (claimed)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                      CozyCelebration(
+                        complete: claimed,
+                        child: RepaintBoundary(
+                          child: AnimatedSwitcher(
+                            key: ValueKey(context.reduceMotion),
+                            duration: context.switchDuration,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: animation
+                                        .drive(
+                                          CurveTween(
+                                            curve: const DearlySpring(),
+                                          ),
+                                        )
+                                        .drive(Tween(begin: .84, end: 1.0)),
+                                    child: child,
+                                  ),
+                                ),
+                            child: claimed
+                                ? Semantics(
+                                    button: false,
+                                    enabled: false,
+                                    label: 'Claimed',
+                                    child: Container(
+                                      key: ValueKey(
+                                        'pet-wish-claimed-${wish.dbValue}',
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: palette.cardSurface,
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                        border: Border.all(
+                                          color: palette.cardBorder,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Claimed ✓',
+                                        style: text.labelSmall?.copyWith(
+                                          color: palette.textPrimary,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : CozyPressScale(
+                                    enabled: ready && !busy && !claiming,
+                                    child: FilledButton.icon(
+                                      key: ValueKey(
+                                        'pet-wish-claim-${wish.dbValue}',
+                                      ),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: ready
+                                            ? palette.primary
+                                            : palette.cardSurface,
+                                        foregroundColor: ready
+                                            ? palette.onPrimary
+                                            : palette.emphasis,
+                                        minimumSize: const Size(0, 48),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 12,
+                                        ),
+                                      ),
+                                      onPressed: (busy || claiming)
+                                          ? null
+                                          : () => onClaim(wish),
+                                      icon: const DearlyIcon(
+                                        DearlyGlyph.peach,
+                                        size: 17,
+                                      ),
+                                      label: Text(
+                                        claiming ? 'Claiming…' : 'Claim',
+                                      ),
+                                    ),
+                                  ),
                           ),
-                          decoration: BoxDecoration(
-                            color: palette.cardSurface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: palette.cardBorder),
-                          ),
-                          child: Text(
-                            'Done ✓',
-                            style: text.labelSmall?.copyWith(
-                              color: palette.emphasis,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        )
-                      else
-                        FilledButton.icon(
-                          key: ValueKey('pet-wish-claim-${wish.dbValue}'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: ready
-                                ? palette.primary
-                                : palette.cardSurface,
-                            foregroundColor: ready
-                                ? palette.onPrimary
-                                : palette.emphasis,
-                            minimumSize: const Size(0, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: busy ? null : () => onClaim(wish),
-                          icon: const DearlyIcon(DearlyGlyph.peach, size: 17),
-                          label: const Text('Claim'),
                         ),
+                      ),
                     ],
                   ),
                 );

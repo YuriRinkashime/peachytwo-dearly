@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/preferences/device_preferences_provider.dart';
 import '../../../core/theme/dearly_theme.dart';
 import '../../../core/widgets/pastel_card.dart';
+import '../../../core/widgets/cozy_motion.dart';
 import '../../onboarding/presentation/couple_state_provider.dart';
 import '../data/unlink_repository.dart';
 import '../domain/unlink_models.dart';
@@ -275,49 +276,50 @@ class _UnlinkCoupleScreenState extends ConsumerState<UnlinkCoupleScreen> {
           ),
           const SizedBox(height: 14),
           for (final reason in UnlinkReason.values) ...[
-            InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () {
-                ref.read(devicePreferencesProvider.notifier).hapticSelection();
-                setState(() => _selectedReason = reason);
-              },
-              child: AnimatedContainer(
-                duration: context.reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: _selectedReason == reason
-                      ? palette.surfaceSoft
-                      : palette.background,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
+            CozyPressScale(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () {
+                  ref
+                      .read(devicePreferencesProvider.notifier)
+                      .hapticSelection();
+                  setState(() => _selectedReason = reason);
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
                     color: _selectedReason == reason
-                        ? palette.primary
-                        : palette.cardBorder,
-                    width: _selectedReason == reason ? 2 : 1.2,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(reason.emoji, style: const TextStyle(fontSize: 22)),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(reason.label, style: text.titleSmall),
-                          const SizedBox(height: 2),
-                          Text(reason.subtitle, style: text.bodySmall),
-                        ],
-                      ),
+                        ? palette.surfaceSoft
+                        : palette.background,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: _selectedReason == reason
+                          ? palette.primary
+                          : palette.cardBorder,
+                      width: _selectedReason == reason ? 2 : 1.2,
                     ),
-                    if (_selectedReason == reason)
-                      Icon(
-                        Icons.check_circle_rounded,
-                        color: palette.primaryDeep,
+                  ),
+                  child: Row(
+                    children: [
+                      Text(reason.emoji, style: const TextStyle(fontSize: 22)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(reason.label, style: text.titleSmall),
+                            const SizedBox(height: 2),
+                            Text(reason.subtitle, style: text.bodySmall),
+                          ],
+                        ),
                       ),
-                  ],
+                      if (_selectedReason == reason)
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: palette.primaryDeep,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),

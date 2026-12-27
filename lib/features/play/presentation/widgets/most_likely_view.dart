@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/dearly_icons.dart';
 import '../../../../core/widgets/dearly_preset_avatars.dart';
 import '../../../../core/widgets/dearly_avatar.dart';
@@ -98,6 +99,7 @@ class MostLikelyView extends StatefulWidget {
 class _MostLikelyViewState extends State<MostLikelyView> {
   bool _creating = false;
   int _filterTab = 0; // 0 = Unanswered, 1 = Answered
+  int _filterReplayToken = 0;
   final Set<String> _votingRoundIds = <String>{};
   // Keep rounds just voted on visible in Unanswered so couples immediately see
   // the reveal card without it vanishing mid-tap.
@@ -212,6 +214,7 @@ class _MostLikelyViewState extends State<MostLikelyView> {
       myUserId: widget.myUserId,
     );
     final visibleRounds = _filterTab == 0 ? split.unanswered : split.answered;
+    final parentReplayToken = CozyReplayScope.maybeOf(context) ?? 0;
 
     return SliverList.list(
       children: [
@@ -221,131 +224,133 @@ class _MostLikelyViewState extends State<MostLikelyView> {
           text: 'Vote secretly — both picks unlock together once you both choose!',
         ),
         const SizedBox(height: 8),
-        PastelCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Who’s More Likely To?', style: text.titleLarge),
-              const SizedBox(height: 2),
-              Text(
-                summary.revealedCount > 0
-                    ? 'Agreed on ${summary.agreedCount} of ${summary.revealedCount} rounds (${summary.agreementPercent}%)'
-                    : 'Pick in secret. Both votes open together!',
-                style: text.bodySmall,
-              ),
-              if (atOpenLimit) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: palette.cardBorder),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.hourglass_bottom_rounded,
-                        size: 18,
-                        color: palette.emphasis,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Finish your open rounds first before starting a new one! ($openCount/$kMaxOpenLikelyRounds open)',
-                          style: text.bodySmall?.copyWith(
-                            color: palette.textPrimary,
-                            fontWeight: FontWeight.w700,
+        CozyEntrance(
+          child: PastelCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Who’s More Likely To?', style: text.titleLarge),
+                const SizedBox(height: 2),
+                Text(
+                  summary.revealedCount > 0
+                      ? 'Agreed on ${summary.agreedCount} of ${summary.revealedCount} rounds (${summary.agreementPercent}%)'
+                      : 'Pick in secret. Both votes open together!',
+                  style: text.bodySmall,
+                ),
+                if (atOpenLimit) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: palette.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.hourglass_bottom_rounded,
+                          size: 18,
+                          color: palette.emphasis,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Finish your open rounds first before starting a new one! ($openCount/$kMaxOpenLikelyRounds open)',
+                            style: text.bodySmall?.copyWith(
+                              color: palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ] else if (presetCoolingDown) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceSoft,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: palette.cardBorder),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.schedule_rounded,
-                        size: 18,
-                        color: palette.emphasis,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Fresh preset drop in ${PlayDropWindow.formatCountdown(presetCooldown)} — write a Custom prompt anytime!',
-                          style: text.bodySmall?.copyWith(
-                            color: palette.textPrimary,
-                            fontWeight: FontWeight.w700,
+                ] else if (presetCoolingDown) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.surfaceSoft,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: palette.cardBorder),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 18,
+                          color: palette.emphasis,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Fresh preset drop in ${PlayDropWindow.formatCountdown(presetCooldown)} — write a Custom prompt anytime!',
+                            style: text.bodySmall?.copyWith(
+                              color: palette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              OverflowBar(
-                spacing: 8,
-                overflowSpacing: 8,
-                alignment: MainAxisAlignment.center,
-                overflowAlignment: OverflowBarAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                      ],
                     ),
-                    onPressed: (_creating || atOpenLimit || presetCoolingDown)
-                        ? null
-                        : _handlePresetRound,
-                    icon: Icon(
-                      _creating
-                          ? Icons.hourglass_top_rounded
-                          : presetCoolingDown
-                          ? Icons.schedule_rounded
-                          : Icons.auto_awesome_rounded,
-                      size: 18,
-                    ),
-                    label: Text(
-                      presetCoolingDown
-                          ? 'In ${PlayDropWindow.formatCountdown(presetCooldown)}'
-                          : 'New Round',
-                    ),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                    ),
-                    onPressed: (_creating || atOpenLimit)
-                        ? null
-                        : _openCustomPromptSheet,
-                    icon: const Icon(Icons.edit_rounded, size: 18),
-                    label: const Text('Custom'),
                   ),
                 ],
-              ),
-            ],
+                const SizedBox(height: 10),
+                OverflowBar(
+                  spacing: 8,
+                  overflowSpacing: 8,
+                  alignment: MainAxisAlignment.center,
+                  overflowAlignment: OverflowBarAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                      ),
+                      onPressed: (_creating || atOpenLimit || presetCoolingDown)
+                          ? null
+                          : _handlePresetRound,
+                      icon: Icon(
+                        _creating
+                            ? Icons.hourglass_top_rounded
+                            : presetCoolingDown
+                            ? Icons.schedule_rounded
+                            : Icons.auto_awesome_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        presetCoolingDown
+                            ? 'In ${PlayDropWindow.formatCountdown(presetCooldown)}'
+                            : 'New Round',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
+                        ),
+                      ),
+                      onPressed: (_creating || atOpenLimit)
+                          ? null
+                          : _openCustomPromptSheet,
+                      icon: const Icon(Icons.edit_rounded, size: 18),
+                      label: const Text('Custom'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -384,76 +389,104 @@ class _MostLikelyViewState extends State<MostLikelyView> {
               selectedIndex: _filterTab,
               dots: [openCount > 0 && _filterTab != 0, false],
               onChanged: (idx) {
+                if (_filterTab == idx) return;
                 setState(() {
                   _filterTab = idx;
+                  _filterReplayToken++;
                   if (idx == 1) _revealedHere.clear();
                 });
               },
             ),
             const SizedBox(height: 14),
           ],
-          if (_filterTab == 1 && split.answered.isNotEmpty) ...[
-            _LikelyAgreementSummaryBanner(
-              key: const ValueKey('likely-answered-summary'),
-              summary: summary,
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (visibleRounds.isEmpty)
-            PastelCard(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+          CozyReplayScope(
+            token: parentReplayToken + _filterReplayToken,
+            child: CozyEntrance(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    _filterTab == 0
-                        ? 'All caught up on open rounds! ✨'
-                        : 'No answered rounds yet',
-                    style: text.titleMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    _filterTab == 0
-                        ? 'Start a new round above or revisit your ${split.answered.length} answered rounds.'
-                        : 'Once you and ${widget.partnerName} both vote, revealed rounds will live right here.',
-                    style: text.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                  if (_filterTab == 0 && split.answered.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => setState(() => _filterTab = 1),
-                      child: Text('View Answered (${split.answered.length})'),
+                  if (_filterTab == 1 && split.answered.isNotEmpty) ...[
+                    _LikelyAgreementSummaryBanner(
+                      key: const ValueKey('likely-answered-summary'),
+                      summary: summary,
                     ),
+                    const SizedBox(height: 14),
                   ],
+                  if (visibleRounds.isEmpty)
+                    PastelCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 28,
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            _filterTab == 0
+                                ? 'All caught up on open rounds! ✨'
+                                : 'No answered rounds yet',
+                            style: text.titleMedium,
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _filterTab == 0
+                                ? 'Start a new round above or revisit your ${split.answered.length} answered rounds.'
+                                : 'Once you and ${widget.partnerName} both vote, revealed rounds will live right here.',
+                            style: text.bodySmall,
+                            textAlign: TextAlign.center,
+                          ),
+                          if (_filterTab == 0 && split.answered.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: () => setState(() {
+                                _filterTab = 1;
+                                _filterReplayToken++;
+                                _revealedHere.clear();
+                              }),
+                              child: Text(
+                                'View Answered (${split.answered.length})',
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < visibleRounds.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 14),
+                      CozyEntrance(
+                        key: ValueKey(visibleRounds[i].id),
+                        delayMs: 38 + i * 28,
+                        child: _LikelyRoundCard(
+                          round: visibleRounds[i],
+                          myUserId: widget.myUserId,
+                          partnerUserId: widget.partnerUserId,
+                          myName: widget.myName,
+                          partnerName: widget.partnerName,
+                          myAvatarEmoji: widget.myAvatarEmoji,
+                          partnerAvatarEmoji: widget.partnerAvatarEmoji,
+                          myAvatarUrl: widget.myAvatarUrl,
+                          partnerAvatarUrl: widget.partnerAvatarUrl,
+                          myProfilePreview: widget.myProfilePreview,
+                          partnerProfilePreview: widget.partnerProfilePreview,
+                          submitting: _votingRoundIds.contains(
+                            visibleRounds[i].id,
+                          ),
+                          onVote: ({pickedUserId, isNobody = false}) =>
+                              _handleVote(
+                                visibleRounds[i].id,
+                                pickedUserId: pickedUserId,
+                                isNobody: isNobody,
+                              ),
+                          onDelete: () =>
+                              widget.onDeleteRound(visibleRounds[i].id),
+                        ),
+                      ),
+                    ],
                 ],
               ),
-            )
-          else
-            for (var i = 0; i < visibleRounds.length; i++) ...[
-              if (i > 0) const SizedBox(height: 14),
-              _LikelyRoundCard(
-                key: ValueKey(visibleRounds[i].id),
-                round: visibleRounds[i],
-                myUserId: widget.myUserId,
-                partnerUserId: widget.partnerUserId,
-                myName: widget.myName,
-                partnerName: widget.partnerName,
-                myAvatarEmoji: widget.myAvatarEmoji,
-                partnerAvatarEmoji: widget.partnerAvatarEmoji,
-                myAvatarUrl: widget.myAvatarUrl,
-                partnerAvatarUrl: widget.partnerAvatarUrl,
-                myProfilePreview: widget.myProfilePreview,
-                partnerProfilePreview: widget.partnerProfilePreview,
-                submitting: _votingRoundIds.contains(visibleRounds[i].id),
-                onVote: ({pickedUserId, isNobody = false}) => _handleVote(
-                  visibleRounds[i].id,
-                  pickedUserId: pickedUserId,
-                  isNobody: isNobody,
-                ),
-                onDelete: () => widget.onDeleteRound(visibleRounds[i].id),
-              ),
-            ],
+            ),
+          ),
         ],
       ],
     );
@@ -462,7 +495,6 @@ class _MostLikelyViewState extends State<MostLikelyView> {
 
 class _LikelyRoundCard extends StatelessWidget {
   const _LikelyRoundCard({
-    super.key,
     required this.round,
     required this.myUserId,
     required this.partnerUserId,

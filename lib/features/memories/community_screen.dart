@@ -2,16 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'presentation/widgets/mod_delete_dialog.dart';
+
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/cozy_motion.dart';
 import '../../core/widgets/pastel_card.dart';
 import '../../core/widgets/pastel_selector.dart';
 import '../chat/presentation/chat_providers.dart';
+import '../settings/presentation/feedback_providers.dart';
+import 'domain/community_moderation_models.dart';
 import 'domain/memory_models.dart';
 import 'presentation/memories_providers.dart';
 import 'presentation/widgets/memory_comments_sheet.dart';
 import 'presentation/widgets/memory_composer_sheet.dart';
 import 'presentation/widgets/memory_post_card.dart';
+import 'presentation/widgets/report_community_sheet.dart';
 
 /// Dedicated Social Community feed (`/community`).
 ///
@@ -100,6 +105,37 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     }
   }
 
+  Future<void> _openReportPost(MemoryPost post) async {
+    final submitted = await ReportCommunitySheet.show(
+      context,
+      targetType: CommunityReportTargetType.post,
+      previewText: post.caption.trim().isNotEmpty
+          ? post.caption.trim()
+          : '[Photo post]',
+      onSubmit: (reason, details) => ref
+          .read(memoriesProvider.notifier)
+          .reportCommunityPost(post: post, reason: reason, details: details),
+    );
+    if (submitted == true && mounted) {
+      _showSnack('Report sent to the moderator. Thank you for helping 💕');
+    }
+  }
+
+  Future<void> _confirmModDelete(MemoryPost post) async {
+    final confirm = await confirmModDelete(
+      context,
+      target: CommunityReportTargetType.post,
+      preview: post.caption,
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await ref.read(memoriesProvider.notifier).modDeletePost(post);
+      _showSnack('Community post removed by moderator 🛡️');
+    } catch (_) {
+      _showSnack('Couldn’t mod-delete that post right now.');
+    }
+  }
+
   Future<void> _sendPostToPartner(MemoryPost post, String note) async {
     await ref
         .read(coupleMessagesProvider.notifier)
@@ -139,6 +175,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
   Widget build(BuildContext context) {
     final feedAsync = ref.watch(memoriesProvider);
     final myUserId = ref.watch(memoriesCurrentUserIdProvider);
+    final isDeveloper =
+        ref.watch(isAppDeveloperProvider).asData?.value ?? false;
     final palette = context.dearlyPalette;
     final text = Theme.of(context).textTheme;
 
@@ -349,6 +387,10 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
                           _sendPostToPartner(visiblePosts[i], note),
                       onDelete: visiblePosts[i].isOwnedBy(myUserId)
                           ? () => _confirmDelete(visiblePosts[i])
+                          : null,
+                      onReport: () => _openReportPost(visiblePosts[i]),
+                      onModDelete: isDeveloper
+                          ? () => _confirmModDelete(visiblePosts[i])
                           : null,
                     ),
                   ],

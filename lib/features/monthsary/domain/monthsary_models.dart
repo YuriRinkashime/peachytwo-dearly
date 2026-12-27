@@ -341,6 +341,11 @@ class MonthsaryItem {
     this.isDone = false,
     this.createdBy,
     required this.createdAt,
+    this.isHiddenUntilDay = false,
+    this.revealedEarlyAt,
+    this.isLockedSurprise = false,
+    this.unlockDate,
+    this.creatorNickname,
   });
 
   static const int maxTitleLength = 120;
@@ -358,11 +363,53 @@ class MonthsaryItem {
   final bool isDone;
   final String? createdBy;
   final DateTime createdAt;
+  final bool isHiddenUntilDay;
+  final DateTime? revealedEarlyAt;
+  final bool isLockedSurprise;
+  final DateTime? unlockDate;
+  final String? creatorNickname;
+
+  bool isCreatedBy(String? userId) =>
+      userId != null && createdBy != null && createdBy == userId;
+
+  bool isBeforeUnlockDate(DateTime fallbackTargetDate, {DateTime? now}) {
+    final today = MonthsaryMath.dateOnly(now ?? DateTime.now());
+    final unlock = MonthsaryMath.dateOnly(unlockDate ?? fallbackTargetDate);
+    return today.isBefore(unlock);
+  }
+
+  /// True when the current viewer is the partner and the gift is still locked
+  /// until Monthsary Day (server-masked via `get_monthsary_items_for_entry`).
+  bool isLockedForViewer({
+    required DateTime targetDate,
+    required String? currentUserId,
+    DateTime? now,
+  }) {
+    if (isLockedSurprise) return true;
+    if (!isHiddenUntilDay || revealedEarlyAt != null) return false;
+    if (isCreatedBy(currentUserId)) return false;
+    return isBeforeUnlockDate(targetDate, now: now);
+  }
+
+  /// True when the current viewer created this hidden gift and Monthsary Day
+  /// has not arrived yet (nor was it revealed early).
+  bool isHiddenCreatorPreview({
+    required DateTime targetDate,
+    required String? currentUserId,
+    DateTime? now,
+  }) {
+    if (!isHiddenUntilDay || revealedEarlyAt != null) return false;
+    if (!isCreatedBy(currentUserId)) return false;
+    return isBeforeUnlockDate(targetDate, now: now);
+  }
 
   factory MonthsaryItem.fromJson(Map<String, dynamic> json) {
     final rawUrl = json['url'] as String?;
     final rawPath = json['storage_path'] as String?;
     final rawNote = json['note'] as String?;
+    final rawCreator = json['creator_nickname'] as String?;
+    final rawRevealed = json['revealed_early_at'];
+    final rawUnlock = json['unlock_date'];
     return MonthsaryItem(
       id: json['id'] as String,
       entryId: json['entry_id'] as String,
@@ -375,6 +422,17 @@ class MonthsaryItem {
       isDone: (json['is_done'] as bool?) ?? false,
       createdBy: json['created_by'] as String?,
       createdAt: _parseTimestamp(json['created_at']),
+      isHiddenUntilDay: (json['is_hidden_until_day'] as bool?) ?? false,
+      revealedEarlyAt: rawRevealed is String && rawRevealed.isNotEmpty
+          ? DateTime.tryParse(rawRevealed)?.toUtc()
+          : null,
+      isLockedSurprise: (json['is_locked_surprise'] as bool?) ?? false,
+      unlockDate: rawUnlock is String && rawUnlock.isNotEmpty
+          ? _parseDateOnly(rawUnlock)
+          : null,
+      creatorNickname: rawCreator?.trim().isEmpty == true
+          ? null
+          : rawCreator?.trim(),
     );
   }
 
@@ -383,6 +441,11 @@ class MonthsaryItem {
     String? url,
     String? note,
     bool? isDone,
+    bool? isHiddenUntilDay,
+    DateTime? revealedEarlyAt,
+    bool? isLockedSurprise,
+    DateTime? unlockDate,
+    String? creatorNickname,
   }) {
     return MonthsaryItem(
       id: id,
@@ -396,6 +459,11 @@ class MonthsaryItem {
       isDone: isDone ?? this.isDone,
       createdBy: createdBy,
       createdAt: createdAt,
+      isHiddenUntilDay: isHiddenUntilDay ?? this.isHiddenUntilDay,
+      revealedEarlyAt: revealedEarlyAt ?? this.revealedEarlyAt,
+      isLockedSurprise: isLockedSurprise ?? this.isLockedSurprise,
+      unlockDate: unlockDate ?? this.unlockDate,
+      creatorNickname: creatorNickname ?? this.creatorNickname,
     );
   }
 }

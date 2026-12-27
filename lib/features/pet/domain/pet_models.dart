@@ -687,6 +687,29 @@ class CouplePet {
     DateTime? parseTs(Object? v) =>
         v is String && v.isNotEmpty ? DateTime.tryParse(v)?.toUtc() : null;
 
+    // Postgres `date` columns (e.g. "2026-12-27") arrive without a timezone
+    // suffix. `DateTime.tryParse("2026-12-27")` creates LOCAL midnight, so
+    // calling `.toUtc()` in UTC+8 shifts it backward to the previous UTC day!
+    // Parse calendar date strings directly as UTC midnight instead.
+    DateTime? parseUtcDateOnly(Object? v) {
+      if (v is! String || v.trim().isEmpty) return null;
+      final clean = v.trim();
+      if (!clean.contains('T') && !clean.contains(' ')) {
+        final parts = clean.split('-');
+        if (parts.length == 3) {
+          final y = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          final d = int.tryParse(parts[2]);
+          if (y != null && m != null && d != null) {
+            return DateTime.utc(y, m, d);
+          }
+        }
+      }
+      final parsed = DateTime.tryParse(clean)?.toUtc();
+      if (parsed == null) return null;
+      return DateTime.utc(parsed.year, parsed.month, parsed.day);
+    }
+
     List<String> parseStringList(Object? v, {List<String> fallback = const []}) {
       if (v is List) {
         return List<String>.unmodifiable(
@@ -721,7 +744,7 @@ class CouplePet {
       roomProps: parseStringList(json['room_props']),
       ownedProps: parseStringList(json['owned_props']),
       careStreak: (json['care_streak'] as num?)?.toInt() ?? 0,
-      lastStreakDate: parseTs(json['last_streak_date']),
+      lastStreakDate: parseUtcDateOnly(json['last_streak_date']),
       adventureDestination: PetAdventureDestination.tryFromDbValue(
         json['adventure_destination'] as String?,
       ),
@@ -731,7 +754,7 @@ class CouplePet {
       minigameLastPlayedAt: parseTs(json['minigame_last_played_at']),
       minigameHighScore: (json['minigame_high_score'] as num?)?.toInt() ?? 0,
       unlockedBadges: parseStringList(json['unlocked_badges']),
-      dailyWishDate: parseTs(json['daily_wish_date']),
+      dailyWishDate: parseUtcDateOnly(json['daily_wish_date']),
       completedWishes: parseStringList(json['completed_wishes']),
       ownedAccessories: parseStringList(json['owned_accessories']),
       lastFedAt: parseTs(json['last_fed_at']),
@@ -1071,6 +1094,27 @@ abstract final class CouplePetMath {
     return ua.year == ub.year && ua.month == ub.month && ua.day == ub.day;
   }
 
+  /// Compares a UTC calendar date column (like `daily_wish_date` or
+  /// `last_streak_date`) against [now] in UTC without shifting date-only values
+  /// by the device's local timezone offset.
+  static bool isUtcDateToday(DateTime? dateOnly, {DateTime? now}) {
+    if (dateOnly == null) return false;
+    final ref = (now ?? DateTime.now()).toUtc();
+    final isLocalMidnightDateOnly =
+        !dateOnly.isUtc &&
+        dateOnly.hour == 0 &&
+        dateOnly.minute == 0 &&
+        dateOnly.second == 0 &&
+        dateOnly.millisecond == 0 &&
+        dateOnly.microsecond == 0;
+    final normalized = isLocalMidnightDateOnly
+        ? DateTime.utc(dateOnly.year, dateOnly.month, dateOnly.day)
+        : dateOnly.toUtc();
+    return normalized.year == ref.year &&
+        normalized.month == ref.month &&
+        normalized.day == ref.day;
+  }
+
   static bool _isSameLocalDate(DateTime a, DateTime b) {
     final la = a.toLocal();
     final lb = b.toLocal();
@@ -1083,10 +1127,7 @@ abstract final class CouplePetMath {
     PetDailyWish wish, {
     DateTime? now,
   }) {
-    final wishDate = pet.dailyWishDate;
-    if (wishDate == null) return false;
-    final ref = (now ?? DateTime.now()).toUtc();
-    if (!_isSameUtcDate(wishDate, ref)) return false;
+    if (!isUtcDateToday(pet.dailyWishDate, now: now)) return false;
     return pet.completedWishes.contains(wish.dbValue);
   }
 

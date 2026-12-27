@@ -285,57 +285,82 @@ class _QuickListRow extends StatelessWidget {
               children: [
                 Semantics(
                   checked: item.isDone,
-                  child: AnimatedContainer(
-                    duration: duration,
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: item.isDone
-                          ? palette.primary
-                          : palette.cardSurface,
-                      shape: BoxShape.circle,
-                      border: Border.all(
+                  child: RepaintBoundary(
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
                         color: item.isDone
                             ? palette.primary
-                            : palette.primaryDeep,
-                        width: 1.5,
+                            : palette.cardSurface,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: item.isDone
+                              ? palette.primary
+                              : palette.primaryDeep,
+                          width: 1.5,
+                        ),
                       ),
+                      child: reduceMotion
+                          ? (item.isDone ? check : null)
+                          : check
+                                .animate(target: item.isDone ? 1 : 0)
+                                .fadeIn(duration: 180.ms)
+                                .scaleXY(
+                                  begin: .4,
+                                  end: 1,
+                                  duration: duration,
+                                  curve: context.motionCurve,
+                                ),
                     ),
-                    child: reduceMotion
-                        ? (item.isDone ? check : null)
-                        : check
-                              .animate(target: item.isDone ? 1 : 0)
-                              .fadeIn(duration: 180.ms)
-                              .scaleXY(
-                                begin: .4,
-                                end: 1,
-                                duration: duration,
-                                curve: context.motionCurve,
-                              ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Text(item.category.emoji, style: const TextStyle(fontSize: 15)),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: item.isDone ? 1 : 0),
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    builder: (context, t, _) => Text(
-                      item.title,
-                      style: text.bodyMedium?.copyWith(
-                        color: Color.lerp(
-                          palette.textPrimary,
-                          palette.textSecondary,
-                          t,
+                  child: RepaintBoundary(
+                    child: Stack(
+                      children: [
+                        Text(
+                          item.title,
+                          style: text.bodyMedium?.copyWith(
+                            color: item.isDone
+                                ? palette.textSecondary
+                                : palette.textPrimary,
+                            decoration: TextDecoration.none,
+                          ),
                         ),
-                        decoration: t == 0
-                            ? TextDecoration.none
-                            : TextDecoration.lineThrough,
-                        decorationColor: palette.emphasis.withValues(alpha: t),
-                        decorationThickness: 1.6 * t,
-                      ),
+                        // Paint the strike once, then fade its layer without rebuilding the text.
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ExcludeSemantics(
+                              child: AnimatedOpacity(
+                                key: ValueKey((item.id, reduceMotion)),
+                                opacity: item.isDone ? 1 : 0,
+                                duration: duration,
+                                curve: Curves.easeOutCubic,
+                                child: RepaintBoundary(
+                                  child: RichText(
+                                    textScaler: MediaQuery.textScalerOf(
+                                      context,
+                                    ),
+                                    text: TextSpan(
+                                      text: item.title,
+                                      style: text.bodyMedium?.copyWith(
+                                        color: Colors.transparent,
+                                        decoration: TextDecoration.lineThrough,
+                                        decorationColor: palette.emphasis,
+                                        decorationThickness: 1.6,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

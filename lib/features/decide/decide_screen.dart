@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/preferences/device_preferences_provider.dart';
 import '../../core/theme/dearly_theme.dart';
 import '../../core/widgets/pastel_card.dart';
+import '../../core/widgets/cozy_motion.dart';
 import '../../core/widgets/pastel_selector.dart';
 import '../../core/widgets/swipe_section.dart';
 import '../onboarding/presentation/couple_state_provider.dart';
@@ -254,78 +255,84 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
             ),
             children: [
               // Header
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Decide Together', style: text.headlineSmall),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Swipe food, movies & dates with $partnerName',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (activeMatches.length < 2) ...[
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: _openQuickSpinWheel,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                          ),
-                          icon: const Icon(Icons.bolt_rounded, size: 18),
-                          label: const Text('Quick Spin'),
-                        ),
-                      ],
-                    ],
-                  ),
-                  if (activeMatches.length >= 2) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+              CozyEntrance(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: _openQuickSpinWheel,
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Decide Together',
+                                style: text.headlineSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Swipe food, movies & dates with $partnerName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.bodySmall,
+                              ),
+                            ],
                           ),
-                          icon: const Icon(Icons.bolt_rounded, size: 18),
-                          label: const Text('Quick Spin'),
                         ),
-                        FilledButton.icon(
-                          onPressed: () => _openTiebreakerWheel(activeMatches),
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                        if (activeMatches.length < 2) ...[
+                          const SizedBox(width: 8),
+                          OutlinedButton.icon(
+                            onPressed: _openQuickSpinWheel,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                             ),
+                            icon: const Icon(Icons.bolt_rounded, size: 18),
+                            label: const Text('Quick Spin'),
                           ),
-                          icon: const Icon(Icons.casino_rounded, size: 18),
-                          label: const Text('Spin Wheel'),
-                        ),
+                        ],
                       ],
                     ),
+                    if (activeMatches.length >= 2) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _openQuickSpinWheel,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                            ),
+                            icon: const Icon(Icons.bolt_rounded, size: 18),
+                            label: const Text('Quick Spin'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: () =>
+                                _openTiebreakerWheel(activeMatches),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                            ),
+                            icon: const Icon(Icons.casino_rounded, size: 18),
+                            label: const Text('Spin Wheel'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
               if (!dismissedExplainer) ...[
                 const SizedBox(height: 8),
@@ -433,33 +440,38 @@ class _DecideScreenState extends ConsumerState<DecideScreen> {
                   index: _activeTab,
                   length: 2,
                   onChanged: (i) => setState(() => _activeTab = i),
-                  child: _activeTab == 0
-                      ? DecideSwipeDeck(
-                          queue: queue,
-                          selectedCategory: selectedCategory,
-                          passedCount: passedCount,
-                          canUndo: undoStack.isNotEmpty,
-                          myUserId: myUserId,
-                          partnerName: partnerName,
-                          partnerSwipedCardIds: partnerSwipedIds,
-                          onSelectCategory: (cat) => ref
-                              .read(decideCategoryFilterProvider.notifier)
-                              .select(cat),
-                          onSwipe: _handleSwipe,
-                          onUndo: _handleUndo,
-                          onAddIdea: _openAddIdeaSheet,
-                          onResetPassed: _handleResetPassed,
-                          onArchiveCard: _handleArchiveCard,
-                          onDeleteCard: _handleDeleteCard,
-                        )
-                      : DecideMatchesView(
-                          entries: matchEntries,
-                          onToggleCompleted: _handleToggleMatchDone,
-                          onRemoveMatch: _handleRemoveMatch,
-                          onSpinWheel: () =>
-                              _openTiebreakerWheel(activeMatches),
-                          onStartSwiping: () => setState(() => _activeTab = 0),
-                        ),
+                  child: CozyEntrance(
+                    key: ValueKey(_activeTab),
+                    delayMs: 40,
+                    child: _activeTab == 0
+                        ? DecideSwipeDeck(
+                            queue: queue,
+                            selectedCategory: selectedCategory,
+                            passedCount: passedCount,
+                            canUndo: undoStack.isNotEmpty,
+                            myUserId: myUserId,
+                            partnerName: partnerName,
+                            partnerSwipedCardIds: partnerSwipedIds,
+                            onSelectCategory: (cat) => ref
+                                .read(decideCategoryFilterProvider.notifier)
+                                .select(cat),
+                            onSwipe: _handleSwipe,
+                            onUndo: _handleUndo,
+                            onAddIdea: _openAddIdeaSheet,
+                            onResetPassed: _handleResetPassed,
+                            onArchiveCard: _handleArchiveCard,
+                            onDeleteCard: _handleDeleteCard,
+                          )
+                        : DecideMatchesView(
+                            entries: matchEntries,
+                            onToggleCompleted: _handleToggleMatchDone,
+                            onRemoveMatch: _handleRemoveMatch,
+                            onSpinWheel: () =>
+                                _openTiebreakerWheel(activeMatches),
+                            onStartSwiping: () =>
+                                setState(() => _activeTab = 0),
+                          ),
+                  ),
                 ),
             ],
           ),

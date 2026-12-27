@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/dearly_theme.dart';
+import '../../core/widgets/cozy_motion.dart';
 import '../../core/widgets/dearly_icons.dart';
 import '../../core/widgets/dearly_avatar.dart';
 import '../../core/widgets/pastel_card.dart';
@@ -40,6 +41,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
   late final PageController _pageController = PageController(
     initialPage: _activeTab,
   );
+  final List<int> _tabReplayTokens = List<int>.filled(_tabCount, 0);
 
   @override
   void didUpdateWidget(GoalsScreen oldWidget) {
@@ -59,7 +61,10 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final clamped = nextIndex.clamp(0, _tabCount - 1);
     if (clamped == _activeTab) return;
     FocusScope.of(context).unfocus();
-    setState(() => _activeTab = clamped);
+    setState(() {
+      _activeTab = clamped;
+      _tabReplayTokens[clamped]++;
+    });
     if (_pageController.hasClients) {
       _pageController.jumpToPage(clamped);
     }
@@ -91,6 +96,7 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
     final hasReadyCapsule = capsules.any((c) => c.isReadyToUnsealAt());
 
     final text = Theme.of(context).textTheme;
+    final parentReplayToken = CozyReplayScope.maybeOf(context) ?? 0;
 
     return DearlyBackground(
       ambient: true,
@@ -156,21 +162,22 @@ class _GoalsScreenState extends ConsumerState<GoalsScreen> {
                   controller: _pageController,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    _KeepAliveGoalsTab(
-                      storageKey: const PageStorageKey('goals-tab-bucket'),
-                      onRefresh: _refreshAll,
-                      child: const BucketListTab(),
-                    ),
-                    _KeepAliveGoalsTab(
-                      storageKey: const PageStorageKey('goals-tab-fund'),
-                      onRefresh: _refreshAll,
-                      child: const DateFundTab(),
-                    ),
-                    _KeepAliveGoalsTab(
-                      storageKey: const PageStorageKey('goals-tab-capsules'),
-                      onRefresh: _refreshAll,
-                      child: const TimeCapsulesTab(),
-                    ),
+                    for (final (index, (key, tab)) in const [
+                      ('bucket', BucketListTab()),
+                      ('fund', DateFundTab()),
+                      ('capsules', TimeCapsulesTab()),
+                    ].indexed)
+                      TickerMode(
+                        enabled: _activeTab == index,
+                        child: CozyReplayScope(
+                          token: parentReplayToken + _tabReplayTokens[index],
+                          child: _KeepAliveGoalsTab(
+                            storageKey: PageStorageKey('goals-tab-$key'),
+                            onRefresh: _refreshAll,
+                            child: tab,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

@@ -41,6 +41,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _sendingReset = false;
+  bool _deletingAccount = false;
 
   void _showSnack(String message) {
     if (!mounted) return;
@@ -230,6 +231,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
     if (confirmed == true) {
       await ref.read(authControllerProvider.notifier).signOut();
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    if (_deletingAccount) return;
+    final confirmed = await showDearlyDialog<bool>(
+      context: context,
+      builder: (_) => const _DeleteAccountConfirmDialog(),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _deletingAccount = true);
+    try {
+      final ok = await ref
+          .read(authControllerProvider.notifier)
+          .deleteAccount();
+      if (!mounted) return;
+      if (!ok) {
+        _showSnack(
+          'Couldn’t delete your account right now. Please check your connection and try again.',
+        );
+        return;
+      }
+      final router = GoRouter.maybeOf(context);
+      router?.go('/welcome');
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Couldn’t delete your account right now.');
+      }
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
     }
   }
 
@@ -1185,7 +1217,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _SettingsActionRow(
                       icon: Icons.bug_report_outlined,
                       title: 'Feedback & Bug Reports',
-                      subtitle: 'Report a bug, share a cozy suggestion, or send feedback',
+                      subtitle:
+                          'Send a private note or bug report to the developer',
                       trailing: Icon(
                         Icons.chevron_right_rounded,
                         color: palette.textSecondary,
@@ -1202,7 +1235,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       _SettingsActionRow(
                         icon: Icons.admin_panel_settings_outlined,
                         title: 'Developer Feedback Inbox',
-                        subtitle: 'View & triage submitted bugs, suggestions, and feedback',
+                        subtitle:
+                            'Review feedback and moderate Community reports',
                         trailing: Icon(
                           Icons.chevron_right_rounded,
                           color: palette.emphasis,
@@ -1226,24 +1260,98 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 7. Gentle Care Zone
+              // 7. Gentle Care & Danger Zone
               _SettingsGroup(
                 delayMs: 180,
                 icon: Icons.spa_outlined,
-                title: 'Unlinking',
-                child: _SettingsActionRow(
-                  icon: Icons.spa_outlined,
-                  title: 'Close This Chapter (Unlink Partner)',
-                  subtitle: pendingUnlink == null
-                      ? 'Review what happens before you send a request.'
-                      : pendingUnlink.isRequestedBy(profile?.id)
-                      ? 'Request pending · View or withdraw'
-                      : 'Request pending · Read and respond',
-                  trailing: Icon(
-                    Icons.chevron_right_rounded,
-                    color: palette.textSecondary,
-                  ),
-                  onTap: () => context.push('/settings/unlink'),
+                title: 'Danger Zone',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _SettingsActionRow(
+                      icon: Icons.spa_outlined,
+                      title: 'Close This Chapter (Unlink Partner)',
+                      subtitle: pendingUnlink == null
+                          ? 'Review what happens before you send a request.'
+                          : pendingUnlink.isRequestedBy(profile?.id)
+                          ? 'Request pending · View or withdraw'
+                          : 'Request pending · Read and respond',
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: palette.textSecondary,
+                      ),
+                      onTap: () => context.push('/settings/unlink'),
+                    ),
+                    const Divider(height: 20),
+                    InkWell(
+                      key: const ValueKey('settings-delete-account-row'),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: _deletingAccount ? null : _confirmDeleteAccount,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 6,
+                          horizontal: 2,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.error
+                                    .withValues(alpha: 0.12),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.delete_forever_outlined,
+                                color: Theme.of(context).colorScheme.error,
+                                size: 21,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _deletingAccount
+                                        ? 'Deleting Account…'
+                                        : 'Delete Account',
+                                    style: text.titleSmall?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Safely unlink your space and permanently remove your account data',
+                                    style: text.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (_deletingAccount)
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            else
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2386,3 +2494,74 @@ Widget _settingsGlyph(IconData icon) => switch (icon) {
   Icons.dashboard_customize_outlined => const DearlyIcon(DearlyGlyph.home),
   _ => Icon(icon),
 };
+
+class _DeleteAccountConfirmDialog extends StatefulWidget {
+  const _DeleteAccountConfirmDialog();
+
+  @override
+  State<_DeleteAccountConfirmDialog> createState() =>
+      _DeleteAccountConfirmDialogState();
+}
+
+class _DeleteAccountConfirmDialogState
+    extends State<_DeleteAccountConfirmDialog> {
+  final _controller = TextEditingController();
+
+  bool get _canConfirm => _controller.text.trim().toUpperCase() == 'DELETE';
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final errorColor = Theme.of(context).colorScheme.error;
+    final text = Theme.of(context).textTheme;
+
+    return AlertDialog(
+      title: const Text('Delete Account Permanently?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'This permanently removes your profile and the shared space for both of you, including notes and chat. Your partner keeps their account. You can’t undo this.',
+              style: text.bodyMedium,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Type DELETE below to confirm:',
+              style: text.labelLarge?.copyWith(color: errorColor),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('delete-account-confirm-field'),
+              controller: _controller,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(hintText: 'DELETE'),
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('delete-account-confirm-btn'),
+          style: FilledButton.styleFrom(
+            backgroundColor: errorColor,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: _canConfirm ? () => Navigator.of(context).pop(true) : null,
+          child: const Text('Delete Account'),
+        ),
+      ],
+    );
+  }
+}

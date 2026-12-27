@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/config/supabase_provider.dart';
 import '../../onboarding/domain/couple_models.dart';
+import '../domain/community_moderation_models.dart';
 import '../domain/memory_models.dart';
 
 class MemoriesRepository {
@@ -209,6 +210,75 @@ class MemoriesRepository {
         .delete()
         .eq('post_id', postId)
         .eq('user_id', userId);
+  }
+
+  /// Submits a report against a public Community post or comment.
+  Future<void> submitCommunityReport({
+    required String reporterId,
+    required CommunityReportTargetType targetType,
+    String? postId,
+    String? commentId,
+    required CommunityReportReason reason,
+    String details = '',
+    String targetPreview = '',
+  }) async {
+    final cleanPreview = targetPreview.trim();
+    await _client.from('community_reports').insert({
+      'reporter_id': reporterId,
+      'target_type': targetType.dbValue,
+      if (postId != null && postId.isNotEmpty) 'post_id': postId,
+      if (commentId != null && commentId.isNotEmpty) 'comment_id': commentId,
+      'reason': reason.dbValue,
+      'details': details.trim(),
+      'target_preview': cleanPreview.length > 300
+          ? cleanPreview.substring(0, 300)
+          : cleanPreview,
+    });
+  }
+
+  /// Developer-only mod deletion of a public Community post.
+  /// Returns the deleted post's `photo_path` (if any) for Storage cleanup.
+  Future<String?> developerDeleteCommunityPost(String postId) async {
+    final raw = await _client.rpc<Object?>(
+      'developer_delete_community_post',
+      params: {'p_post_id': postId},
+    );
+    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    return null;
+  }
+
+  /// Developer-only mod deletion of a comment on a public Community post.
+  Future<void> developerDeleteCommunityComment(String commentId) async {
+    await _client.rpc<Object?>(
+      'developer_delete_community_comment',
+      params: {'p_comment_id': commentId},
+    );
+  }
+
+  /// Developer-only listing of Community moderation reports.
+  Future<List<CommunityReportItem>> fetchDeveloperCommunityReports({
+    CommunityReportStatus? status,
+  }) async {
+    final raw = await _client.rpc<List<dynamic>>(
+      'list_developer_community_reports',
+      params: {'p_status': status?.dbValue},
+    );
+    return [
+      for (final row in raw)
+        if (row is Map)
+          CommunityReportItem.fromJson(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  /// Developer-only status update for a Community moderation report.
+  Future<void> updateCommunityReportStatus({
+    required String reportId,
+    required CommunityReportStatus status,
+  }) async {
+    await _client
+        .from('community_reports')
+        .update({'status': status.dbValue})
+        .eq('id', reportId);
   }
 
   RealtimeChannel subscribeToMemories({

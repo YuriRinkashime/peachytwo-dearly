@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/dearly_theme.dart';
+import '../../../../core/widgets/cozy_motion.dart';
 import '../../../../core/widgets/dearly_duo.dart';
 import '../../../../core/widgets/pastel_card.dart';
 import '../../domain/play_models.dart';
@@ -94,21 +95,26 @@ class _KnowMeTriviaViewState extends State<KnowMeTriviaView> {
         ),
         const SizedBox(height: 8),
         // Running Couple Trivia Scoreboard
-        PastelCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Know Me Trivia', style: text.titleLarge),
-              const SizedBox(height: 8),
-              _ScorePill(score: widget.score, partnerName: widget.partnerName),
-              const SizedBox(height: 10),
-              FilledButton.icon(
-                onPressed: _openCreateSheet,
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 19),
-                label: const Text('Ask Trivia'),
-              ),
-            ],
+        CozyEntrance(
+          child: PastelCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Know Me Trivia', style: text.titleLarge),
+                const SizedBox(height: 8),
+                _ScorePill(
+                  score: widget.score,
+                  partnerName: widget.partnerName,
+                ),
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: _openCreateSheet,
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 19),
+                  label: const Text('Ask Trivia'),
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -143,17 +149,20 @@ class _KnowMeTriviaViewState extends State<KnowMeTriviaView> {
             if (items.isNotEmpty) ...[
               Text('$title (${items.length})', style: text.titleMedium),
               const SizedBox(height: 10),
-              for (final item in items) ...[
-                _TriviaCard(
+              for (final (i, item) in items.indexed) ...[
+                CozyEntrance(
                   key: ValueKey(item.id),
-                  item: item,
-                  myUserId: widget.myUserId,
-                  partnerName: widget.partnerName,
-                  submitting: _guessingIds.contains(item.id),
-                  onGuess: (idx) => _handleGuess(item.id, idx),
-                  onDelete: item.isAuthoredBy(widget.myUserId)
-                      ? () => widget.onDeleteQuestion(item.id)
-                      : null,
+                  delayMs: 38 + i * 28,
+                  child: _TriviaCard(
+                    item: item,
+                    myUserId: widget.myUserId,
+                    partnerName: widget.partnerName,
+                    submitting: _guessingIds.contains(item.id),
+                    onGuess: (idx) => _handleGuess(item.id, idx),
+                    onDelete: item.isAuthoredBy(widget.myUserId)
+                        ? () => widget.onDeleteQuestion(item.id)
+                        : null,
+                  ),
                 ),
                 const SizedBox(height: 14),
               ],
@@ -241,7 +250,6 @@ Color _feedbackFill(DearlyPalette p, bool correct) {
 
 class _TriviaCard extends StatelessWidget {
   const _TriviaCard({
-    super.key,
     required this.item,
     required this.myUserId,
     required this.partnerName,

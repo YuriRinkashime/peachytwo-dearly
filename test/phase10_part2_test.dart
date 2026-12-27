@@ -640,7 +640,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(petCtrl.claimedWishes, [PetDailyWish.petCuddle]);
-        expect(find.text('Done ✓'), findsOneWidget);
+        expect(find.text('Claimed ✓'), findsOneWidget);
 
         // Scroll to Milestone Badges
         await tester.scrollUntilVisible(
